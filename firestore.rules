@@ -1,0 +1,288 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- YARDIMCI FONKSİYONLAR ---
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && me() == 'NFWOZEjaG7akFgr5O3xir7dUGZ92';
+    }
+
+    function adminsDoc() {
+      return /databases/$(database)/documents/admin/admins;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (signedIn() && exists(adminsDoc()) && me() in get(adminsDoc()).data.get('uids', []));
+    }
+
+    // Eski isim; admin/admins belgesi yoksa artık hata vermiyor.
+    function isAdm() {
+      return isAdmin();
+    }
+
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(me())/profile/main).data;
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(me())/profile/main);
+    }
+
+    function myTeam() {
+      return myProfile().get('teamCode', '');
+    }
+
+    function isManagerRole() {
+      return hasProfile() && (myProfile().get('role', '') in ['Kaptan', 'Lider'] || myProfile().get('role', '').matches('Ment.r'));
+    }
+
+    function isTeamManager(teamCode) {
+      return isManagerRole() && teamCode != '' && myTeam() == teamCode;
+    }
+
+    function isTeamMember(teamCode) {
+      return hasProfile() && teamCode != '' && myTeam() == teamCode;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function onlyChanges(keys) {
+      return changedKeys().hasOnly(keys);
+    }
+
+    function changes(key) {
+      return changedKeys().hasAny([key]);
+    }
+
+    function isOwnerField(field) {
+      return signedIn() && resource.data.get(field, '') == me();
+    }
+
+    // Liste alanında (beğeni, repost, favori) sadece kendi uid'ini ekleyip çıkarabilirsin.
+    function onlyMeInList(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after.difference(before).hasOnly([me()]) && before.difference(after).hasOnly([me()]);
+    }
+
+    // Sayaç alanı (yorum sayısı vb.) tek seferde sadece +1 / -1 değişebilir, eksiye düşemez.
+    function stepByOne(field) {
+      let after = request.resource.data.get(field, 0);
+      let d = after - resource.data.get(field, 0);
+      return after is int && after >= 0 && (d == 1 || d == -1);
+    }
+
+    // --- KOLEKSİYON KURALLARI ---
+
+    match /admin/admins {
+      allow read: if signedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /admin/announcement {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && (me() == userId || isAdmin());
+      allow update: if signedIn() && (
+        isAdmin()
+        // Kendi profilin: banlıysan durumunu kendin değiştiremezsin.
+        || (me() == userId && (resource.data.get('status', '') != 'banned' || !changes('status')))
+        // Kaptan/Lider/Mentör: sadece KENDİ takımındaki üyeleri (veya takıma kabul ettiği kişiyi) yönetebilir.
+        || (me() != userId && isManagerRole() && myTeam() != ''
+            && onlyChanges(['role', 'roles', 'dept', 'captainNote', 'status', 'teamCode'])
+            && (resource.data.get('teamCode', '') == myTeam()
+                || (resource.data.get('teamCode', '') == '' && request.resource.data.get('teamCode', '') == myTeam()))
+            && request.resource.data.get('teamCode', '') in [myTeam(), ''])
+      );
+      allow delete: if isAdmin() || me() == userId;
+    }
+
+    match /users/{userId}/chats/{chatId} {
+      allow read, write: if signedIn() && me() == userId;
+    }
+
+    match /public_directory/{userId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && (me() == userId || isAdmin());
+    }
+
+    match /messages/{chatId} {
+      allow create: if signedIn() && request.resource.data.participants is list && me() in request.resource.data.participants && request.resource.data.participants.size() == 2;
+      allow read, update, delete: if signedIn() && resource != null && me() in resource.data.participants;
+
+      match /msgs/{msgId} {
+        allow read: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants;
+        // Mesajı başkası adına gönderemezsin.
+        allow create: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants
+                      && request.resource.data.get('senderUID', '') == me();
+        allow update, delete: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants;
+      }
+    }
+
+    match /notifications/{id} {
+      // Bildirim gönderen kendini fromUID olarak yazmak zorunda (başkası adına bildirim atılamaz).
+      allow create: if signedIn() && request.resource.data.toUID is string
+                    && request.resource.data.get('fromUID', '') == me()
+                    && request.resource.data['read'] == false;
+      allow read, delete: if signedIn() && (resource.data.toUID == me() || isAdmin());
+      allow update: if signedIn() && resource.data.toUID == me() && onlyChanges(['read']);
+    }
+
+    match /forum_topics/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.createdBy == me();
+      allow update: if signedIn() && (isOwnerField('createdBy') || isAdmin() || (onlyChanges(['postCount']) && stepByOne('postCount')));
+      allow delete: if signedIn() && (isOwnerField('createdBy') || isAdmin());
+    }
+
+    match /forum_threads/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.authorUID == me();
+      allow update: if signedIn() && (
+        isOwnerField('authorUID') || isAdmin()
+        || (onlyChanges(['likes', 'reposts', 'favoritedBy', 'replyCount'])
+            && onlyMeInList('likes') && onlyMeInList('reposts') && onlyMeInList('favoritedBy')
+            && (!changes('replyCount') || stepByOne('replyCount')))
+      );
+      allow delete: if signedIn() && (isOwnerField('authorUID') || isAdmin());
+    }
+
+    match /forum_replies/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.authorUID == me();
+      allow update, delete: if signedIn() && (isOwnerField('authorUID') || isAdmin());
+    }
+
+    match /docs_approved/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /doc_requests/{id} {
+      allow create: if signedIn();
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /pending_approvals/{id} {
+      allow create: if signedIn() && request.resource.data.requestedBy == me() && request.resource.data.status == 'pending';
+      allow read: if signedIn() && (isOwnerField('uid') || isOwnerField('requestedBy') || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    match /custom_modules/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /market_listings/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.sellerUID == me();
+      allow update, delete: if signedIn() && (isOwnerField('sellerUID') || isAdmin());
+    }
+
+    match /teams/{teamCode}/teamData/{sub} {
+      allow read, write: if signedIn() && (isTeamMember(teamCode) || isAdmin());
+    }
+
+    match /teams/{teamCode}/data/{sub} {
+      allow read: if signedIn() && (isTeamMember(teamCode) || isAdmin());
+      allow write: if signedIn() && (isTeamManager(teamCode) || isAdmin());
+    }
+
+    match /discover_profiles/{teamCode} {
+      allow read: if true;
+      allow create, update, delete: if signedIn() && (isTeamManager(teamCode) || isAdmin());
+    }
+
+    match /discover_join_requests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == me();
+      allow read: if signedIn() && (isOwnerField('uid') || isManagerRole() || isAdmin());
+      allow update, delete: if signedIn() && (isManagerRole() || isAdmin());
+    }
+
+    match /team_join_requests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == me() && request.resource.data.status == 'pending';
+      allow read: if signedIn() && (isOwnerField('uid') || isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
+      allow update, delete: if signedIn() && (isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
+    }
+
+    match /invite_codes/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && (isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
+      allow create: if signedIn() && request.resource.data.ownerUID == me() && isTeamManager(request.resource.data.teamCode);
+      // Kodu kullanan kişi sayacı sadece 1 artırabilir.
+      allow update: if signedIn() && (
+        (onlyChanges(['useCount']) && request.resource.data.useCount == resource.data.get('useCount', 0) + 1)
+        || isTeamManager(resource.data.get('teamCode', '')) || isAdmin()
+      );
+      allow delete: if signedIn() && (isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
+    }
+
+    match /daily/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /dailyAtt/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /approved/{teamNo} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /teamEdit/{teamNo} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /submissions/{id} {
+      allow create: if isAdmin() && request.resource.data.status == 'pending';
+      allow read: if signedIn() && (isOwnerField('uid') || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    match /dataRequests/{id} {
+      allow create: if signedIn() && request.resource.data.uid == me() && request.resource.data.status == 'pending';
+      allow read: if signedIn() && (isOwnerField('uid') || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    match /teamsAuto/{id} {
+      allow read: if true;
+      allow write: if isAdm();
+    }
+
+    match /meta/{id} {
+      allow read: if true;
+      allow write: if isAdm();
+    }
+
+    // --- VARSAYILAN GÜVENLİK KURALI ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+  }
+}
