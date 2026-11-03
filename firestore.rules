@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- YARDIMCI FONKSİYONLAR ---
+    // --- YARDIMCI FONKSIYONLAR ---
     function signedIn() {
       return request.auth != null;
     }
@@ -23,7 +23,7 @@ service cloud.firestore {
       return isSuperAdmin() || (signedIn() && exists(adminsDoc()) && me() in get(adminsDoc()).data.get('uids', []));
     }
 
-    // Eski isim; admin/admins belgesi yoksa artık hata vermiyor.
+    // Eski isim; admin/admins belgesi yoksa artik hata vermiyor.
     function isAdm() {
       return isAdmin();
     }
@@ -68,21 +68,21 @@ service cloud.firestore {
       return signedIn() && resource.data.get(field, '') == me();
     }
 
-    // Liste alanında (beğeni, repost, favori) sadece kendi uid'ini ekleyip çıkarabilirsin.
+    // Liste alaninda (begeni, repost, favori) sadece kendi uid'ini ekleyip cikarabilirsin.
     function onlyMeInList(field) {
       let before = resource.data.get(field, []).toSet();
       let after = request.resource.data.get(field, []).toSet();
       return after.difference(before).hasOnly([me()]) && before.difference(after).hasOnly([me()]);
     }
 
-    // Sayaç alanı (yorum sayısı vb.) tek seferde sadece +1 / -1 değişebilir, eksiye düşemez.
+    // Sayac alani (yorum sayisi vb.) tek seferde sadece +1 / -1 degisebilir, eksiye dusemez.
     function stepByOne(field) {
       let after = request.resource.data.get(field, 0);
       let d = after - resource.data.get(field, 0);
       return after is int && after >= 0 && (d == 1 || d == -1);
     }
 
-    // --- KOLEKSİYON KURALLARI ---
+    // --- KOLEKSIYON KURALLARI ---
 
     match /admin/admins {
       allow read: if signedIn();
@@ -104,9 +104,9 @@ service cloud.firestore {
       allow create: if signedIn() && (me() == userId || isAdmin());
       allow update: if signedIn() && (
         isAdmin()
-        // Kendi profilin: banlıysan durumunu kendin değiştiremezsin.
+        // Kendi profilin: banliysan durumunu kendin degistiremezsin.
         || (me() == userId && (resource.data.get('status', '') != 'banned' || !changes('status')))
-        // Kaptan/Lider/Mentör: sadece KENDİ takımındaki üyeleri (veya takıma kabul ettiği kişiyi) yönetebilir.
+        // Kaptan/Lider/Mentor: sadece KENDI takimindaki uyeleri (veya takima kabul ettigi kisiyi) yonetebilir.
         || (me() != userId && isManagerRole() && myTeam() != ''
             && onlyChanges(['role', 'roles', 'dept', 'captainNote', 'status', 'teamCode'])
             && (resource.data.get('teamCode', '') == myTeam()
@@ -131,7 +131,7 @@ service cloud.firestore {
 
       match /msgs/{msgId} {
         allow read: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants;
-        // Mesajı başkası adına gönderemezsin.
+        // Mesaji baskasi adina gonderemezsin.
         allow create: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants
                       && request.resource.data.get('senderUID', '') == me();
         allow update, delete: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants;
@@ -139,7 +139,7 @@ service cloud.firestore {
     }
 
     match /notifications/{id} {
-      // Bildirim gönderen kendini fromUID olarak yazmak zorunda (başkası adına bildirim atılamaz).
+      // Bildirim gonderen kendini fromUID olarak yazmak zorunda (baskasi adina bildirim atilamaz).
       allow create: if signedIn() && request.resource.data.toUID is string
                     && request.resource.data.get('fromUID', '') == me()
                     && request.resource.data['read'] == false;
@@ -229,7 +229,7 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if signedIn() && (isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
       allow create: if signedIn() && request.resource.data.ownerUID == me() && isTeamManager(request.resource.data.teamCode);
-      // Kodu kullanan kişi sayacı sadece 1 artırabilir.
+      // Kodu kullanan kisi sayaci sadece 1 artirabilir.
       allow update: if signedIn() && (
         (onlyChanges(['useCount']) && request.resource.data.useCount == resource.data.get('useCount', 0) + 1)
         || isTeamManager(resource.data.get('teamCode', '')) || isAdmin()
@@ -279,7 +279,7 @@ service cloud.firestore {
       allow write: if isAdm();
     }
 
-    // --- VARSAYILAN GÜVENLİK KURALI ---
+    // --- VARSAYILAN GUVENLIK KURALI ---
     match /{document=**} {
       allow read, write: if false;
     }
