@@ -64,6 +64,11 @@ service cloud.firestore {
       return changedKeys().hasAny([key]);
     }
 
+    // Belge kimligi sadece harf, rakam, - ve _ olabilir (kimlige kod gomulmesini engeller).
+    function safeId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+
     function isOwnerField(field) {
       return signedIn() && resource.data.get(field, '') == me();
     }
@@ -99,13 +104,33 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    function isManagerRoleValue(r) {
+      return r is string && (r in ['Kaptan', 'Lider'] || r.matches('Ment.r'));
+    }
+
     match /users/{userId}/profile/{docId} {
       allow read: if signedIn();
-      allow create: if signedIn() && (me() == userId || isAdmin());
+      // Yeni profil: kimse kendini bir takima ya da yonetici rolune yazarak baslayamaz.
+      allow create: if signedIn() && (isAdmin() || (me() == userId
+                    && request.resource.data.get('teamCode', '') == ''
+                    && !isManagerRoleValue(request.resource.data.get('role', ''))
+                    && !request.resource.data.keys().hasAny(['roles', 'captainNote', 'status'])));
       allow update: if signedIn() && (
         isAdmin()
-        // Kendi profilin: banliysan durumunu kendin degistiremezsin.
-        || (me() == userId && (resource.data.get('status', '') != 'banned' || !changes('status')))
+        // Kendi profilin:
+        //  - banliysan durumunu kendin degistiremezsin
+        //  - takim kodunu sadece bosaltabilirsin (takimdan ayrilmak); takima girmek kaptan/admin onayiyla olur
+        //  - kendini yonetici rolune (Kaptan/Lider/Mentor) cikaramazsin; zaten yoneticiysen (ornegin kaptanligi devrederken) olur
+        //  - kaptanin verdigi ozel roller ve kaptan notu uye tarafindan degistirilemez (yoneticiler kendi profilinde degistirebilir)
+        || (me() == userId
+            && (resource.data.get('status', '') != 'banned' || !changes('status'))
+            && (!changes('teamCode') || request.resource.data.get('teamCode', '') == '')
+            && (!changes('role') || !isManagerRoleValue(request.resource.data.get('role', '')) || isManagerRoleValue(resource.data.get('role', '')))
+            && ((!changes('roles') && !changes('captainNote')) || isManagerRole()))
+        // Takip: baskasinin profilinde takipci / takip istegi / takip listesine sadece kendi uid'ini ekleyip cikarabilirsin.
+        || (me() != userId
+            && onlyChanges(['followers', 'followRequests', 'following'])
+            && onlyMeInList('followers') && onlyMeInList('followRequests') && onlyMeInList('following'))
         // Kaptan/Lider/Mentor: sadece KENDI takimindaki uyeleri (veya takima kabul ettigi kisiyi) yonetebilir.
         || (me() != userId && isManagerRole() && myTeam() != ''
             && onlyChanges(['role', 'roles', 'dept', 'captainNote', 'status', 'teamCode'])
@@ -126,13 +151,13 @@ service cloud.firestore {
     }
 
     match /messages/{chatId} {
-      allow create: if signedIn() && request.resource.data.participants is list && me() in request.resource.data.participants && request.resource.data.participants.size() == 2;
+      allow create: if safeId(chatId) && signedIn() && request.resource.data.participants is list && me() in request.resource.data.participants && request.resource.data.participants.size() == 2;
       allow read, update, delete: if signedIn() && resource != null && me() in resource.data.participants;
 
       match /msgs/{msgId} {
         allow read: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants;
         // Mesaji baskasi adina gonderemezsin.
-        allow create: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants
+        allow create: if safeId(msgId) && signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants
                       && request.resource.data.get('senderUID', '') == me();
         allow update, delete: if signedIn() && me() in get(/databases/$(database)/documents/messages/$(chatId)).data.participants;
       }
@@ -140,7 +165,7 @@ service cloud.firestore {
 
     match /notifications/{id} {
       // Bildirim gonderen kendini fromUID olarak yazmak zorunda (baskasi adina bildirim atilamaz).
-      allow create: if signedIn() && request.resource.data.toUID is string
+      allow create: if safeId(id) && signedIn() && request.resource.data.toUID is string
                     && request.resource.data.get('fromUID', '') == me()
                     && request.resource.data['read'] == false;
       allow read, delete: if signedIn() && (resource.data.toUID == me() || isAdmin());
@@ -149,14 +174,14 @@ service cloud.firestore {
 
     match /forum_topics/{id} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.createdBy == me();
+      allow create: if safeId(id) && signedIn() && request.resource.data.createdBy == me();
       allow update: if signedIn() && (isOwnerField('createdBy') || isAdmin() || (onlyChanges(['postCount']) && stepByOne('postCount')));
       allow delete: if signedIn() && (isOwnerField('createdBy') || isAdmin());
     }
 
     match /forum_threads/{id} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.authorUID == me();
+      allow create: if safeId(id) && signedIn() && request.resource.data.authorUID == me();
       allow update: if signedIn() && (
         isOwnerField('authorUID') || isAdmin()
         || (onlyChanges(['likes', 'reposts', 'favoritedBy', 'replyCount'])
@@ -168,7 +193,7 @@ service cloud.firestore {
 
     match /forum_replies/{id} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.authorUID == me();
+      allow create: if safeId(id) && signedIn() && request.resource.data.authorUID == me();
       allow update, delete: if signedIn() && (isOwnerField('authorUID') || isAdmin());
     }
 
@@ -178,12 +203,12 @@ service cloud.firestore {
     }
 
     match /doc_requests/{id} {
-      allow create: if signedIn();
+      allow create: if safeId(id) && signedIn();
       allow read, update, delete: if isAdmin();
     }
 
     match /pending_approvals/{id} {
-      allow create: if signedIn() && request.resource.data.requestedBy == me() && request.resource.data.status == 'pending';
+      allow create: if safeId(id) && signedIn() && request.resource.data.requestedBy == me() && request.resource.data.status == 'pending';
       allow read: if signedIn() && (isOwnerField('uid') || isOwnerField('requestedBy') || isAdmin());
       allow update, delete: if isAdmin();
     }
@@ -195,12 +220,15 @@ service cloud.firestore {
 
     match /market_listings/{id} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.sellerUID == me();
+      allow create: if safeId(id) && signedIn() && request.resource.data.sellerUID == me();
       allow update, delete: if signedIn() && (isOwnerField('sellerUID') || isAdmin());
     }
 
     match /teams/{teamCode}/teamData/{sub} {
-      allow read, write: if signedIn() && (isTeamMember(teamCode) || isAdmin());
+      allow read: if signedIn() && (isTeamMember(teamCode) || isAdmin());
+      // Uyeler takim verisine yazabilir; roller, departmanlar ve co-admin listesi sadece yoneticiler tarafindan degisir.
+      allow write: if signedIn() && safeId(sub) && (isAdmin() || isTeamManager(teamCode)
+                   || (isTeamMember(teamCode) && !(sub in ['coadmins', 'roles', 'departments'])));
     }
 
     match /teams/{teamCode}/data/{sub} {
@@ -214,13 +242,13 @@ service cloud.firestore {
     }
 
     match /discover_join_requests/{id} {
-      allow create: if signedIn() && request.resource.data.uid == me();
+      allow create: if safeId(id) && signedIn() && request.resource.data.uid == me();
       allow read: if signedIn() && (isOwnerField('uid') || isManagerRole() || isAdmin());
       allow update, delete: if signedIn() && (isManagerRole() || isAdmin());
     }
 
     match /team_join_requests/{id} {
-      allow create: if signedIn() && request.resource.data.uid == me() && request.resource.data.status == 'pending';
+      allow create: if safeId(id) && signedIn() && request.resource.data.uid == me() && request.resource.data.status == 'pending';
       allow read: if signedIn() && (isOwnerField('uid') || isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
       allow update, delete: if signedIn() && (isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
     }
@@ -228,7 +256,7 @@ service cloud.firestore {
     match /invite_codes/{code} {
       allow get: if signedIn();
       allow list: if signedIn() && (isTeamManager(resource.data.get('teamCode', '')) || isAdmin());
-      allow create: if signedIn() && request.resource.data.ownerUID == me() && isTeamManager(request.resource.data.teamCode);
+      allow create: if safeId(code) && signedIn() && request.resource.data.ownerUID == me() && isTeamManager(request.resource.data.teamCode);
       // Kodu kullanan kisi sayaci sadece 1 artirabilir.
       allow update: if signedIn() && (
         (onlyChanges(['useCount']) && request.resource.data.useCount == resource.data.get('useCount', 0) + 1)
@@ -264,7 +292,7 @@ service cloud.firestore {
     }
 
     match /dataRequests/{id} {
-      allow create: if signedIn() && request.resource.data.uid == me() && request.resource.data.status == 'pending';
+      allow create: if safeId(id) && signedIn() && request.resource.data.uid == me() && request.resource.data.status == 'pending';
       allow read: if signedIn() && (isOwnerField('uid') || isAdmin());
       allow update, delete: if isAdmin();
     }
