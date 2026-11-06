@@ -114,6 +114,15 @@ service cloud.firestore {
       return after is int && after >= 0 && (d == 1 || d == -1);
     }
 
+    // HIZ SINIRI: gonderi / yorum / mesaj ayni toplu yazmada users/{uid}/limits/main belgesindeki
+    // zamani sunucu saatiyle (request.time) gunceller; bir onceki paylasimdan en az `secs` saniye gecmis olmali.
+    function limitsPath() { return /databases/$(database)/documents/users/$(me())/limits/main; }
+    function rateOk(field, secs) {
+      return getAfter(limitsPath()).data.get(field, null) == request.time
+        && (!exists(limitsPath())
+            || get(limitsPath()).data.get(field, timestamp.date(2000, 1, 1)) < request.time - duration.value(secs, 's'));
+    }
+
     // Yeni olusturulan belgede sayac/liste bos baslamali.
     function startsEmpty(field) {
       return !data().keys().hasAny([field]) || data()[field] == [] || data()[field] == 0;
@@ -188,10 +197,25 @@ service cloud.firestore {
       allow delete: if signedIn() && (isAdmin() || me() == userId);
     }
 
+    // Hiz siniri sayaclari: sadece sahibi yazar ve degisen her alan sunucu saati olmak zorunda
+    // (geriye tarih yazarak siniri asmak mumkun degil).
+    match /users/{userId}/limits/{docId} {
+      allow read: if signedIn() && me() == userId;
+      allow create, update: if signedIn() && me() == userId && docId == 'main'
+        && request.resource.data.keys().hasOnly(['lastThread', 'lastReply', 'lastMsg'])
+        && (!request.resource.data.keys().hasAny(['lastThread']) || request.resource.data.lastThread == request.time
+            || (resource != null && resource.data.get('lastThread', null) == request.resource.data.lastThread))
+        && (!request.resource.data.keys().hasAny(['lastReply']) || request.resource.data.lastReply == request.time
+            || (resource != null && resource.data.get('lastReply', null) == request.resource.data.lastReply))
+        && (!request.resource.data.keys().hasAny(['lastMsg']) || request.resource.data.lastMsg == request.time
+            || (resource != null && resource.data.get('lastMsg', null) == request.resource.data.lastMsg));
+      allow delete: if false;
+    }
+
     // Kullanicinin diger tum alt koleksiyonlari (yapay zeka sohbetleri ve ileride eklenecekler):
     // sadece kendisi okur ve yazar.
     match /users/{userId}/{sub}/{docId} {
-      allow read, write: if signedIn() && me() == userId && sub != 'profile' && safeId(docId);
+      allow read, write: if signedIn() && me() == userId && !(sub in ['profile', 'limits']) && safeId(docId);
     }
 
     match /public_directory/{userId} {
@@ -229,7 +253,8 @@ service cloud.firestore {
         allow create: if safeId(msgId) && inChat()
                       && data().get('senderUID', '') == me()
                       && optStr('text', 10000)
-                      && nearNow('sentAtMs');
+                      && nearNow('sentAtMs')
+                      && rateOk('lastMsg', 1);
         // Sadece kendi mesajini duzenleyebilirsin; sohbet silinirken iki taraf da mesajlari silebilir.
         allow update: if inChat() && resource.data.get('senderUID', '') == me() && unchanged(['senderUID', 'sentAtMs']);
         allow delete: if inChat();
@@ -274,7 +299,8 @@ service cloud.firestore {
                     && data().authorUID == me()
                     && optStr('body', 20000) && optStr('authorName', 80)
                     && startsEmpty('likes') && startsEmpty('reposts') && startsEmpty('replyCount') && startsEmpty('favoritedBy')
-                    && nearNow('createdAtMs');
+                    && nearNow('createdAtMs')
+                    && rateOk('lastThread', 30);
 
       allow update: if signedIn() && (
         isAdmin()
@@ -299,7 +325,8 @@ service cloud.firestore {
                     && data().authorUID == me()
                     && data().threadId is string
                     && optStr('body', 10000)
-                    && nearNow('createdAtMs');
+                    && nearNow('createdAtMs')
+                    && rateOk('lastReply', 8);
       allow update: if signedIn() && (isAdmin()
                     || (isOwnerField('authorUID') && unchanged(['authorUID', 'threadId', 'createdAtMs']) && updStr('body', 10000)));
       allow delete: if signedIn() && (isOwnerField('authorUID') || isAdmin());
