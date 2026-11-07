@@ -172,7 +172,13 @@ service cloud.firestore {
       allow create: if signedIn() && (isAdmin() || (me() == userId
                     && data().get('teamCode', '') == ''
                     && !isManagerRoleValue(data().get('role', ''))
-                    && !data().keys().hasAny(['roles', 'captainNote', 'status'])));
+                    && !data().keys().hasAny(['roles', 'captainNote', 'status']))
+                    // Kaptan/Lider/Mentor, profili henuz olmayan birini kendi takimina kabul edebilir
+                    // (sadece takim alanlari yazilir, yonetici rolu verilemez).
+                    || (me() != userId && isManagerRole() && myTeam() != ''
+                        && data().keys().hasOnly(['teamCode', 'role', 'dept', 'roles', 'captainNote', 'status'])
+                        && data().get('teamCode', '') == myTeam()
+                        && !isManagerRoleValue(data().get('role', ''))));
 
       allow update: if signedIn() && (
         isAdmin()

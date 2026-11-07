@@ -149,4 +149,17 @@ await t('doğrulanmamış hesap yorum yapar',bp(BOT,'BOT','forum_replies',{threa
 await t('doğrulanmamış hesap sohbet açar',setDoc(doc(BOT,'messages/botc'),{participants:['BOT','A']}),false);
 await t('doğrulanmamış hesap bildirim yollar',addDoc(collection(BOT,'notifications'),{toUID:'A',fromUID:'BOT',read:false}),false);
 await t('Google ile giren hesap gönderi atar',bp(GG,'GG','forum_threads',{...realThread,authorUID:'GG'}),true);
+sec('KAPTAN TAKIM YONETIMI');
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,'users/KAP/profile/main'),{teamCode:'TX',role:'Kaptan'});await setDoc(doc(d,'users/UYE/profile/main'),{teamCode:'TX',role:'Üye'});await setDoc(doc(d,'users/YAD/profile/main'),{teamCode:'TY',role:'Üye'});});
+const KAP=db('KAP');
+await t('kaptan profili olmayan birini takıma kabul eder',setDoc(doc(KAP,'users/YENI/profile/main'),{teamCode:'TX',role:'Üye'},{merge:true}),true);
+await t('kaptan profili olmayan birini başka takıma yazar',setDoc(doc(KAP,'users/YENI2/profile/main'),{teamCode:'TY',role:'Üye'},{merge:true}),false);
+await t('kaptan profili olmayan birini kaptan yapar',setDoc(doc(KAP,'users/YENI3/profile/main'),{teamCode:'TX',role:'Kaptan'},{merge:true}),false);
+await t('kaptan yeni profile başka alan yazar',setDoc(doc(KAP,'users/YENI4/profile/main'),{teamCode:'TX',role:'Üye',displayName:'x'},{merge:true}),false);
+await t('kaptan üyesinin rolünü değiştirir',setDoc(doc(KAP,'users/UYE/profile/main'),{role:'Mentör'},{merge:true}),true);
+await t('kaptan üyesini çıkarır',setDoc(doc(KAP,'users/UYE/profile/main'),{teamCode:'',role:'',dept:'',status:''},{merge:true}),true);
+await t('kaptan başka takımın üyesini değiştirir',setDoc(doc(KAP,'users/YAD/profile/main'),{role:'Lider'},{merge:true}),false);
+await t('kaptan takım verisi yazar (roller)',setDoc(doc(KAP,'teams/TX/teamData/roles'),{list:['a']}),true);
+await t('kaptan Keşfet takım profilini düzenler',setDoc(doc(KAP,'discover_profiles/TX'),{name:'X',active:true}),true);
+await t('üye kendini kaptan yapamaz',setDoc(doc(db('UYE2'),'users/UYE2/profile/main'),{teamCode:'',role:'Kaptan'}),false);
 console.log(`\n${pass} geçti, ${fail} kaldı`);await env.cleanup();process.exit(fail?1:0);
