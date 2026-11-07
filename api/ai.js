@@ -10,7 +10,6 @@ const { verifyIdToken, bearer } = require('./_auth');
 
 const ALLOWED_ORIGINS = [
   /^https:\/\/(www\.)?bumpermedia\.online$/,
-  /^https:\/\/bumper4-1(-[a-z0-9-]+)?\.vercel\.app$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
 

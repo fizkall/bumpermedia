@@ -20,7 +20,6 @@ const KEEP_MS = 2 * 365 * 24 * 60 * 60 * 1000;
 const KINDS = new Set(['thread', 'reply']);
 const ALLOWED_ORIGINS = [
   /^https:\/\/(www\.)?bumpermedia\.online$/,
-  /^https:\/\/bumper4-1(-[a-z0-9-]+)?\.vercel\.app$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
 
