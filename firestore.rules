@@ -56,17 +56,42 @@ service cloud.firestore {
     function myProfile() { return get(profilePath(me())).data; }
     function myTeam() { return hasProfile() ? myProfile().get('teamCode', '') : ''; }
 
+    // Profilde aktif takim: bos olabilir ya da kisinin (banlanmamis) uyesi oldugu bir takim olmali.
+    function activeTeamOk() {
+      let c = request.resource.data.get('teamCode', '');
+      return c == '' || (validCode(c) && exists(memberPath(c, me()))
+                         && get(memberPath(c, me())).data.get('status', '') != 'banned');
+    }
+    // Profildeki rol, aktif takimdaki uyelik rolunun aynisi olmali (kimse kendini kaptan yazamaz).
+    function roleMatchesActiveTeam() {
+      let c = request.resource.data.get('teamCode', '');
+      return validCode(c) && exists(memberPath(c, me()))
+             && get(memberPath(c, me())).data.get('role', '') == request.resource.data.get('role', '');
+    }
+
     function isManagerRoleValue(r) {
       return r is string && (r in ['Kaptan', 'Lider'] || r.matches('Ment.r'));
     }
     function isManagerRole() {
       return hasProfile() && isManagerRoleValue(myProfile().get('role', ''));
     }
+    // COKLU TAKIM: uyelik teams/{kod}/members/{uid} belgesinde tutulur (rol, departman, ban takim basina).
+    // Eski sistemde uyelik sadece profildeki teamCode alanindaydi; o kullanicilar da calismaya devam eder
+    // (siteye girdiklerinde uyelik belgeleri otomatik olusur).
+    function memberPath(code, uid) { return /databases/$(database)/documents/teams/$(code)/members/$(uid); }
+    function validCode(code) { return code is string && code != '' && safeId(code); }
+    function hasMemberDoc(code) { return signedIn() && validCode(code) && exists(memberPath(code, me())); }
     function isTeamMember(teamCode) {
-      return teamCode is string && teamCode != '' && myTeam() == teamCode;
+      return validCode(teamCode) && (
+        (hasMemberDoc(teamCode) && get(memberPath(teamCode, me())).data.get('status', '') != 'banned')
+        || (!hasMemberDoc(teamCode) && myTeam() == teamCode));
+    }
+    function roleIn(teamCode) {
+      return hasMemberDoc(teamCode) ? get(memberPath(teamCode, me())).data.get('role', '')
+           : (myTeam() == teamCode ? myProfile().get('role', '') : '');
     }
     function isTeamManager(teamCode) {
-      return isTeamMember(teamCode) && isManagerRole();
+      return isTeamMember(teamCode) && isManagerRoleValue(roleIn(teamCode));
     }
 
     // ---------------------------------------------------------------
@@ -168,17 +193,11 @@ service cloud.firestore {
     match /users/{userId}/profile/{docId} {
       allow read: if signedIn();
 
-      // Yeni profil: kimse kendini bir takima ya da yonetici rolune yazarak baslayamaz.
+      // Yeni profil: kimse kendini yonetici rolune yazarak baslayamaz; aktif takim sadece uyesi oldugu takim olabilir.
       allow create: if signedIn() && (isAdmin() || (me() == userId
-                    && data().get('teamCode', '') == ''
+                    && activeTeamOk()
                     && !isManagerRoleValue(data().get('role', ''))
-                    && !data().keys().hasAny(['roles', 'captainNote', 'status']))
-                    // Kaptan/Lider/Mentor, profili henuz olmayan birini kendi takimina kabul edebilir
-                    // (sadece takim alanlari yazilir, yonetici rolu verilemez).
-                    || (me() != userId && isManagerRole() && myTeam() != ''
-                        && data().keys().hasOnly(['teamCode', 'role', 'dept', 'roles', 'captainNote', 'status'])
-                        && data().get('teamCode', '') == myTeam()
-                        && !isManagerRoleValue(data().get('role', ''))));
+                    && !data().keys().hasAny(['roles', 'captainNote', 'status'])));
 
       allow update: if signedIn() && (
         isAdmin()
@@ -191,17 +210,21 @@ service cloud.firestore {
         //  - takipci listen ve takip isteklerin sadece reddet/kabul et ile (kendi listenden cikarma) degisir
         || (me() == userId
             && (resource.data.get('status', '') != 'banned' || !changes('status'))
-            && (!changes('teamCode') || data().get('teamCode', '') == '')
-            && (!changes('role') || !isManagerRoleValue(data().get('role', '')) || isManagerRoleValue(resource.data.get('role', '')))
+            && (!changes('teamCode') || activeTeamOk())
+            // Yonetici rolu: ya aktif takimdaki uyelik rolunun aynisi, ya da (takim degismeden) zaten o takimin
+            // yoneticisiyken rol degistirme (ornegin kaptanligi devredip Mentor olmak).
+            && ((!changes('role') && !changes('teamCode'))
+                || !isManagerRoleValue(data().get('role', ''))
+                || roleMatchesActiveTeam()
+                || (!changes('teamCode') && isTeamManager(resource.data.get('teamCode', ''))))
             && ((!changes('roles') && !changes('captainNote')) || isManagerRole())
             && updStr('displayName', 80) && updStr('username', 40) && updStr('bio', 2000))
 
-        // Kaptan/Lider/Mentor: sadece KENDI takimindaki uyeleri (veya takima kabul ettigi kisiyi) yonetebilir.
-        || (me() != userId && isManagerRole() && myTeam() != ''
+        // Kaptan/Lider/Mentor: uyenin aktif takimi kendi yonettigi takimsa, o takimla ilgili alanlari
+        // gunceller ya da uyeyi takimdan cikarir (aktif takimi bosaltir).
+        || (me() != userId && isTeamManager(resource.data.get('teamCode', ''))
             && onlyChanges(['role', 'roles', 'dept', 'captainNote', 'status', 'teamCode'])
-            && (resource.data.get('teamCode', '') == myTeam()
-                || (resource.data.get('teamCode', '') == '' && data().get('teamCode', '') == myTeam()))
-            && data().get('teamCode', '') in [myTeam(), ''])
+            && data().get('teamCode', '') in [resource.data.get('teamCode', ''), ''])
 
         // Takip: baskasinin profilinde takipci / takip istegi / takip listesine sadece kendi uid'ini ekleyip cikarabilirsin.
         || (me() != userId
@@ -227,10 +250,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // "Takimlarim" listesi (users/{uid}/teams/{kod}): sadece gercek uyeliklerin kopyasi.
+    match /users/{userId}/teams/{code} {
+      allow read: if signedIn() && (me() == userId || isAdmin());
+      allow create, update: if signedIn() && safeId(code) && (isAdmin() || isTeamManager(code)
+                             || (me() == userId && exists(memberPath(code, userId))));
+      allow delete: if signedIn() && (me() == userId || isTeamManager(code) || isAdmin());
+    }
+
     // Kullanicinin diger tum alt koleksiyonlari (yapay zeka sohbetleri ve ileride eklenecekler):
     // sadece kendisi okur ve yazar.
     match /users/{userId}/{sub}/{docId} {
-      allow read, write: if signedIn() && me() == userId && !(sub in ['profile', 'limits']) && safeId(docId);
+      allow read, write: if signedIn() && me() == userId && !(sub in ['profile', 'limits', 'teams']) && safeId(docId);
     }
 
     match /public_directory/{userId} {
@@ -387,6 +418,26 @@ service cloud.firestore {
     // =================================================================
     //  TAKIMLAR
     // =================================================================
+    // Takim uyeleri (coklu takim). Rol, departman, kaptan notu ve ban takim basinadir.
+    match /teams/{teamCode}/members/{uid} {
+      allow read: if signedIn() && (isTeamMember(teamCode) || me() == uid || isAdmin());
+      allow create: if signedIn() && safeId(uid) && (isAdmin()
+        // Kaptan/Lider/Mentor yeni uye ekler; yonetici rolu sadece zaten takimda olan (eski sistem) uyeye verilebilir.
+        || (isTeamManager(teamCode)
+            && data().keys().hasOnly(['role', 'dept', 'roles', 'captainNote', 'status', 'name', 'email', 'phone', 'joinedAt'])
+            && (!isManagerRoleValue(data().get('role', ''))
+                || (exists(profilePath(uid)) && get(profilePath(uid)).data.get('teamCode', '') == teamCode)))
+        // Eski sistemden gecis: profilinde bu takim yazan kisi, ayni rolle kendi uyelik belgesini olusturur.
+        || (me() == uid && myTeam() == teamCode
+            && data().keys().hasOnly(['role', 'dept', 'roles', 'captainNote', 'status', 'name', 'email', 'phone', 'joinedAt'])
+            && data().get('role', '') == myProfile().get('role', '')
+            && data().get('status', '') == myProfile().get('status', '')));
+      allow update: if signedIn() && (isAdmin() || isTeamManager(teamCode)
+        || (me() == uid && onlyChanges(['name', 'email', 'phone'])));
+      // Kaptan uyeyi cikarir ya da kisi takimdan kendisi ayrilir.
+      allow delete: if signedIn() && (isAdmin() || isTeamManager(teamCode) || me() == uid);
+    }
+
     match /teams/{teamCode}/teamData/{sub} {
       allow read: if signedIn() && (isTeamMember(teamCode) || isAdmin());
       // Uyeler takim verisine yazabilir; roller, departmanlar ve co-admin listesi sadece yoneticiler tarafindan degisir.

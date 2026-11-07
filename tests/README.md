@@ -8,4 +8,10 @@ npm install
 npm test
 ```
 
-Firestore emülatöründe 119 senaryo dener: uygulamanın gerçek kullanımı izin almalı, saldırılar engellenmeli.
+Firestore emülatöründe 141 senaryo dener: uygulamanın gerçek kullanımı izin almalı, saldırılar engellenmeli.
+
+Çoklu takım uçtan uca testi (siteyi emülatöre bağlar, Playwright gerekir):
+
+```
+npm run e2e
+```
