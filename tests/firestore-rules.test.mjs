@@ -21,7 +21,7 @@ await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
  await setDoc(doc(d,'admin/announcement'),{title:'Duyuru'}); await setDoc(doc(d,'admin/admins'),{uids:[]});
  await setDoc(doc(d,'notifications/n1'),{toUID:'A',fromUID:'B',read:false});
 });
-const db=u=>env.authenticatedContext(u).firestore(), G=env.unauthenticatedContext().firestore();
+const db=(u,o={email_verified:true})=>env.authenticatedContext(u,o).firestore(), G=env.unauthenticatedContext().firestore();
 const A=db('A'),B=db('B'),C=db('C'),K=db('K'),K2=db('K2'),M1=db('M1'),SA=db(SA_UID);
 
 const LF={forum_threads:'lastThread',forum_replies:'lastReply',msgs:'lastMsg'};
@@ -142,4 +142,11 @@ await t('sınırı güncellemeden gönderi (eski yöntem)',addDoc(collection(C,'
 await t('ilk yorum',bp(C,'C','forum_replies',{threadId:'t1',body:'x',authorUID:'C',createdAtMs:Date.now()}),true);
 await t('8 saniye dolmadan ikinci yorum',bp(C,'C','forum_replies',{threadId:'t1',body:'y',authorUID:'C',createdAtMs:Date.now()},{reset:false}),false);
 await t('farklı türde paylaşım engellenmez (yorumdan sonra mesaj)',bp(A,'A','messages/c1/msgs',{text:'hi',senderUID:'A',sentAtMs:Date.now()},{reset:false}),true);
+sec('DOGRULANMAMIS HESAP (bot)');
+const BOT=db('BOT',{email_verified:false,firebase:{sign_in_provider:'password'}}),GG=db('GG',{email_verified:false,firebase:{sign_in_provider:'google.com'}});
+await t('doğrulanmamış hesap gönderi atar',bp(BOT,'BOT','forum_threads',{...realThread,authorUID:'BOT'}),false);
+await t('doğrulanmamış hesap yorum yapar',bp(BOT,'BOT','forum_replies',{threadId:'t1',body:'spam',authorUID:'BOT',createdAtMs:Date.now()}),false);
+await t('doğrulanmamış hesap sohbet açar',setDoc(doc(BOT,'messages/botc'),{participants:['BOT','A']}),false);
+await t('doğrulanmamış hesap bildirim yollar',addDoc(collection(BOT,'notifications'),{toUID:'A',fromUID:'BOT',read:false}),false);
+await t('Google ile giren hesap gönderi atar',bp(GG,'GG','forum_threads',{...realThread,authorUID:'GG'}),true);
 console.log(`\n${pass} geçti, ${fail} kaldı`);await env.cleanup();process.exit(fail?1:0);

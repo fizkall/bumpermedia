@@ -1,9 +1,12 @@
 // Bumper Media - yapay zeka ve web arama araci.
 // Groq ve Tavily anahtarlari tarayiciya hic gitmez; Vercel ortam degiskenlerinde durur:
 //   GROQ_API_KEY, TAVILY_API_KEY
+// Yalnizca giris yapmis kullanicilar: Authorization: Bearer <Firebase ID token>.
 // Istek govdesi:
 //   { kind: "chat",   body: { model, messages, max_tokens, temperature, reasoning_effort, ... } }
 //   { kind: "search", query: "..." }
+
+const { verifyIdToken, bearer } = require('./_auth');
 
 const ALLOWED_ORIGINS = [
   /^https:\/\/(www\.)?bumpermedia\.online$/,
@@ -21,16 +24,17 @@ const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const MAX_INPUT_CHARS = 60000;
 const MAX_TOKENS = 4000;
 
-// Basit, sunucu ornegi basina istek sinirlama (dakikada 30 istek / IP).
+// Basit, sunucu ornegi basina istek sinirlama (dakikada 30 istek / IP ve / kullanici).
 const hits = new Map();
-function rateLimited(ip) {
+function rateLimited(key, max) {
   const now = Date.now();
-  const list = (hits.get(ip) || []).filter((t) => now - t < 60000);
+  const list = (hits.get(key) || []).filter((t) => now - t < 60000);
   list.push(now);
-  hits.set(ip, list);
+  hits.set(key, list);
   if (hits.size > 5000) hits.clear();
-  return list.length > 30;
+  return list.length > max;
 }
+const ROLES = new Set(['system', 'user', 'assistant']);
 
 function originOk(req) {
   const o = req.headers.origin || '';
@@ -69,14 +73,20 @@ module.exports = async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   }
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.method !== 'POST') return send(res, 405, { error: 'Yalnızca POST' });
   if (!originOk(req)) return send(res, 403, { error: 'İzin verilmeyen kaynak' });
 
-  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
-  if (rateLimited(ip)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
+  const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+  if (rateLimited('ip:' + ip, 40)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
+
+  let user;
+  try { user = await verifyIdToken(bearer(req)); } catch (e) {
+    return send(res, 401, { error: 'Yapay zekayı kullanmak için giriş yap' });
+  }
+  if (rateLimited('u:' + user.sub, 30)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
 
   let data;
   try { data = await readBody(req); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
@@ -91,12 +101,12 @@ module.exports = async function handler(req, res) {
       if (size > MAX_INPUT_CHARS) return send(res, 413, { error: 'Mesaj çok uzun' });
       const body = {
         model: MODELS.has(b.model) ? b.model : DEFAULT_MODEL,
-        messages: b.messages.map((m) => ({ role: String(m.role || 'user'), content: m.content })),
+        messages: b.messages.map((m) => ({ role: ROLES.has(m && m.role) ? m.role : 'user', content: typeof (m && m.content) === 'string' ? m.content : String((m && m.content) || '') })),
         max_tokens: Math.min(Number(b.max_tokens) || 1500, MAX_TOKENS),
       };
-      if (typeof b.temperature === 'number') body.temperature = b.temperature;
-      if (b.reasoning_effort) body.reasoning_effort = String(b.reasoning_effort);
-      if (b.response_format) body.response_format = b.response_format;
+      if (typeof b.temperature === 'number') body.temperature = Math.max(0, Math.min(2, b.temperature));
+      if (['low', 'medium', 'high'].includes(b.reasoning_effort)) body.reasoning_effort = b.reasoning_effort;
+      if (b.response_format && b.response_format.type === 'json_object') body.response_format = { type: 'json_object' };
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },

@@ -14,8 +14,8 @@
 // Yalnizca yetkili adli/idari mercilerin resmi talebi uzerine paylasilir.
 
 const crypto = require('crypto');
+const { verifyIdToken, bearer, PROJECT_ID } = require('./_auth');
 
-const PROJECT_ID = 'bumpermediaapi';
 const KEEP_MS = 2 * 365 * 24 * 60 * 60 * 1000;
 const KINDS = new Set(['thread', 'reply']);
 const ALLOWED_ORIGINS = [
@@ -31,41 +31,8 @@ function send(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
-function b64urlDecode(s) {
-  return Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
-}
 function b64url(buf) {
   return Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-}
-
-// --- Firebase ID token dogrulama (ek paket gerekmez) ---
-let certCache = { at: 0, certs: null };
-async function googleCerts() {
-  if (certCache.certs && Date.now() - certCache.at < 3600e3) return certCache.certs;
-  const r = await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
-  if (!r.ok) throw new Error('certs');
-  certCache = { at: Date.now(), certs: await r.json() };
-  return certCache.certs;
-}
-
-async function verifyIdToken(token) {
-  const parts = String(token || '').split('.');
-  if (parts.length !== 3) throw new Error('format');
-  const header = JSON.parse(b64urlDecode(parts[0]).toString('utf8'));
-  const payload = JSON.parse(b64urlDecode(parts[1]).toString('utf8'));
-  if (header.alg !== 'RS256') throw new Error('alg');
-  const certs = await googleCerts();
-  const pem = certs[header.kid];
-  if (!pem) throw new Error('kid');
-  const ok = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]),
-    crypto.createPublicKey(pem), b64urlDecode(parts[2]));
-  if (!ok) throw new Error('signature');
-  const now = Math.floor(Date.now() / 1000);
-  if (payload.aud !== PROJECT_ID) throw new Error('aud');
-  if (payload.iss !== 'https://securetoken.google.com/' + PROJECT_ID) throw new Error('iss');
-  if (!(payload.exp > now - 60) || !(payload.iat < now + 300)) throw new Error('exp');
-  if (!payload.sub) throw new Error('sub');
-  return payload;
 }
 
 // --- Servis hesabi ile Google erisim jetonu ---
@@ -121,7 +88,7 @@ module.exports = async function handler(req, res) {
 
   let user;
   try {
-    user = await verifyIdToken(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+    user = await verifyIdToken(bearer(req));
   } catch (e) {
     return send(res, 401, { error: 'Oturum doğrulanamadı' });
   }

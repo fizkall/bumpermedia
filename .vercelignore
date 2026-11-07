@@ -2,3 +2,4 @@ firestore.rules
 firebase.json
 .firebaserc
 tests/
+storage.rules

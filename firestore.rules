@@ -25,6 +25,15 @@ service cloud.firestore {
     function me() { return request.auth.uid; }
     function data() { return request.resource.data; }
 
+    // Herkese gorunen icerik (forum, yanit, mesaj, bildirim, ilan) icin e-postasi
+    // dogrulanmis hesap gerekir. Sahte e-postayla toplu acilan bot hesaplar bu
+    // yuzden hicbir sey yazamaz. Google/GitHub girisleri zaten dogrulanmistir.
+    function verifiedUser() {
+      return signedIn() && (request.auth.token.email_verified == true
+        || request.auth.token.firebase.sign_in_provider in ['google.com', 'github.com']
+        || isSuperAdmin());
+    }
+
     function isSuperAdmin() {
       return signedIn() && me() == 'NFWOZEjaG7akFgr5O3xir7dUGZ92';
     }
@@ -231,7 +240,7 @@ service cloud.firestore {
     //  MESAJLAR
     // =================================================================
     match /messages/{chatId} {
-      allow create: if safeId(chatId) && signedIn()
+      allow create: if safeId(chatId) && verifiedUser()
                     && data().participants is list
                     && data().participants.size() == 2
                     && me() in data().participants
@@ -250,7 +259,7 @@ service cloud.firestore {
         }
         allow read: if inChat();
         // Mesaji baskasi adina gonderemezsin.
-        allow create: if safeId(msgId) && inChat()
+        allow create: if safeId(msgId) && inChat() && verifiedUser()
                       && data().get('senderUID', '') == me()
                       && optStr('text', 10000)
                       && nearNow('sentAtMs')
@@ -266,7 +275,7 @@ service cloud.firestore {
     // =================================================================
     match /notifications/{id} {
       // Bildirim gonderen kendini fromUID olarak yazmak zorunda (baskasi adina bildirim atilamaz).
-      allow create: if safeId(id) && signedIn()
+      allow create: if safeId(id) && verifiedUser()
                     && data().toUID is string
                     && data().get('fromUID', '') == me()
                     && data()['read'] == false
@@ -280,7 +289,7 @@ service cloud.firestore {
     // =================================================================
     match /forum_topics/{id} {
       allow read: if true;
-      allow create: if safeId(id) && signedIn()
+      allow create: if safeId(id) && verifiedUser()
                     && data().createdBy == me()
                     && data().name is string && data().name.size() > 0 && data().name.size() <= 100
                     && startsEmpty('postCount');
@@ -295,7 +304,7 @@ service cloud.firestore {
     match /forum_threads/{id} {
       allow read: if true;
 
-      allow create: if safeId(id) && signedIn()
+      allow create: if safeId(id) && verifiedUser()
                     && data().authorUID == me()
                     && optStr('body', 20000) && optStr('authorName', 80)
                     && startsEmpty('likes') && startsEmpty('reposts') && startsEmpty('replyCount') && startsEmpty('favoritedBy')
@@ -321,7 +330,7 @@ service cloud.firestore {
 
     match /forum_replies/{id} {
       allow read: if true;
-      allow create: if safeId(id) && signedIn()
+      allow create: if safeId(id) && verifiedUser()
                     && data().authorUID == me()
                     && data().threadId is string
                     && optStr('body', 10000)
@@ -364,7 +373,7 @@ service cloud.firestore {
 
     match /market_listings/{id} {
       allow read: if signedIn();
-      allow create: if safeId(id) && signedIn() && data().sellerUID == me();
+      allow create: if safeId(id) && verifiedUser() && data().sellerUID == me();
       allow update: if signedIn() && (isAdmin() || (isOwnerField('sellerUID') && unchanged(['sellerUID'])));
       allow delete: if signedIn() && (isOwnerField('sellerUID') || isAdmin());
     }

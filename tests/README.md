@@ -8,4 +8,4 @@ npm install
 npm test
 ```
 
-Firestore emülatöründe 104 senaryo dener: uygulamanın gerçek kullanımı izin almalı, saldırılar engellenmeli.
+Firestore emülatöründe 109 senaryo dener: uygulamanın gerçek kullanımı izin almalı, saldırılar engellenmeli.
