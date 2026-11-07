@@ -580,5 +580,10 @@ var k='bm_ev_sent_'+u.uid,sent=false;try{sent=!!localStorage.getItem(k)}catch(e)
 if(!sent&&u.metadata&&u.metadata.creationTime===u.metadata.lastSignInTime){u.sendEmailVerification().catch(function(){});try{localStorage.setItem(k,'1')}catch(e){}}
 show(u)}
 var iv=setInterval(function(){if(done)return;try{if(window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth){done=true;clearInterval(iv);firebase.auth().languageCode='tr';firebase.auth().onAuthStateChanged(check)}}catch(e){}},500);
+})();</script><script>(function(){var tag=null,shown=false,last=0;
+function head(){return fetch("/",{method:"HEAD",cache:"no-store"}).then(function(r){return r.headers.get("etag")||r.headers.get("last-modified")||""}).catch(function(){return ""})}
+head().then(function(t){tag=t});
+function check(){if(shown||!tag||Date.now()-last<60000)return;last=Date.now();head().then(function(t){if(!t||t===tag||shown)return;shown=true;var b=document.createElement("div");b.setAttribute("role","status");b.style.cssText="position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9500;background:var(--gold,#f5b400);color:#000;border-radius:999px;padding:9px 16px;font-weight:600;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap";b.textContent="Yeni sürüm hazır · Yenile";b.onclick=function(){location.reload()};document.body.appendChild(b)})}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")check()});setInterval(check,600000);
 })();</script></body>
 </html>
