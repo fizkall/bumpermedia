@@ -3,3 +3,6 @@ firebase.json
 .firebaserc
 tests/
 storage.rules
+.agents/
+.claude/
+skills-lock.json
