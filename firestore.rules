@@ -84,7 +84,7 @@ service cloud.firestore {
     function isTeamMember(teamCode) {
       return validCode(teamCode) && (
         (hasMemberDoc(teamCode) && get(memberPath(teamCode, me())).data.get('status', '') != 'banned')
-        || (!hasMemberDoc(teamCode) && myTeam() == teamCode));
+        || (!hasMemberDoc(teamCode) && myTeam() == teamCode && myProfile().get('status', '') != 'banned'));
     }
     function roleIn(teamCode) {
       return hasMemberDoc(teamCode) ? get(memberPath(teamCode, me())).data.get('role', '')
@@ -435,14 +435,16 @@ service cloud.firestore {
       allow update: if signedIn() && (isAdmin() || isTeamManager(teamCode)
         || (me() == uid && onlyChanges(['name', 'email', 'phone'])));
       // Kaptan uyeyi cikarir ya da kisi takimdan kendisi ayrilir.
-      allow delete: if signedIn() && (isAdmin() || isTeamManager(teamCode) || me() == uid);
+      // Banli uye kendi kaydini silerek bani kaldiramaz.
+      allow delete: if signedIn() && (isAdmin() || isTeamManager(teamCode)
+        || (me() == uid && resource.data.get('status', '') != 'banned'));
     }
 
     match /teams/{teamCode}/teamData/{sub} {
       allow read: if signedIn() && (isTeamMember(teamCode) || isAdmin());
-      // Uyeler takim verisine yazabilir; roller, departmanlar ve co-admin listesi sadece yoneticiler tarafindan degisir.
+      // Uyeler takim verisine yazabilir; roller, departmanlar, co-admin listesi, butce ve sponsorlar sadece yoneticiler tarafindan degisir.
       allow write: if signedIn() && safeId(sub) && (isAdmin() || isTeamManager(teamCode)
-                   || (isTeamMember(teamCode) && !(sub in ['coadmins', 'roles', 'departments'])));
+                   || (isTeamMember(teamCode) && !(sub in ['coadmins', 'roles', 'departments', 'finance', 'sponsors'])));
     }
 
     match /teams/{teamCode}/data/{sub} {

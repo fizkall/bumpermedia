@@ -42,4 +42,10 @@ function bearer(req) {
   return String((req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '');
 }
 
-module.exports = { verifyIdToken, bearer, PROJECT_ID };
+// firestore.rules icindeki verifiedUser() ile ayni kural: e-postasi dogrulanmis ya da Google/GitHub ile giris.
+function isVerified(payload) {
+  const prov = payload && payload.firebase && payload.firebase.sign_in_provider;
+  return !!payload && (payload.email_verified === true || prov === 'google.com' || prov === 'github.com');
+}
+
+module.exports = { verifyIdToken, bearer, isVerified, PROJECT_ID };

@@ -6,7 +6,7 @@
 // Vercel ortam degiskeni: BLOB_READ_WRITE_TOKEN (Blob deposu projeye baglaninca otomatik eklenir).
 
 const { handleUpload } = require('@vercel/blob/client');
-const { verifyIdToken } = require('./_auth');
+const { verifyIdToken, isVerified } = require('./_auth');
 
 const ALLOWED_ORIGINS = [
   /^https:\/\/(www\.)?bumpermedia\.online$/,
@@ -18,6 +18,7 @@ const VIDEO_FOLDERS = new Set(['chat-videos', 'post-videos']);
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'image/avif'];
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 const MB = 1024 * 1024;
+const UNVERIFIED_OK = new Set(['profile-photos', 'profile-banners']);
 const CALLBACK = 'https://bumpermedia.online/api/upload';
 
 // Kullanici basina dakikada en fazla 20 yukleme izni (sunucu ornegi basina).
@@ -75,6 +76,9 @@ module.exports = async function handler(req, res) {
         try { user = await verifyIdToken(String(clientPayload || '')); } catch (e) { throw new Error('Yüklemek için giriş yap'); }
         if (rateLimited(user.sub)) throw new Error('Çok fazla yükleme, biraz bekle');
         const parts = String(pathname || '').split('/');
+        // Paylasim/sohbet/takim icerigi yalnizca dogrulanmis hesaplar (firestore.rules verifiedUser ile ayni);
+        // dogrulanmamis hesap sadece kendi profil fotografini ve kapagini yukleyebilir.
+        if (!isVerified(user) && !UNVERIFIED_OK.has(parts[0])) throw new Error('Yüklemek için e-postanı doğrula');
         if (parts.length !== 3 || parts[1] !== user.sub || !/^[A-Za-z0-9._-]{1,120}$/.test(parts[2])) {
           throw new Error('Geçersiz dosya yolu');
         }

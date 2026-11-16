@@ -23,14 +23,21 @@ const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const MAX_INPUT_CHARS = 60000;
 const MAX_TOKENS = 4000;
 
-// Basit, sunucu ornegi basina istek sinirlama (dakikada 30 istek / IP ve / kullanici).
-const hits = new Map();
-function rateLimited(key, max) {
+// Sunucu ornegi basina istek sinirlama (dakikada 40 istek / IP, 30 istek / kullanici).
+// IP (giris oncesi) ve kullanici sayaclari AYRI tutulur: girissiz istekler kullanici kotasini silemez.
+// Tablo dolunca hepsi silinmez, yalnizca suresi gecmis kayitlar atilir.
+const ipHits = new Map(), userHits = new Map();
+function prune(map, now, cap) {
+  if (map.size <= cap) return;
+  for (const [k, v] of map) if (!v.length || now - v[v.length - 1] >= 60000) map.delete(k);
+  if (map.size > cap) { let n = map.size - cap; for (const k of map.keys()) { if (n-- <= 0) break; map.delete(k); } }
+}
+function rateLimited(map, key, max, cap) {
   const now = Date.now();
-  const list = (hits.get(key) || []).filter((t) => now - t < 60000);
+  const list = (map.get(key) || []).filter((t) => now - t < 60000);
   list.push(now);
-  hits.set(key, list);
-  if (hits.size > 5000) hits.clear();
+  map.delete(key); map.set(key, list);
+  prune(map, now, cap);
   return list.length > max;
 }
 const ROLES = new Set(['system', 'user', 'assistant']);
@@ -79,13 +86,13 @@ module.exports = async function handler(req, res) {
   if (!originOk(req)) return send(res, 403, { error: 'İzin verilmeyen kaynak' });
 
   const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
-  if (rateLimited('ip:' + ip, 40)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
+  if (rateLimited(ipHits, ip, 40, 5000)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
 
   let user;
   try { user = await verifyIdToken(bearer(req)); } catch (e) {
     return send(res, 401, { error: 'Yapay zekayı kullanmak için giriş yap' });
   }
-  if (rateLimited('u:' + user.sub, 30)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
+  if (rateLimited(userHits, user.sub, 30, 20000)) return send(res, 429, { error: 'Çok fazla istek, biraz bekle' });
 
   let data;
   try { data = await readBody(req); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }

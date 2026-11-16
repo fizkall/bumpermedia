@@ -14,7 +14,7 @@
 // Yalnizca yetkili adli/idari mercilerin resmi talebi uzerine paylasilir.
 
 const crypto = require('crypto');
-const { verifyIdToken, bearer, PROJECT_ID } = require('./_auth');
+const { verifyIdToken, bearer, isVerified, PROJECT_ID } = require('./_auth');
 
 const KEEP_MS = 2 * 365 * 24 * 60 * 60 * 1000;
 const KINDS = new Set(['thread', 'reply']);
@@ -91,6 +91,8 @@ module.exports = async function handler(req, res) {
   } catch (e) {
     return send(res, 401, { error: 'Oturum doğrulanamadı' });
   }
+  // Forumda paylasim yapabilen hesaplarla ayni kural (firestore.rules verifiedUser).
+  if (!isVerified(user)) return send(res, 403, { error: 'Doğrulanmamış hesap' });
 
   let data;
   try { data = await readBody(req); } catch (e) { return send(res, 400, { error: 'Geçersiz istek' }); }
@@ -115,9 +117,20 @@ module.exports = async function handler(req, res) {
 
   try {
     const token = await serviceToken();
-    const r = await fetch(
-      'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/ip_logs',
+    const base = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/';
+    // Kayit yalnizca gercekten var olan, cagiranin yazdigi ve yeni olusturulmus bir gonderi icin tutulur.
+    const g = await fetch(base + (kind === 'thread' ? 'forum_threads/' : 'forum_replies/') + docId,
+      { headers: { Authorization: 'Bearer ' + token } });
+    if (g.status === 404) return send(res, 404, { error: 'Gönderi bulunamadı' });
+    if (!g.ok) return send(res, 502, { error: 'Gönderi okunamadı' });
+    const f = ((await g.json()) || {}).fields || {};
+    if (!f.authorUID || f.authorUID.stringValue !== user.sub) return send(res, 403, { error: 'Yetkisiz' });
+    const created = Number((f.createdAtMs && (f.createdAtMs.integerValue || f.createdAtMs.doubleValue)) || 0);
+    if (!(Math.abs(now - created) < 15 * 60e3)) return send(res, 409, { error: 'Eski gönderi' });
+    // Sabit belge kimligi: ayni gonderi icin ikinci kayit olusmaz (Firestore 409 doner).
+    const r = await fetch(base + 'ip_logs?documentId=' + kind + '_' + docId,
       { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(doc) });
+    if (r.status === 409) return send(res, 200, { ok: true, dup: true });
     if (!r.ok) return send(res, 502, { error: 'Kayıt yazılamadı' });
     return send(res, 200, { ok: true });
   } catch (e) {
