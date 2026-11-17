@@ -1,14 +1,5 @@
-// Bumper OSINT takim API'si (herkese acik, sadece okuma).
-//
-//   GET /api/teams                      -> takim listesi (ozet)
-//       ?q=metin                         arama (numara, ad, okul, sehir)
-//       ?il=34 | ?province=İstanbul      ile gore filtre
-//       ?limit=50 (en fazla 500) &offset=0
-//   GET /api/teams/6064                 -> tek takimin tum bilgileri
-//   GET /api/teams/6064/logo            -> takim logosu (gorsel)
-//
-// Veri: api/_data (index.html'deki OSINT verisinden scripts/build-osint-api-data.cjs ile uretilir)
-// + Firestore'daki herkese acik yonetici duzenlemeleri (teamEdit, approved, teamsAuto).
+// Bumper OSINT takim verisi: statik veri (api/_data) + Firestore'daki herkese acik duzenlemeler.
+// /api/v1 tarafindan kullanilir. Veri yeniden uretimi: node scripts/build-osint-api-data.cjs
 "use strict";
 
 const STATIC = require("./_data/osint-teams.json");
@@ -130,92 +121,12 @@ async function data() {
 
 // ---------- Yardimcilar ----------
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
-const logoUrl = (t) => SITE + "/api/teams/" + t.number + "/logo";
+const logoUrl = (t) => SITE + "/api/v1/team/" + t.number + "/logo";
 function pub(t, full) {
   const { hasLogo, _edit, ...rest } = t;
-  if (!full) return { number: t.number, name: t.name, city: t.city, province: t.province, school: t.school, rookieYear: t.rookieYear, logo: t.hasLogo ? logoUrl(t) : null, url: SITE + "/api/teams/" + t.number };
+  if (!full) return { number: t.number, name: t.name, city: t.city, province: t.province, school: t.school, rookieYear: t.rookieYear, logo: t.hasLogo ? logoUrl(t) : null, url: SITE + "/api/v1/team/" + t.number };
   return Object.assign(rest, { about: t.about || t.summary || "", logo: t.hasLogo ? logoUrl(t) : null });
 }
 
-const hits = new Map();
-function limited(ip) {
-  const now = Date.now();
-  if (hits.size > 5000) for (const [k, v] of hits) if (now - v.t > 60000) hits.delete(k);
-  const h = hits.get(ip);
-  if (!h || now - h.t > 60000) { hits.set(ip, { t: now, c: 1 }); return false; }
-  return ++h.c > 120;
-}
 
-function send(res, code, body, cache) {
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", cache || "public, max-age=60, s-maxage=300, stale-while-revalidate=3600");
-  res.status(code).send(JSON.stringify(body));
-}
-
-module.exports = async function handler(req, res) {
-  if (req.method === "OPTIONS") {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-    res.setHeader("Access-Control-Max-Age", "86400");
-    return res.status(204).end();
-  }
-  if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Sadece GET" }, "no-store");
-  const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
-  if (limited(ip)) { res.setHeader("Retry-After", "60"); return send(res, 429, { error: "Çok fazla istek, 1 dakika sonra tekrar dene" }, "no-store"); }
-
-  const q = req.query || {};
-  const nRaw = S(String(q.n || ""));
-  try {
-    // ----- Logo -----
-    if (nRaw && q.logo) {
-      if (!/^\d{1,5}$/.test(nRaw)) return send(res, 400, { error: "Geçersiz takım numarası" }, "no-store");
-      let src = null;
-      try {
-        const e = await getDoc("teamEdit/" + nRaw, ["logo", "logoDel"]);
-        if (e && e.logoDel) src = "";
-        else if (e && typeof e.logo === "string") src = e.logo;
-      } catch (e) {}
-      if (src == null) src = logos()[nRaw] || "";
-      if (isUrl(src)) { res.setHeader("Cache-Control", "public, max-age=3600"); return res.redirect(302, src); }
-      const m = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src);
-      if (!m) return send(res, 404, { error: "Bu takımın logosu yok" });
-      res.setHeader("Content-Type", m[1]);
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
-      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-      return res.status(200).send(Buffer.from(m[2], "base64"));
-    }
-
-    const d = await data();
-    // ----- Tek takim -----
-    if (nRaw) {
-      if (!/^\d{1,5}$/.test(nRaw)) return send(res, 400, { error: "Geçersiz takım numarası" }, "no-store");
-      const t = d.teams.find((x) => x.number === Number(nRaw));
-      if (!t) return send(res, 404, { error: "Takım bulunamadı", number: Number(nRaw) });
-      return send(res, 200, { team: pub(t, true), source: "Bumper OSINT", live: d.live });
-    }
-
-    // ----- Liste / arama -----
-    let list = d.teams;
-    const il = S(String(q.il || q.provinceCode || ""));
-    const prov = fold(S(String(q.province || "")));
-    if (il) list = list.filter((t) => t.provinceCode === il);
-    if (prov) list = list.filter((t) => fold(t.province) === prov);
-    const words = fold(S(String(q.q || "")).replace(/^#/, "")).split(/\s+/).filter(Boolean).slice(0, 8);
-    if (words.length) list = list.filter((t) => {
-      const h = fold([t.number, t.name, t.school, t.city, t.province, t.organization].join(" "));
-      return words.every((w) => h.includes(w));
-    });
-    const limit = Math.min(500, Math.max(1, parseInt(q.limit, 10) || 50));
-    const offset = Math.max(0, parseInt(q.offset, 10) || 0);
-    return send(res, 200, {
-      total: list.length, offset, limit,
-      teams: list.slice(offset, offset + limit).map((t) => pub(t, false)),
-      source: "Bumper OSINT", live: d.live, dataGeneratedAt: d.generatedAt,
-      docs: { list: SITE + "/api/teams?q=&il=&limit=50&offset=0", team: SITE + "/api/teams/{numara}", logo: SITE + "/api/teams/{numara}/logo" },
-    });
-  } catch (e) {
-    return send(res, 500, { error: "Sunucu hatası" }, "no-store");
-  }
-};
+module.exports = { data, logos, getDoc, pub, fold, isUrl, S, SITE };

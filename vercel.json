@@ -47,15 +47,19 @@
       ]
     },
     {
-      "source": "/api/teams(.*)",
+      "source": "/api/v1(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+          "value": "private, max-age=60"
         },
         {
           "key": "Access-Control-Allow-Origin",
           "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "X-BM-Auth-Key, Authorization"
         },
         {
           "key": "X-Robots-Tag",
@@ -79,12 +83,12 @@
   ],
   "rewrites": [
     {
-      "source": "/api/teams/:n(\\d{1,5})/logo",
-      "destination": "/api/teams?n=:n&logo=1"
+      "source": "/api/v1",
+      "destination": "/api/v1?p=status"
     },
     {
-      "source": "/api/teams/:n(\\d{1,5})",
-      "destination": "/api/teams?n=:n"
+      "source": "/api/v1/:path(.*)",
+      "destination": "/api/v1?p=:path"
     }
   ]
 }
