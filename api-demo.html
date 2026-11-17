@@ -113,8 +113,8 @@ function openKey(msg){$("kin").value=KEY;$("bin").value=BASE;$("kerr").textConte
 $("keyBtn").onclick=function(){openKey()};
 $("kclear").onclick=function(){KEY="";ls("bmdemo-key",null);$("kin").value="";$("kerr").textContent="Anahtar bu tarayıcıdan silindi."};
 $("ksave").onclick=async function(){
-  var k=$("kin").value.trim(),b=$("bin").value.trim().replace(/\/+$/,"")||DEF_BASE;
-  if(!/^bm_[A-Za-z0-9_-]{43}$/.test(k))return void($("kerr").textContent="Anahtar bm_ ile başlamalı ve 46 karakter olmalı.");
+  var raw=$("kin").value,km=/bm_[A-Za-z0-9_-]{43}/.exec(raw),k=km?km[0]:raw.trim(),b=$("bin").value.trim().replace(/\/+$/,"")||DEF_BASE;
+  $("kin").value=k;if(!/^bm_[A-Za-z0-9_-]{43}$/.test(k))return void($("kerr").textContent="Bu bir API anahtarı gibi görünmüyor. Anahtar bm_ ile başlar ve 46 karakterdir.");
   if(!/^https?:\/\//.test(b))return void($("kerr").textContent="API adresi http(s):// ile başlamalı.");
   var oldK=KEY,oldB=BASE;KEY=k;BASE=b;$("kerr").textContent="Kontrol ediliyor…";
   try{await api("/teams?limit=1");ls("bmdemo-key",k);ls("bmdemo-base",b===DEF_BASE?null:b);$("kd").close();boot()}
