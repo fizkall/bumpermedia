@@ -56,6 +56,18 @@ async function getDoc(path, fields) {
   return decFields((await r.json()).fields);
 }
 
+async function runQuery(structuredQuery) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(FS.replace(/\/documents\/$/, "/documents:runQuery") + "?key=" + WEB_KEY, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ structuredQuery }), signal: ctl.signal,
+    });
+    if (!r.ok) throw new Error("runQuery " + r.status);
+    return (await r.json()).filter((x) => x.document).map((x) => Object.assign({ id: x.document.name.split("/").pop() }, decFields(x.document.fields)));
+  } finally { clearTimeout(to); }
+}
+
 // ---------- Birlesik veri (5 dk onbellek) ----------
 let CACHE = null, CACHE_AT = 0, LOADING = null;
 const S = (x) => (typeof x === "string" ? x.trim() : "");
@@ -129,4 +141,4 @@ function pub(t, full) {
 }
 
 
-module.exports = { data, logos, getDoc, pub, fold, isUrl, S, SITE };
+module.exports = { data, logos, getDoc, runQuery, pub, fold, isUrl, S, SITE };

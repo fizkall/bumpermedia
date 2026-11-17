@@ -8,7 +8,10 @@
 //   GET /api/v1/team/{n}/simple                 kisa bilgi
 //   GET /api/v1/team/{n}/{konu}                 konu: awards, achievements, robots, seasons, sponsors,
 //                                               social, contact, news, about, location
+//   GET /api/v1/team/{n}/photos                 takimin fotograflari (takim fotografi + gunluk girislerdeki gorseller)
 //   GET /api/v1/team/{n}/logo                   (anahtarsiz) logo gorseli
+//   GET /api/v1/team/{n}/photo                  (anahtarsiz) takim fotografi
+//   GET /api/v1/media/{id}                      (anahtarsiz) gunluk giris gorseli
 //   GET /api/v1/provinces                       iller ve takim sayilari
 //   GET /api/v1/province/{il}/teams             bir ildeki takimlar (plaka kodu, orn. 34)
 //   GET /api/v1/awards?year=2026&q=             tum odul kayitlari
@@ -47,6 +50,17 @@ function authKey(req) {
   return m ? m[1] : "";
 }
 
+function sendImage(res, src, missing) {
+  if (O.isUrl(src) && /^https:/i.test(src)) { res.setHeader("Cache-Control", "public, max-age=3600"); return res.redirect(302, src); }
+  const m = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(String(src || ""));
+  if (!m) return err(res, 404, missing);
+  res.setHeader("Content-Type", m[1]);
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+  return res.status(200).send(Buffer.from(m[2], "base64"));
+}
+
 async function logo(res, n) {
   let src = null;
   try {
@@ -55,14 +69,38 @@ async function logo(res, n) {
     else if (e && typeof e.logo === "string") src = e.logo;
   } catch (e) {}
   if (src == null) src = O.logos()[n] || "";
-  if (O.isUrl(src)) { res.setHeader("Cache-Control", "public, max-age=3600"); return res.redirect(302, src); }
-  const m = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src);
-  if (!m) return err(res, 404, "Bu takımın logosu yok");
-  res.setHeader("Content-Type", m[1]);
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
-  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-  return res.status(200).send(Buffer.from(m[2], "base64"));
+  return sendImage(res, src, "Bu takımın logosu yok");
+}
+
+// Takim fotografi (OSINT duzenlemesindeki "foto"); var/yok bilgisi 5 dk onbellekte
+const PCACHE = new Map();
+async function teamPhoto(n) {
+  const c = PCACHE.get(n);
+  if (c && Date.now() - c.t < 300000) return c.v;
+  let v = "";
+  try { const e = await O.getDoc("teamEdit/" + n, ["foto", "fotoDel"]); if (e && !e.fotoDel && typeof e.foto === "string") v = e.foto; } catch (e) { if (c) return c.v; }
+  if (PCACHE.size > 1000) PCACHE.clear();
+  PCACHE.set(n, { t: Date.now(), v });
+  return v;
+}
+const IMG = /^image\/(png|jpe?g|webp|gif)$/;
+async function teamPhotos(n) {
+  const out = [];
+  const tp = await teamPhoto(n);
+  if (tp) out.push({ type: "team", caption: "Takım fotoğrafı", date: null, url: O.SITE + "/api/v1/team/" + n + "/photo" });
+  const rows = await O.runQuery({
+    from: [{ collectionId: "daily" }],
+    where: { fieldFilter: { field: { fieldPath: "team" }, op: "EQUAL", value: { integerValue: String(n) } } },
+    select: { fields: [{ fieldPath: "att" }, { fieldPath: "date" }, { fieldPath: "ts" }] },
+    limit: 300,
+  });
+  rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.ts || 0) - (a.ts || 0));
+  for (const r of rows) for (const a of r.att || []) {
+    if (a && /^[A-Za-z0-9_-]{1,64}$/.test(a.id || "") && IMG.test(a.type || "")) {
+      out.push({ type: "daily", id: a.id, caption: O.S(a.name), date: O.S(r.date) || null, url: O.SITE + "/api/v1/media/" + a.id });
+    }
+  }
+  return out;
 }
 
 const simple = (t) => ({ number: t.number, name: t.name, city: t.city, province: t.province, provinceCode: t.provinceCode, rookieYear: t.rookieYear });
@@ -107,6 +145,16 @@ module.exports = async function handler(req, res) {
       if (limited("ip:" + ip, 240)) return err(res, 429, "Çok fazla istek");
       return logo(res, parts[1]);
     }
+    if (parts[0] === "team" && /^\d{1,5}$/.test(parts[1] || "") && parts[2] === "photo" && !parts[3]) {
+      if (limited("ip:" + ip, 240)) return err(res, 429, "Çok fazla istek");
+      return sendImage(res, await teamPhoto(parts[1]), "Bu takımın fotoğrafı yok");
+    }
+    if (parts[0] === "media" && /^[A-Za-z0-9_-]{1,64}$/.test(parts[1] || "") && !parts[2]) {
+      if (limited("ip:" + ip, 240)) return err(res, 429, "Çok fazla istek");
+      let src = "";
+      try { const e = await O.getDoc("dailyAtt/" + parts[1], ["data", "type"]); if (e && IMG.test(e.type || "")) src = e.data; } catch (e) {}
+      return sendImage(res, src, "Görsel bulunamadı");
+    }
     if (!parts.length || parts[0] === "status") {
       if (limited("ip:" + ip, 60)) return err(res, 429, "Çok fazla istek");
       const d = await O.data();
@@ -117,7 +165,7 @@ module.exports = async function handler(req, res) {
         endpoints: [
           "/api/v1/teams?q=&il=&province=&limit=&offset=", "/api/v1/teams/simple",
           "/api/v1/team/{numara}", "/api/v1/team/{numara}/simple",
-          ...TOPICS.map((t) => "/api/v1/team/{numara}/" + t), "/api/v1/team/{numara}/logo",
+          ...TOPICS.map((t) => "/api/v1/team/{numara}/" + t), "/api/v1/team/{numara}/photos", "/api/v1/team/{numara}/logo", "/api/v1/team/{numara}/photo", "/api/v1/media/{id}",
           "/api/v1/provinces", "/api/v1/province/{il}/teams", "/api/v1/awards?year=&q=", "/api/v1/rookies/{yil}",
         ],
       }, "public, max-age=60");
@@ -152,10 +200,11 @@ module.exports = async function handler(req, res) {
       if (!/^\d{1,5}$/.test(b || "")) return err(res, 400, "Geçersiz takım numarası");
       const t = T.find((x) => x.number === Number(b));
       if (!t) return err(res, 404, "Takım bulunamadı", { number: Number(b) });
-      if (!c) return send(res, 200, O.pub(t, true));
+      if (!c) { const full = O.pub(t, true); full.photo = (await teamPhoto(b)) ? O.SITE + "/api/v1/team/" + b + "/photo" : null; full.photos = O.SITE + "/api/v1/team/" + b + "/photos"; return send(res, 200, full); }
+      if (c === "photos" && !parts[3]) return send(res, 200, await teamPhotos(b));
       if (c === "simple") return send(res, 200, simple(t));
       if (TOPICS.includes(c) && !parts[3]) return send(res, 200, topic(t, c));
-      return err(res, 404, "Bilinmeyen konu", { topics: TOPICS.concat(["simple", "logo"]) });
+      return err(res, 404, "Bilinmeyen konu", { topics: TOPICS.concat(["simple", "photos", "photo", "logo"]) });
     }
 
     if (a === "provinces" && !b) {
