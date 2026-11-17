@@ -1,4 +1,4 @@
-// Bumper OSINT API v1 (TBA tarzı). Anahtar: X-BM-Auth-Key basligi (ya da Authorization: Bearer bm_...).
+// Bumper OSINT API v1 (TBA tarzı). Anahtar: X-BM-Auth-Key basligi (ya da Authorization: Bearer bm_..., ya da ?key=bm_...).
 // Anahtar Bumper Media > Ayarlar > Geliştirici API'den alinir.
 //
 //   GET /api/v1/status                         (anahtarsiz) API durumu
@@ -47,7 +47,9 @@ function authKey(req) {
   const k = h["x-bm-auth-key"] || "";
   if (k) return String(k).trim();
   const m = /^Bearer\s+(bm_\S+)$/i.exec(String(h.authorization || ""));
-  return m ? m[1] : "";
+  if (m) return m[1];
+  const q = String((req.query && req.query.key) || "");
+  return q.startsWith("bm_") ? q : "";
 }
 
 function sendImage(res, src, missing) {
