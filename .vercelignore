@@ -6,3 +6,4 @@ storage.rules
 .agents/
 .claude/
 skills-lock.json
+scripts/

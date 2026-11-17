@@ -45,6 +45,23 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/api/teams(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -58,6 +75,16 @@
       ],
       "destination": "https://bumpermedia.online/:path*",
       "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/teams/:n(\\d{1,5})/logo",
+      "destination": "/api/teams?n=:n&logo=1"
+    },
+    {
+      "source": "/api/teams/:n(\\d{1,5})",
+      "destination": "/api/teams?n=:n"
     }
   ]
 }
