@@ -122,6 +122,10 @@
   ],
   "rewrites": [
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
       "source": "/claude",
       "destination": "/claude-connector.html"
     },

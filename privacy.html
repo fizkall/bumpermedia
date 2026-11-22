@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bumper Media — Privacy Policy</title>
+<meta name="description" content="Privacy policy for Bumper Media and the Bumper Media FRC connector for Claude.">
+<style>
+:root{--bg:#0b0d10;--card:#15181d;--ink:#eef0f3;--mu:#9aa1ab;--br:#262a31;--gold:#f5b700}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mu:#5b6370;--br:#e3e6ea}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px}
+h2{font-size:19px;margin:30px 0 8px;padding-top:8px;border-top:1px solid var(--br)}
+h3{font-size:16px;margin:18px 0 4px}
+.mu{color:var(--mu)}
+a{color:var(--gold)}
+.lang a{display:inline-block;border:1px solid var(--br);border-radius:999px;padding:4px 12px;margin:10px 6px 20px 0;color:var(--ink);text-decoration:none;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--br);padding:8px 6px}
+th{color:var(--mu);font-weight:600}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Privacy Policy</h1>
+  <p class="mu">Bumper Media (bumpermedia.online) and the Bumper Media FRC connector for Claude. Effective: 22 November 2026.</p>
+  <div class="lang"><a href="#en">English</a><a href="#tr">Türkçe</a></div>
+
+  <section id="en">
+    <h2>Who we are</h2>
+    <p>Bumper Media is a community platform for FIRST Robotics Competition (FRC) teams. Contact: <a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a>. This page covers the Bumper Media FRC connector for Claude (<code>https://bumpermedia.online/mcp</code> and <code>https://bumpermedia.online/mcp/team</code>). Use of the Bumper Media website is also covered by the KVKK, privacy and cookie notice available inside the site.</p>
+
+    <h2>Public connector (/mcp): no account</h2>
+    <ul>
+      <li><b>What we receive:</b> the tool name and its parameters (for example a team number, an event key or a search keyword) and your request's IP address.</li>
+      <li><b>What we do with it:</b> look up public FRC data and return it. The IP address is used only in memory for rate limiting and is not stored by us.</li>
+      <li><b>What we don't do:</b> we don't receive or store your Claude conversations, we don't create a profile, and we don't use the data for advertising.</li>
+    </ul>
+
+    <h2>Team connector (/mcp/team): with your Bumper Media account</h2>
+    <ul>
+      <li><b>Sign-in:</b> you sign in with your Bumper Media account (Google Firebase Authentication) and approve access on our consent page.</li>
+      <li><b>What we store:</b> your Bumper Media user ID and an encrypted (AES-256-GCM) Firebase session credential, so the connector can act on your behalf. Access tokens expire after 1 hour, refresh tokens after 30 days. We never store the tokens themselves, only their SHA-256 hashes.</li>
+      <li><b>What we read:</b> only the data you can already see in Bumper Media, using your own permissions: your teams and role, your team's scouting notes, calendar and meetings, tasks, ideas and milestones, and (team leads only) budget and sponsors. Firestore security rules apply, so other teams' private data is never accessible.</li>
+      <li><b>Read-only:</b> the connector cannot create, change or delete anything.</li>
+      <li><b>Personal IDs:</b> responses to Claude contain member display names, never internal user IDs.</li>
+    </ul>
+
+    <h2>Third parties</h2>
+    <table>
+      <tr><th>Service</th><th>Why</th><th>What it receives</th></tr>
+      <tr><td>The Blue Alliance</td><td>Public FRC team, event and match data</td><td>Team numbers and event keys. No user identity.</td></tr>
+      <tr><td>Statbotics</td><td>Public EPA statistics</td><td>Team numbers, years and event keys. No user identity.</td></tr>
+      <tr><td>Google Firebase</td><td>Sign-in and Bumper Media database</td><td>Your Bumper Media session when you use the team connector.</td></tr>
+      <tr><td>Vercel</td><td>Hosting and storage of encrypted sign-in records</td><td>Request metadata (such as IP address) in its infrastructure logs.</td></tr>
+    </table>
+    <p>We do not sell or rent personal data.</p>
+
+    <h2>Retention and deletion</h2>
+    <ul>
+      <li>Sign-in records expire automatically: 1 hour (access) and 30 days (refresh).</li>
+      <li>To stop access, disconnect the connector in Claude. To delete your sign-in records immediately, email <a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a>.</li>
+      <li>Your Bumper Media account data is managed in Bumper Media; see the in-site KVKK notice for your rights.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>FRC participants are typically high-school students. Bumper Media accounts require users to be at least 13 years old or to take part in FIRST Robotics programmes, as stated at sign-up.</p>
+
+    <h2>Changes and contact</h2>
+    <p>We will update this page when our practices change and show the new effective date above. Questions: <a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a>.</p>
+  </section>
+
+  <section id="tr">
+    <h2>Türkçe özet</h2>
+    <ul>
+      <li><b>Herkese açık bağlayıcı (/mcp):</b> Hesap gerekmez. Sadece araç adı ve parametreleri (takım numarası, etkinlik kodu, arama kelimesi) ile IP adresi alınır; IP sadece istek sınırı için bellekte kullanılır, saklanmaz. Claude sohbetlerin bize gelmez, saklanmaz.</li>
+      <li><b>Takım bağlayıcısı (/mcp/team):</b> Bumper Media hesabınla girip izin verirsin. Kullanıcı kimliğin ve şifreli (AES-256-GCM) oturum bilgin saklanır; erişim 1 saatte, yenileme 30 günde biter. Jetonların kendisi saklanmaz, sadece SHA-256 özetleri. Sadece senin zaten görebildiğin takım verisi, senin yetkinle ve sadece okunur; başka takımların gizli verisine erişilemez.</li>
+      <li><b>Üçüncü taraflar:</b> The Blue Alliance ve Statbotics (sadece takım numarası/etkinlik kodu, kimlik yok), Google Firebase (giriş ve veritabanı), Vercel (barındırma). Kişisel veri satılmaz.</li>
+      <li><b>Silme:</b> Claude'da bağlayıcının bağlantısını kes; giriş kayıtlarının hemen silinmesi için <a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a>. Site içi haklar için KVKK aydınlatma metnine bak.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
