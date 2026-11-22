@@ -313,70 +313,71 @@ async function searchIntel(args) {
 
 // ============ Tanimlar ============
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+const YEAR = { type: "integer", minimum: 1992, maximum: 2100, description: "Season year. Defaults to the current FRC season." };
 const TOOLS = [
   {
     name: "get_team_full_profile",
-    title: "FRC takım profili (TBA + Statbotics + Bumper Media)",
-    description: "Bir FIRST Robotics Competition (FRC) takımının tek seferde eksiksiz profilini getirir: kimlik (ad, okul, şehir/ülke, kuruluş yılı), resmi web sitesi ve sosyal medya hesapları, avatar/logo ve sezon fotoğrafları/videoları, sezon etkinlikleri ve her etkinlikteki sıralama/ittifak/eleme durumu, maç özeti (galibiyet-mağlubiyet, kazanma oranı, son maçlar), etkinlik bazında OPR/DPR/CCWM, ödüller, Statbotics EPA ve dünya sıralaması; varsa Bumper Media OSINT kaydı (özet, başarılar, sponsorlar, haberler, günlük girişler). Takım Bumper Media'da kayıtlı değilse source_status \"tba_only\" ile tüm TBA verilerini döndürür. Kullanıcı bir takım numarası hakkında bilgi, istatistik, fotoğraf, sosyal medya ya da performans sorduğunda kullan.",
+    title: "FRC team profile",
+    description: "Returns a complete profile of one FIRST Robotics Competition (FRC) team in a single call: identity (nickname, school, city/country, rookie year), official website and social media accounts, avatar and season photos/videos, season events with rank, alliance and playoff result at each, match summary (wins, losses, win rate, recent matches), per-event OPR/DPR/CCWM, awards, Statbotics EPA and world rank, and the Bumper Media OSINT record when one exists (summary, achievements, sponsors, news, daily updates). Teams without a Bumper Media record still get full data from The Blue Alliance (source_status \"tba_only\"). Use for questions about a specific team's information, stats, photos, social links or performance.",
     inputSchema: {
       type: "object",
       properties: {
-        team_number: { type: "integer", minimum: 1, maximum: 99999, description: "FRC takım numarası, örn. 254 ya da 6064" },
-        year: { type: "integer", minimum: 1992, maximum: 2100, description: "Sezon yılı. Verilmezse güncel FRC sezonu kullanılır." },
+        team_number: { type: "integer", minimum: 1, maximum: 99999, description: "FRC team number, e.g. 254 or 6064" },
+        year: YEAR,
       },
       required: ["team_number"],
       additionalProperties: false,
     },
-    annotations: Object.assign({ title: "FRC takım profili" }, RO),
+    annotations: Object.assign({ title: "FRC team profile" }, RO),
     run: getTeamFullProfile,
   },
   {
     name: "get_event_analytics",
-    title: "FRC etkinlik analizi (sıralama, maçlar, OPR, EPA)",
-    description: "Bir FRC etkinliğinin (regional/district/championship) analizini getirir: TBA sıralaması, maç sonuçları ve istatistikleri (en yüksek skor, ortalama fark, finaller, son maçlar), en yüksek OPR/CCWM değerleri, seçilen ittifaklar ve durumları, Statbotics EPA'ya göre en güçlü takımlar; ayrıca Bumper Media OSINT'te kayıtlı olup bu etkinliğe katılan takımlar ve etkinlikten bahseden Bumper Media forum gönderileri. Etkinlik kodu (örn. 2026tuis) ya da adı (örn. \"Bosphorus Regional\") verilebilir; ad verilirse en iyi eşleşme seçilir ve diğer adaylar da döner.",
+    title: "FRC event analytics",
+    description: "Returns analytics for one FRC event (regional, district or championship): rankings, match statistics (highest score, average winning margin, finals, recent matches), top OPR and CCWM, selected alliances and their results, strongest teams by Statbotics EPA, plus Bumper Media OSINT teams that attended and Bumper Media community posts that mention the event. Accepts a TBA event key (e.g. 2026tuis) or an event name or city (e.g. \"Bosphorus Regional\"); for a name, the best match is used and other candidates are listed.",
     inputSchema: {
       type: "object",
       properties: {
-        event_key: { type: "string", minLength: 2, maxLength: 120, description: "TBA etkinlik kodu (örn. 2026tuis) ya da etkinlik adı/şehri (örn. \"Haliç Regional\")" },
-        year: { type: "integer", minimum: 1992, maximum: 2100, description: "Etkinlik adıyla aranırken hangi sezona bakılacağı. Verilmezse güncel sezon." },
+        event_key: { type: "string", minLength: 2, maxLength: 120, description: "TBA event key (e.g. 2026tuis) or event name/city (e.g. \"Bosphorus Regional\")" },
+        year: { type: "integer", minimum: 1992, maximum: 2100, description: "Season to search when an event name is given. Defaults to the current season." },
       },
       required: ["event_key"],
       additionalProperties: false,
     },
-    annotations: Object.assign({ title: "FRC etkinlik analizi" }, RO),
+    annotations: Object.assign({ title: "FRC event analytics" }, RO),
     run: getEventAnalytics,
   },
   {
     name: "compare_teams_for_alliance",
-    title: "İttifak için takım karşılaştırması",
-    description: "2-4 FRC takımını ittifak seçimi ve strateji için yan yana karşılaştırır: Statbotics EPA (toplam ve oto/teleop/endgame dağılımı) ve dünya sırası, TBA'dan sezonun en iyi ve ortalama OPR'ı, en iyi CCWM, etkinliklerdeki sıralamaları, maç rekoru ve kazanma oranı, ortalama/en yüksek skor, ödüller; varsa Bumper Media OSINT özeti. Her ölçüte göre takımların sıralamasını da verir. Bumper Media'da kaydı olmayan takımlar TBA/Statbotics verisiyle karşılaştırılır.",
+    title: "Compare FRC teams for alliance selection",
+    description: "Compares 2 to 4 FRC teams side by side for alliance selection and strategy: Statbotics EPA (total and auto/teleop/endgame breakdown) and world rank, best and average OPR for the season, best CCWM, ranks at each event, match record and win rate, average and highest score, awards, and the Bumper Media OSINT summary when available. Also ranks the teams on each metric. Teams without a Bumper Media record are compared using The Blue Alliance and Statbotics data.",
     inputSchema: {
       type: "object",
       properties: {
-        team_numbers: { type: "array", items: { type: "integer", minimum: 1, maximum: 99999 }, minItems: 2, maxItems: 4, description: "Karşılaştırılacak 2-4 takım numarası, örn. [254, 1678, 6064]" },
-        year: { type: "integer", minimum: 1992, maximum: 2100, description: "Sezon yılı. Verilmezse güncel sezon." },
+        team_numbers: { type: "array", items: { type: "integer", minimum: 1, maximum: 99999 }, minItems: 2, maxItems: 4, description: "2 to 4 team numbers to compare, e.g. [254, 1678, 6064]" },
+        year: YEAR,
       },
       required: ["team_numbers"],
       additionalProperties: false,
     },
-    annotations: Object.assign({ title: "İttifak karşılaştırması" }, RO),
+    annotations: Object.assign({ title: "Compare teams for alliance selection" }, RO),
     run: compareTeams,
   },
   {
     name: "search_bumper_media_intel",
-    title: "Bumper Media'da ara (forum, OSINT, haberler)",
-    description: "Bumper Media platformunun kendi verisinde anahtar kelimeyle arama yapar: topluluk forum gönderileri, Bumper OSINT takım kayıtları (Türkiye FRC takımları), takımlarla ilgili haber başlıkları ve OSINT günlük girişleri (etkinlik notları, fotoğraflar, bağlantılar). Kategori: news (forum + haberler), osint (takım kayıtları + günlük girişler), scouting (takımlara özel olduğu için herkese açık değildir, açıklama döner) ya da all. Türk FRC topluluğu, Bumper Media gönderileri veya OSINT kayıtları sorulduğunda kullan.",
+    title: "Search Bumper Media",
+    description: "Searches Bumper Media's own data by keyword: community forum posts, Bumper OSINT team records (Turkish FRC teams), team news headlines, and daily OSINT updates (event notes, photos, links). Categories: news (forum posts and news), osint (team records and daily updates), scouting (team-private, not available through this connector; returns an explanation), or all. Use for questions about the Turkish FRC community, Bumper Media posts or OSINT records.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", minLength: 1, maxLength: 200, description: "Anahtar kelime, takım numarası/adı, şehir ya da konu" },
-        category: { type: "string", enum: ["news", "osint", "scouting", "all"], default: "all", description: "Arama kategorisi" },
-        limit: { type: "integer", minimum: 1, maximum: 15, default: 8, description: "Her bölüm için en fazla sonuç" },
+        query: { type: "string", minLength: 1, maxLength: 200, description: "Keyword, team number or name, city, or topic" },
+        category: { type: "string", enum: ["news", "osint", "scouting", "all"], default: "all", description: "Category to search" },
+        limit: { type: "integer", minimum: 1, maximum: 15, default: 8, description: "Maximum results per section" },
       },
       required: ["query"],
       additionalProperties: false,
     },
-    annotations: Object.assign({ title: "Bumper Media araması" }, RO),
+    annotations: Object.assign({ title: "Search Bumper Media" }, RO),
     run: searchIntel,
   },
 ];

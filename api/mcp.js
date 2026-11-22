@@ -12,15 +12,15 @@ const TEAM = require("./_team");
 const PRM_URL = "https://bumpermedia.online/.well-known/oauth-protected-resource/mcp/team";
 const TEAM_SERVER = { name: "bumper-media-team", title: "Bumper Media FRC (takımım)", version: "1.0.0" };
 const TEAM_INSTRUCTIONS =
-  "Bumper Media hesabıyla girişli bağlayıcı. Herkese açık FRC araçlarına ek olarak kullanıcının KENDİ takımının gizli verisini okur: " +
-  "get_my_teams (önce bunu çağır), get_team_scouting, get_team_schedule, get_team_tasks, get_team_finance (sadece yöneticiler). Sadece okuma; hiçbir şey değiştirilmez.";
+  "Bumper Media FRC connector with the user's Bumper Media account. In addition to the public FRC tools, it reads the user's OWN team data: " +
+  "get_my_teams lists the user's teams and their team_code values; get_team_scouting, get_team_schedule, get_team_tasks and get_team_finance (team leads only) read that team's data. Read-only; nothing is changed.";
 
 const SERVER = { name: "bumper-media", title: "Bumper Media FRC", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
-  "Bumper Media FRC bağlayıcısı. FIRST Robotics Competition takım ve etkinlik verisini The Blue Alliance (TBA), Statbotics (EPA) ve Bumper Media'nın kendi OSINT/forum verisinden birleştirir. " +
-  "Takım sorularında get_team_full_profile, etkinliklerde get_event_analytics, ittifak/strateji kıyaslamasında compare_teams_for_alliance, Bumper Media topluluk içeriği ve Türkiye FRC OSINT için search_bumper_media_intel kullan. " +
-  "Yanıtlardaki sources alanı hangi kaynağın veri verdiğini gösterir; bir kaynak yanıt vermezse diğerleri yine döner.";
+  "Bumper Media FRC connector. Combines FIRST Robotics Competition team and event data from The Blue Alliance (TBA), Statbotics (EPA) and Bumper Media's own OSINT and community data. " +
+  "get_team_full_profile answers questions about a team, get_event_analytics about an event, compare_teams_for_alliance compares teams for alliance selection, and search_bumper_media_intel searches Bumper Media community content and Turkish FRC OSINT. " +
+  "Each response has a sources field showing which source answered; if one source is unavailable the others still return.";
 const MAX_BODY = 64 * 1024;
 const MAX_TEXT = 90000;
 

@@ -189,46 +189,46 @@ async function finance(args, ctx) {
 }
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const TC = { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$", description: "Takım kodu (get_my_teams'ten). Verilmezse aktif takım." };
+const TC = { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$", description: "Team code from get_my_teams. Defaults to the user's active team." };
 const TEAM_TOOLS = [
   {
     name: "get_my_teams",
-    title: "Bumper Media takımlarım",
-    description: "Giriş yapan kullanıcının Bumper Media'daki takımlarını, rolünü ve aktif takımını listeler. Diğer takım araçları için team_code buradan alınır. Kullanıcı \"takımım\", \"benim takımım\" dediğinde önce bunu çağır.",
+    title: "My Bumper Media teams",
+    description: "Lists the signed-in user's Bumper Media teams, their role in each, and which team is active. Returns the team_code values the other team tools accept.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    annotations: Object.assign({ title: "Takımlarım" }, RO),
+    annotations: Object.assign({ title: "My teams" }, RO),
     run: myTeams,
   },
   {
     name: "get_team_scouting",
-    title: "Takımımın scouting notları",
-    description: "Kullanıcının kendi takımının Bumper Media'da tuttuğu scouting kayıtlarını getirir: gözlenen her takım için ortalama oto/teleop/endgame puanı, savunma (1-5) ve son not; ayrıca son kayıtlar. Belirli bir takım numarası ya da maç kodu (örn. Q12) ile filtrelenebilir. Takımına özel, gizli veridir.",
-    inputSchema: { type: "object", properties: { team_code: TC, team_number: { type: "integer", minimum: 1, maximum: 99999, description: "Sadece bu takımın scouting kayıtları" }, match: { type: "string", maxLength: 20, description: "Maç kodu, örn. Q12" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 30, description: "En fazla kaç son kayıt" } }, additionalProperties: false },
-    annotations: Object.assign({ title: "Scouting notları" }, RO),
+    title: "My team's scouting notes",
+    description: "Returns the scouting entries the user's own team recorded in Bumper Media: for each scouted team, average auto, teleop and endgame points, defense rating (1-5) and the latest note, plus recent entries. Can be filtered by team number or match code (e.g. Q12). Private to the user's team.",
+    inputSchema: { type: "object", properties: { team_code: TC, team_number: { type: "integer", minimum: 1, maximum: 99999, description: "Only entries about this team" }, match: { type: "string", maxLength: 20, description: "Match code, e.g. Q12" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 30, description: "Maximum number of recent entries" } }, additionalProperties: false },
+    annotations: Object.assign({ title: "Scouting notes" }, RO),
     run: scouting,
   },
   {
     name: "get_team_schedule",
-    title: "Takım takvimi ve toplantılar",
-    description: "Kullanıcının takımının takvim etkinliklerini ve toplantılarını tarih sırasıyla getirir (varsayılan: bugünden itibaren 60 gün). Yaklaşan etkinlik, toplantı, yarışma tarihi sorulduğunda kullan.",
-    inputSchema: { type: "object", properties: { team_code: TC, from: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Başlangıç tarihi (YYYY-AA-GG). Verilmezse bugün." }, days: { type: "integer", minimum: 1, maximum: 365, default: 60, description: "Kaç gün ileriye bakılacağı" } }, additionalProperties: false },
-    annotations: Object.assign({ title: "Takvim" }, RO),
+    title: "My team's calendar and meetings",
+    description: "Returns the user's team calendar events and meetings in date order (default: the next 60 days from today). Use for questions about upcoming events, meetings or competition dates.",
+    inputSchema: { type: "object", properties: { team_code: TC, from: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Start date (YYYY-MM-DD). Defaults to today." }, days: { type: "integer", minimum: 1, maximum: 365, default: 60, description: "Number of days to look ahead" } }, additionalProperties: false },
+    annotations: Object.assign({ title: "Calendar" }, RO),
     run: schedule,
   },
   {
     name: "get_team_tasks",
-    title: "Takım görevleri, fikirler, kilometre taşları",
-    description: "Kullanıcının takımının Kanban görevlerini (durum, öncelik, son tarih, departman, geciken olup olmadığı), fikir panosunu (oy sırasıyla) ve kilometre taşlarını getirir. Görev durumu: todo, doing, done ya da all.",
-    inputSchema: { type: "object", properties: { team_code: TC, status: { type: "string", enum: ["todo", "doing", "done", "all"], default: "all", description: "Görev durumu filtresi" } }, additionalProperties: false },
-    annotations: Object.assign({ title: "Görevler" }, RO),
+    title: "My team's tasks, ideas and milestones",
+    description: "Returns the user's team Kanban tasks (status, priority, due date, department, whether overdue), idea board (sorted by votes) and milestones. Task status filter: todo, doing, done or all.",
+    inputSchema: { type: "object", properties: { team_code: TC, status: { type: "string", enum: ["todo", "doing", "done", "all"], default: "all", description: "Task status filter" } }, additionalProperties: false },
+    annotations: Object.assign({ title: "Tasks" }, RO),
     run: tasks,
   },
   {
     name: "get_team_finance",
-    title: "Takım bütçesi ve sponsorlar",
-    description: "Kullanıcının takımının bütçesini, harcamalarını, kalan bütçeyi ve sponsorlarını getirir. Sadece takım yöneticileri (Kaptan, Lider, Mentör) görebilir; diğer üyeler için açıklayıcı bir hata döner.",
+    title: "My team's budget and sponsors",
+    description: "Returns the user's team budget, expenses, remaining budget and sponsors. Available only to team leads (Kaptan, Lider, Mentör); other members get an explanatory error.",
     inputSchema: { type: "object", properties: { team_code: TC }, additionalProperties: false },
-    annotations: Object.assign({ title: "Bütçe ve sponsorlar" }, RO),
+    annotations: Object.assign({ title: "Budget and sponsors" }, RO),
     run: finance,
   },
 ];
