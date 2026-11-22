@@ -1,0 +1,204 @@
+// /mcp sunucusu testleri: TBA, Statbotics ve Firestore REST sahte yanitlarla. Calistir: npm run mcp (tests/ icinde)
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+
+// ---------- Sahte dis servisler ----------
+let TBA_DOWN = false, SB_DOWN = false;
+const calls = [];
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+const TBA = {
+  "/status": { current_season: 2026 },
+  "/team/frc254": { key: "frc254", team_number: 254, nickname: "The Cheesy Poofs", name: "NASA Ames&Bellarmine", school_name: "Bellarmine College Prep", city: "San Jose", state_prov: "California", country: "USA", rookie_year: 1999, website: "https://www.team254.com" },
+  "/team/frc254/social_media": [{ type: "youtube-channel", foreign_key: "team254" }, { type: "github-profile", foreign_key: "Team254" }, { type: "instagram-profile", foreign_key: "team254" }],
+  "/team/frc254/media/2026": [
+    { type: "avatar", foreign_key: "avatar_2026_frc254", details: { base64Image: "A".repeat(5000) } },
+    { type: "imgur", foreign_key: "abc123", direct_url: "https://i.imgur.com/abc123h.jpg", view_url: "https://imgur.com/abc123", preferred: true },
+    { type: "youtube", foreign_key: "dQw4w9WgXcQ" },
+  ],
+  "/team/frc254/events/2026/simple": [{ key: "2026casj", name: "Silicon Valley Regional", event_type_string: "Regional", city: "San Jose", country: "USA", start_date: "2026-03-20", end_date: "2026-03-23", week: 3 }],
+  "/team/frc254/events/2026/statuses": { "2026casj": { qual: { num_teams: 50, ranking: { rank: 1, record: { wins: 11, losses: 1, ties: 0 } } }, alliance: { number: 1, pick: 0, name: "Alliance 1" }, playoff: { level: "f", status: "won", record: { wins: 2, losses: 0, ties: 0 } }, overall_status_str: "Team <b>254</b> was <b>Rank 1/50</b>" } },
+  "/team/frc254/matches/2026/simple": [
+    { key: "2026casj_qm1", comp_level: "qm", event_key: "2026casj", alliances: { red: { score: 150, team_keys: ["frc254", "frc1", "frc2"] }, blue: { score: 90, team_keys: ["frc3", "frc4", "frc5"] } }, winning_alliance: "red", actual_time: 1 },
+    { key: "2026casj_qm2", comp_level: "qm", event_key: "2026casj", alliances: { red: { score: 80, team_keys: ["frc6", "frc7", "frc8"] }, blue: { score: 100, team_keys: ["frc254", "frc9", "frc10"] } }, winning_alliance: "blue", actual_time: 2 },
+    { key: "2026casj_qm3", comp_level: "qm", event_key: "2026casj", alliances: { red: { score: 120, team_keys: ["frc254", "frc11", "frc12"] }, blue: { score: 130, team_keys: ["frc13", "frc14", "frc15"] } }, winning_alliance: "blue", actual_time: 3 },
+    { key: "2026casj_qm9", comp_level: "qm", event_key: "2026casj", alliances: { red: { score: -1, team_keys: ["frc254"] }, blue: { score: -1, team_keys: [] } }, winning_alliance: "" },
+  ],
+  "/team/frc254/awards/2026": [{ name: "Regional Winners", event_key: "2026casj", recipient_list: [] }],
+  "/event/2026casj/oprs": { oprs: { frc254: 70.123, frc2905: 40.5, frc1: 20 }, dprs: { frc254: 30, frc2905: 25, frc1: 10 }, ccwms: { frc254: 40.1, frc2905: 15.5, frc1: 10 } },
+  "/team/frc2905": { key: "frc2905", team_number: 2905, nickname: "Sultans of Türkiye", name: "Darüşşafaka", city: "Istanbul", country: "Türkiye", rookie_year: 2009, website: "http://www.team2905.com" },
+  "/team/frc2905/social_media": [{ type: "instagram-profile", foreign_key: "sot2905" }],
+  "/team/frc2905/media/2026": [],
+  "/team/frc2905/events/2026/simple": [{ key: "2026casj", name: "Silicon Valley Regional", start_date: "2026-03-20" }],
+  "/team/frc2905/events/2026/statuses": { "2026casj": { qual: { num_teams: 50, ranking: { rank: 8, record: { wins: 7, losses: 5, ties: 0 } } } } },
+  "/team/frc2905/matches/2026/simple": [],
+  "/team/frc2905/awards/2026": [],
+  "/event/2026casj": { key: "2026casj", name: "Silicon Valley Regional", short_name: "Silicon Valley", event_type_string: "Regional", city: "San Jose", country: "USA", start_date: "2026-03-20", end_date: "2026-03-23", week: 3 },
+  "/event/2026casj/rankings": { sort_order_info: [{ name: "Ranking Score" }], rankings: [{ rank: 1, team_key: "frc254", record: { wins: 11, losses: 1, ties: 0 }, matches_played: 12, sort_orders: [3.5] }, { rank: 8, team_key: "frc2905", record: { wins: 7, losses: 5, ties: 0 }, matches_played: 12, sort_orders: [2.1] }] },
+  "/event/2026casj/matches/simple": [{ key: "2026casj_f1m1", comp_level: "f", match_number: 1, alliances: { red: { score: 160, team_keys: ["frc254", "frc1", "frc2"] }, blue: { score: 120, team_keys: ["frc2905", "frc4", "frc5"] } }, winning_alliance: "red", actual_time: 9 }],
+  "/event/2026casj/alliances": [{ name: "Alliance 1", picks: ["frc254", "frc1", "frc2"], status: { level: "f", status: "won" } }],
+  "/event/2026casj/teams/keys": ["frc254", "frc2905", "frc1"],
+  "/events/2026/simple": [{ key: "2026casj", name: "Silicon Valley Regional", short_name: "Silicon Valley", city: "San Jose", start_date: "2026-03-20" }, { key: "2026tuis", name: "Bosphorus Regional", city: "Istanbul", start_date: "2026-03-10" }],
+};
+const SBD = {
+  "/team_year/254/2026": { team: 254, year: 2026, epa: { total_points: { mean: 85.27 }, norm: 2100, breakdown: { auto_points: 20.1, teleop_points: 50.2, endgame_points: 15, junk: "x" }, ranks: { total: { rank: 3, team_count: 3500, percentile: 0.999 }, country: { rank: 2 } } }, record: { total: { wins: 30, losses: 4, ties: 0, winrate: 0.882 } } },
+  "/team_year/2905/2026": { team: 2905, year: 2026, epa: { total_points: { mean: 41 }, norm: 1700, ranks: { total: { rank: 400, team_count: 3500, percentile: 0.88 } } }, record: { total: { wins: 7, losses: 5, ties: 0, winrate: 0.583 } } },
+  "/team_events?event=2026casj&limit=200": [{ team: 254, epa: { total_points: { mean: 85 } } }, { team: 2905, epa: { total_points: { mean: 41 } } }],
+};
+const fsDoc = (id, f) => ({ document: { name: "projects/p/databases/(default)/documents/x/" + id, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === "number" ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map((x) => typeof x === "object" ? { mapValue: { fields: Object.fromEntries(Object.entries(x).map(([a, b]) => [a, { stringValue: String(b) }])) } } : { stringValue: String(x) }) } } : { stringValue: String(v) }])) } });
+
+global.fetch = async (url, opt) => {
+  url = String(url); calls.push(url);
+  if (url.startsWith("https://www.thebluealliance.com/api/v3")) {
+    if (TBA_DOWN) throw new TypeError("fetch failed");
+    if (!opt || !opt.headers || opt.headers["X-TBA-Auth-Key"] !== "test-key") return json({ Error: "auth" }, 401);
+    const p = url.slice("https://www.thebluealliance.com/api/v3".length);
+    return p in TBA ? json(TBA[p]) : json({ Error: "not found" }, 404);
+  }
+  if (url.startsWith("https://api.statbotics.io/v3")) {
+    if (SB_DOWN) return json({}, 500);
+    const p = url.slice("https://api.statbotics.io/v3".length);
+    return p in SBD ? json(SBD[p]) : json({}, 404);
+  }
+  if (url.includes("firestore.googleapis.com")) {
+    if (url.includes(":runQuery")) {
+      const q = JSON.parse(opt.body).structuredQuery;
+      const col = q.from[0].collectionId;
+      if (col === "forum_threads") return json([fsDoc("t1", { body: "Silicon Valley Regional çok iyiydi, 254 harikaydı", authorName: "Ali", teamName: "Sultans", topicName: "Etkinlik", createdAtMs: 1790000000000, replyCount: 2 }), fsDoc("t2", { body: "Robot yapım ipuçları", authorName: "Ayşe", createdAtMs: 1780000000000 })]);
+      if (col === "daily") return json([fsDoc("d1", { team: 2905, teamName: "Sultans", date: "2026-03-21", ts: 5, text: "Silicon Valley'de 8. olduk", att: [{ id: "IMG1", type: "image/jpeg", name: "a.jpg" }, { id: "DOC1", type: "text/html", name: "x.html" }] })]);
+      return json([]);
+    }
+    return json({ error: "nf" }, 404); // liste/belge: statik OSINT verisiyle devam
+  }
+  throw new Error("beklenmeyen istek: " + url);
+};
+process.env.TBA_AUTH_KEY = "test-key";
+
+const mcp = require("../api/mcp.js");
+
+// ---------- Yardimcilar ----------
+function call(method, body, headers = {}) {
+  return new Promise((resolve) => {
+    const res = { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(b) { resolve({ status: this.statusCode, headers: this.headers, body: b ? JSON.parse(b) : null }); } };
+    mcp({ method, headers: Object.assign({ "content-type": "application/json", "x-forwarded-for": "10.0.0." + Math.floor(Math.random() * 200) }, headers), body }, res);
+  });
+}
+const rpc = (method, params, id = 1) => call("POST", { jsonrpc: "2.0", id, method, params });
+const tool = async (name, args) => { const r = await rpc("tools/call", { name, arguments: args }); return { isError: r.body.result.isError, data: (() => { try { return JSON.parse(r.body.result.content[0].text); } catch (e) { return r.body.result.content[0].text; } })(), raw: r }; };
+
+let pass = 0, fail = 0;
+const t = (name, cond, info) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name, info !== undefined ? JSON.stringify(info).slice(0, 300) : ""); } };
+
+// ---------- Protokol ----------
+console.log("PROTOKOL");
+let r = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+t("initialize 200 + sürüm eşleşir", r.status === 200 && r.body.result.protocolVersion === "2025-06-18", r.body);
+t("serverInfo ve tools yeteneği", r.body.result.serverInfo.name === "bumper-media" && r.body.result.capabilities.tools);
+r = await rpc("initialize", { protocolVersion: "1999-01-01" });
+t("bilinmeyen sürümde en yeni sürüm önerilir", r.body.result.protocolVersion === "2025-11-25");
+r = await call("POST", { jsonrpc: "2.0", method: "notifications/initialized" });
+t("bildirim 202 ve gövdesiz", r.status === 202 && r.body === null);
+r = await rpc("ping");
+t("ping", r.body.result && Object.keys(r.body.result).length === 0);
+r = await rpc("tools/list");
+const names = r.body.result.tools.map((x) => x.name);
+t("4 araç listelenir", ["get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel"].every((n) => names.includes(n)), names);
+t("araçlarda şema + açıklama + readOnlyHint, run sızmaz", r.body.result.tools.every((x) => x.inputSchema && x.inputSchema.type === "object" && x.description.length > 80 && x.annotations.readOnlyHint === true && !("run" in x)));
+r = await rpc("bilinmeyen/metot");
+t("bilinmeyen metot -32601", r.body.error && r.body.error.code === -32601);
+r = await call("POST", "{bozuk");
+t("bozuk JSON 400 / -32700", r.status === 400 && r.body.error.code === -32700);
+r = await call("POST", { jsonrpc: "2.0", id: 1, method: "ping" }, { "content-type": "text/plain" });
+t("yanlış Content-Type 415", r.status === 415);
+r = await call("GET");
+t("GET 405 (durumsuz)", r.status === 405 && r.headers.allow);
+r = await call("OPTIONS");
+t("OPTIONS 204 + CORS", r.status === 204 && r.headers["access-control-allow-origin"] === "*");
+r = await call("POST", [{ jsonrpc: "2.0", id: 1, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 2, method: "tools/list" }]);
+t("toplu istek: bildirim hariç 2 yanıt", Array.isArray(r.body) && r.body.length === 2);
+r = await call("POST", { jsonrpc: "2.0", id: 1, method: "ping" }, { "mcp-protocol-version": "1900-01-01" });
+t("desteklenmeyen Mcp-Protocol-Version 400", r.status === 400);
+
+// ---------- Arac: takim profili ----------
+console.log("TAKIM PROFİLİ");
+let x = await tool("get_team_full_profile", { team_number: 254 });
+t("254: Bumper'da yok -> tba_only", x.data.source_status === "tba_only", x.data);
+t("254: kimlik ve site", x.data.identity.nickname === "The Cheesy Poofs" && x.data.contact.website === "https://www.team254.com");
+t("254: sosyal medya URL'leri", x.data.contact.social.youtube === "https://www.youtube.com/@team254" && x.data.contact.social.github === "https://github.com/Team254");
+t("254: avatar URL, base64 yok", x.data.media.avatar === "https://www.thebluealliance.com/avatar/2026/frc254.png" && !JSON.stringify(x.data).includes("AAAAAAAAAA"));
+t("254: foto ve video", x.data.media.photos[0].url === "https://i.imgur.com/abc123h.jpg" && x.data.media.videos[0].url.includes("dQw4w9WgXcQ"));
+t("254: maç özeti (oynanmamış maç sayılmaz)", x.data.performance.matches.played === 3 && x.data.performance.matches.wins === 2 && x.data.performance.matches.losses === 1, x.data.performance.matches);
+t("254: etkinlik durumu HTML'siz + OPR", x.data.performance.events[0].status.rank === 1 && !/</.test(x.data.performance.events[0].status.summary) && x.data.performance.events[0].opr.opr === 70.12);
+t("254: Statbotics EPA", x.data.performance.statbotics.epa === 85.3 && x.data.performance.statbotics.world_rank === 3 && !("junk" in x.data.performance.statbotics.epa_breakdown));
+t("254: sezon varsayılanı TBA'dan (2026)", x.data.season === 2026);
+x = await tool("get_team_full_profile", { team_number: 2905 });
+t("2905: hibrit (TBA + Bumper OSINT)", x.data.source_status === "hybrid", x.data.source_status);
+t("2905: Bumper özeti ve fotoğrafı", x.data.bumper_media && x.data.bumper_media.summary && x.data.media.photos.some((p) => p.url.includes("/api/v1/media/IMG1")));
+t("2905: HTML eki fotoğraf olarak sızmaz", !JSON.stringify(x.data).includes("DOC1"));
+TBA_DOWN = true;
+x = await tool("get_team_full_profile", { team_number: 3390, year: 2025 }); // onbellekte olmayan OSINT takimi
+t("TBA çökük: Bumper verisiyle döner (bumper_only)", !x.isError && x.data.source_status === "bumper_only" && /error/.test(x.data.sources.tba), x.data.sources);
+x = await tool("get_team_full_profile", { team_number: 99998, year: 2025 });
+t("TBA çökük + kayıt yok: anlaşılır hata", x.isError && /TBA/.test(x.data), x.data);
+TBA_DOWN = false;
+x = await tool("get_team_full_profile", { team_number: 99999, year: 2026 });
+t("hiç olmayan takım: bulunamadı hatası", x.isError && /bulunamadı/.test(x.data));
+x = await tool("get_team_full_profile", { team_number: "abc" });
+t("geçersiz numara: hata", x.isError && /Geçersiz/.test(x.data));
+x = await tool("get_team_full_profile", { team_number: 254, foo: 1 });
+t("bilinmeyen parametre: hata", x.isError && /Bilinmeyen parametre/.test(x.data));
+x = await tool("get_team_full_profile", {});
+t("eksik parametre: hata", x.isError && /Eksik/.test(x.data));
+SB_DOWN = true;
+x = await tool("get_team_full_profile", { team_number: 254, year: 2025 }); // onbellekte olmayan sezon
+t("Statbotics çökük: diğerleri döner", !x.isError && x.data.performance.statbotics === null && /error/.test(x.data.sources.statbotics) && x.data.identity.nickname, x.data && (x.data.sources || x.data));
+SB_DOWN = false;
+const saved = process.env.TBA_AUTH_KEY; delete process.env.TBA_AUTH_KEY;
+x = await tool("get_team_full_profile", { team_number: 2905, year: 2024 });
+t("TBA anahtarı yok: Bumper ile döner, sebep yazılı", !x.isError && /TBA_AUTH_KEY/.test(x.data.sources.tba), x.data.sources);
+process.env.TBA_AUTH_KEY = saved;
+
+// ---------- Arac: etkinlik ----------
+console.log("ETKİNLİK");
+x = await tool("get_event_analytics", { event_key: "2026casj" });
+t("etkinlik temel + sıralama", x.data.event.name === "Silicon Valley Regional" && x.data.rankings.top[0].team === 254 && x.data.rankings.sort_by === "Ranking Score");
+t("OPR en yüksekten", x.data.opr.top[0].team === 254 && x.data.opr.top[1].team === 2905);
+t("finaller ve en yüksek skor", x.data.matches.finals.length === 1 && x.data.matches.highest_alliance_score.score === 160);
+t("ittifaklar", x.data.alliances[0].teams.join(",") === "254,1,2" && x.data.alliances[0].status === "f won");
+t("Statbotics EPA", x.data.statbotics_epa.top[0].team === 254);
+t("Bumper: etkinlikteki OSINT takımları + forum", x.data.bumper_media.osint_teams_at_event.some((y) => y.number === 2905 && y.rank === 8) && x.data.bumper_media.forum_mentions.length >= 1);
+x = await tool("get_event_analytics", { event_key: "Silicon Valley", year: 2026 });
+t("adla arama çözülür", x.data.event && x.data.event.key === "2026casj" && x.data.resolved_from, x.data);
+x = await tool("get_event_analytics", { event_key: "yokboyleetkinlik", year: 2026 });
+t("eşleşme yok: anlaşılır hata", x.isError && /bulunamadı/.test(x.data));
+
+// ---------- Arac: karsilastirma ----------
+console.log("KARŞILAŞTIRMA");
+x = await tool("compare_teams_for_alliance", { team_numbers: [254, 2905], year: 2026 });
+t("2 takım yan yana", x.data.teams.length === 2 && x.data.teams[0].epa === 85.3 && x.data.teams[1].opr_best === 40.5, x.data.teams);
+t("sıralamalar", x.data.rankings.by_epa[0].team === 254 && x.data.rankings.by_best_event_rank[0].team === 254);
+t("kaynak durumu: 254 tba_only, 2905 hybrid", x.data.teams[0].source_status === "tba_only" && x.data.teams[1].source_status === "hybrid");
+x = await tool("compare_teams_for_alliance", { team_numbers: [254] });
+t("1 takım: hata", x.isError);
+x = await tool("compare_teams_for_alliance", { team_numbers: [1, 2, 3, 4, 5] });
+t("5 takım: hata", x.isError);
+
+// ---------- Arac: Bumper arama ----------
+console.log("BUMPER ARAMA");
+x = await tool("search_bumper_media_intel", { query: "Silicon Valley" });
+t("forum + günlük girişler bulunur", x.data.results.forum_posts.length === 1 && x.data.results.forum_posts[0].url.endsWith("?thread=t1") && x.data.results.daily_entries.length === 1);
+t("forum yazarının UID'si sızmaz", !JSON.stringify(x.data).includes("authorUID"));
+x = await tool("search_bumper_media_intel", { query: "sultans", category: "osint" });
+t("OSINT takım kaydı bulunur", x.data.results.osint_teams.some((y) => y.number === 2905) && !("forum_posts" in x.data.results));
+x = await tool("search_bumper_media_intel", { query: "2905", category: "scouting" });
+t("scouting: gizlilik notu", x.data.notes.some((n) => /gizli/.test(n)) && x.data.total_results === 0);
+x = await tool("search_bumper_media_intel", { query: "x", category: "yanlis" });
+t("geçersiz kategori: hata", x.isError);
+
+// ---------- Hiz siniri ----------
+console.log("SINIRLAR");
+let last;
+for (let i = 0; i < 125; i++) last = await call("POST", { jsonrpc: "2.0", id: 1, method: "ping" }, { "x-forwarded-for": "9.9.9.9" });
+t("IP başına istek sınırı 429", last.status === 429);
+
+console.log(`\n${pass} geçti, ${fail} kaldı`);
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,158 @@
+// Bumper Media MCP sunucusu: Claude'un uzak baglayicisi (Remote MCP, Streamable HTTP).
+// Adres: https://bumpermedia.online/mcp  (vercel.json: /mcp -> /api/mcp)
+//
+// - Durumsuz: her POST bagimsiz bir JSON-RPC 2.0 istegidir; oturum kimligi verilmez, yanit application/json.
+// - Girissiz ve sadece okuma: herkese acik FRC verisi (TBA, Statbotics, Bumper OSINT/forum). IP basina hiz siniri var.
+// - Ortam degiskeni: TBA_AUTH_KEY (thebluealliance.com > Account > Read API Keys). Yoksa TBA kismi atlanir.
+"use strict";
+
+const { TOOLS, ToolError } = require("./_mcp_tools");
+
+const SERVER = { name: "bumper-media", title: "Bumper Media FRC", version: "1.0.0" };
+const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const INSTRUCTIONS =
+  "Bumper Media FRC bağlayıcısı. FIRST Robotics Competition takım ve etkinlik verisini The Blue Alliance (TBA), Statbotics (EPA) ve Bumper Media'nın kendi OSINT/forum verisinden birleştirir. " +
+  "Takım sorularında get_team_full_profile, etkinliklerde get_event_analytics, ittifak/strateji kıyaslamasında compare_teams_for_alliance, Bumper Media topluluk içeriği ve Türkiye FRC OSINT için search_bumper_media_intel kullan. " +
+  "Yanıtlardaki sources alanı hangi kaynağın veri verdiğini gösterir; bir kaynak yanıt vermezse diğerleri yine döner.";
+const MAX_BODY = 64 * 1024;
+const MAX_TEXT = 90000;
+
+// ---------- Hiz siniri (sunucu ornegi basina) ----------
+const hits = new Map();
+function limited(ip, max) {
+  const now = Date.now();
+  if (hits.size > 10000) for (const [k, v] of hits) if (now - v.t > 60000) hits.delete(k);
+  const h = hits.get(ip);
+  if (!h || now - h.t > 60000) { hits.set(ip, { t: now, c: 1 }); return false; }
+  return ++h.c > max;
+}
+
+function cors(res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, GET, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID");
+  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version");
+  res.setHeader("Access-Control-Max-Age", "86400");
+}
+function sendJson(res, status, obj) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(obj));
+}
+const rpcError = (id, code, message, data) => ({ jsonrpc: "2.0", id: id === undefined ? null : id, error: Object.assign({ code, message }, data ? { data } : {}) });
+
+async function readBody(req) {
+  if (req.body !== undefined && req.body !== null && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
+  let text;
+  if (typeof req.body === "string") text = req.body;
+  else if (Buffer.isBuffer(req.body)) text = req.body.toString("utf8");
+  else {
+    const chunks = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > MAX_BODY) throw Object.assign(new Error("too_large"), { status: 413 }); chunks.push(c); }
+    text = Buffer.concat(chunks).toString("utf8");
+  }
+  if (text.length > MAX_BODY) throw Object.assign(new Error("too_large"), { status: 413 });
+  return JSON.parse(text);
+}
+
+// ---------- Girdi dogrulama (sema ile uyumlu, hafif) ----------
+function checkArgs(tool, args) {
+  const s = tool.inputSchema;
+  if (args == null) args = {};
+  if (typeof args !== "object" || Array.isArray(args)) throw new ToolError("arguments bir nesne olmalı");
+  for (const r of s.required || []) if (args[r] === undefined || args[r] === null || args[r] === "") throw new ToolError("Eksik parametre: " + r);
+  for (const k of Object.keys(args)) if (!s.properties[k]) throw new ToolError("Bilinmeyen parametre: " + k);
+  return args;
+}
+
+function toolResult(obj) {
+  let text = JSON.stringify(obj);
+  if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT) + "…(kısaltıldı)";
+  return { content: [{ type: "text", text }], isError: false };
+}
+
+async function handle(msg, ip) {
+  // Istemciden gelen JSON-RPC yanitlari (bizim istegimiz yok): kabul et, yanit verme
+  if (msg && typeof msg === "object" && msg.jsonrpc === "2.0" && msg.method === undefined && ("result" in msg || "error" in msg)) return null;
+  if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
+    return rpcError(msg && msg.id, -32600, "Geçersiz JSON-RPC isteği");
+  }
+  const isNote = msg.id === undefined;
+  const p = msg.params || {};
+  switch (msg.method) {
+    case "initialize": {
+      const asked = String(p.protocolVersion || "");
+      return {
+        jsonrpc: "2.0", id: msg.id,
+        result: {
+          protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: SERVER,
+          instructions: INSTRUCTIONS,
+        },
+      };
+    }
+    case "notifications/initialized":
+    case "notifications/cancelled":
+    case "notifications/progress":
+    case "notifications/roots/list_changed":
+      return null;
+    case "ping":
+      return { jsonrpc: "2.0", id: msg.id, result: {} };
+    case "tools/list":
+      return { jsonrpc: "2.0", id: msg.id, result: { tools: TOOLS.map(({ run, ...t }) => t) } };
+    case "tools/call": {
+      const tool = TOOLS.find((t) => t.name === p.name);
+      if (!tool) return rpcError(msg.id, -32602, "Bilinmeyen araç: " + String(p.name || ""));
+      if (limited("call:" + ip, 40)) return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "İstek sınırı aşıldı (dakikada 40 araç çağrısı). Biraz sonra tekrar dene." }], isError: true } };
+      try {
+        const out = await tool.run(checkArgs(tool, p.arguments));
+        return { jsonrpc: "2.0", id: msg.id, result: toolResult(out) };
+      } catch (e) {
+        const known = e instanceof ToolError;
+        if (!known) console.error("[mcp] " + tool.name + ": " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
+        return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: known ? e.message : "Araç çalışırken beklenmeyen bir hata oluştu; tekrar dene." }], isError: true } };
+      }
+    }
+    case "resources/list": return { jsonrpc: "2.0", id: msg.id, result: { resources: [] } };
+    case "prompts/list": return { jsonrpc: "2.0", id: msg.id, result: { prompts: [] } };
+    default:
+      return isNote ? null : rpcError(msg.id, -32601, "Desteklenmeyen metot: " + msg.method);
+  }
+}
+
+module.exports = async function handler(req, res) {
+  cors(res);
+  if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
+  if (req.method === "GET" || req.method === "DELETE") {
+    // Durumsuz sunucu: SSE akisi ve oturum sonlandirma yok
+    res.setHeader("Allow", "POST, OPTIONS");
+    return sendJson(res, 405, rpcError(null, -32000, "Bu sunucu durumsuzdur; sadece POST ile JSON-RPC kabul eder."));
+  }
+  if (req.method !== "POST") { res.setHeader("Allow", "POST, OPTIONS"); return sendJson(res, 405, rpcError(null, -32000, "Desteklenmeyen HTTP metodu")); }
+
+  const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "x";
+  if (limited("req:" + ip, 120)) { res.setHeader("Retry-After", "60"); return sendJson(res, 429, rpcError(null, -32000, "Çok fazla istek; 1 dakika sonra tekrar dene.")); }
+
+  const ct = String(req.headers["content-type"] || "");
+  if (ct && !/application\/json/i.test(ct)) return sendJson(res, 415, rpcError(null, -32700, "Content-Type application/json olmalı"));
+
+  let body;
+  try { body = await readBody(req); }
+  catch (e) { return e.status === 413 ? sendJson(res, 413, rpcError(null, -32600, "İstek çok büyük")) : sendJson(res, 400, rpcError(null, -32700, "JSON çözümlenemedi")); }
+
+  const pv = req.headers["mcp-protocol-version"];
+  if (pv && !PROTOCOLS.includes(String(pv))) return sendJson(res, 400, rpcError(null, -32600, "Desteklenmeyen MCP protokol sürümü: " + pv));
+  res.setHeader("Mcp-Protocol-Version", PROTOCOLS.includes(String(pv)) ? String(pv) : PROTOCOLS[0]);
+
+  if (Array.isArray(body)) {
+    if (!body.length) return sendJson(res, 400, rpcError(null, -32600, "Boş toplu istek"));
+    const out = (await Promise.all(body.slice(0, 20).map((m) => handle(m, ip)))).filter(Boolean);
+    if (!out.length) { res.statusCode = 202; return res.end(); }
+    return sendJson(res, 200, out);
+  }
+  const out = await handle(body, ip);
+  if (!out) { res.statusCode = 202; return res.end(); } // bildirim / yanit
+  return sendJson(res, 200, out);
+};
