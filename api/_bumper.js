@@ -59,7 +59,7 @@ async function dailyFor(n, limit) {
   const rows = await O.runQuery({
     from: [{ collectionId: "daily" }],
     where: { fieldFilter: { field: { fieldPath: "team" }, op: "EQUAL", value: { integerValue: String(Number(n)) } } },
-    select: { fields: ["date", "ts", "text", "att", "links"].map((f) => ({ fieldPath: f })) },
+    select: { fields: ["team", "date", "ts", "text", "att", "links"].map((f) => ({ fieldPath: f })) },
     limit: 100,
   });
   return rows

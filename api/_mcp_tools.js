@@ -42,11 +42,12 @@ function oprStats(oprs) {
   return { best: Math.max(...v), avg: T.r2(v.reduce((a, b) => a + b, 0) / v.length), events: v.length };
 }
 
+const SOC_NAMES = { ig: "instagram", yt: "youtube", fb: "facebook", li: "linkedin", gh: "github", tt: "tiktok", twitter: "x", lt: "linktree" };
 function mergeSocial(...srcs) {
   const out = {};
   for (const s of srcs) for (const [k, u] of Object.entries(s || {})) {
     if (!/^https?:\/\//.test(u || "")) continue;
-    const key = k === "twitter" ? "x" : k;
+    const key = SOC_NAMES[k] || k;
     if (!out[key]) out[key] = u;
   }
   return out;
@@ -287,7 +288,7 @@ async function searchIntel(args) {
   if (want("news")) { results.forum_posts = val(fo, []); results.osint_news = osv.news; }
   if (want("osint")) { results.osint_teams = osv.teams; results.daily_entries = val(dy, []); }
   const notes = [];
-  if (want("scouting")) notes.push("Scouting notları takımlara özel ve gizlidir; bu herkese açık bağlayıcı üzerinden sunulmaz. Takımlar kendi scouting verilerini Bumper Media'da giriş yaparak görebilir.");
+  if (cat === "scouting") notes.push("Scouting notları takımlara özel ve gizlidir; bu herkese açık bağlayıcı üzerinden sunulmaz. Takımlar kendi scouting verilerini Bumper Media'da giriş yaparak görebilir.");
   const total = Object.values(results).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0);
   if (!total && cat !== "scouting") notes.push("Sonuç bulunamadı. Daha kısa ya da farklı anahtar kelime dene (takım numarası, takım adı, şehir).");
   return {

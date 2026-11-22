@@ -133,6 +133,8 @@ t("254: sezon varsayılanı TBA'dan (2026)", x.data.season === 2026);
 x = await tool("get_team_full_profile", { team_number: 2905 });
 t("2905: hibrit (TBA + Bumper OSINT)", x.data.source_status === "hybrid", x.data.source_status);
 t("2905: Bumper özeti ve fotoğrafı", x.data.bumper_media && x.data.bumper_media.summary && x.data.media.photos.some((p) => p.url.includes("/api/v1/media/IMG1")));
+t("2905: günlük girişte takım numarası", x.data.bumper_media.recent_daily_entries[0].team === 2905, x.data.bumper_media.recent_daily_entries);
+t("2905: kısa sosyal medya adları yok", !Object.keys(x.data.contact.social).some((k) => ["yt", "li", "ig", "fb"].includes(k)), x.data.contact.social);
 t("2905: HTML eki fotoğraf olarak sızmaz", !JSON.stringify(x.data).includes("DOC1"));
 TBA_DOWN = true;
 x = await tool("get_team_full_profile", { team_number: 3390, year: 2025 }); // onbellekte olmayan OSINT takimi
@@ -187,6 +189,7 @@ console.log("BUMPER ARAMA");
 x = await tool("search_bumper_media_intel", { query: "Silicon Valley" });
 t("forum + günlük girişler bulunur", x.data.results.forum_posts.length === 1 && x.data.results.forum_posts[0].url.endsWith("?thread=t1") && x.data.results.daily_entries.length === 1);
 t("forum yazarının UID'si sızmaz", !JSON.stringify(x.data).includes("authorUID"));
+t("all aramasında scouting notu yok", !x.data.notes.some((n) => /gizli/.test(n)));
 x = await tool("search_bumper_media_intel", { query: "sultans", category: "osint" });
 t("OSINT takım kaydı bulunur", x.data.results.osint_teams.some((y) => y.number === 2905) && !("forum_posts" in x.data.results));
 x = await tool("search_bumper_media_intel", { query: "2905", category: "scouting" });
