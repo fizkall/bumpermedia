@@ -159,8 +159,19 @@ async function tasks(args, ctx) {
   };
 }
 
+// Kurallardaki roleIn() ile ayni: takim uyelik belgesindeki rol, yoksa (eski sistem) profildeki rol
+const isManagerRole = (r) => typeof r === "string" && (r === "Kaptan" || r === "Lider" || /Ment.r/.test(r));
+async function roleIn(ctx, code) {
+  const m = await ctx.doc("teams/" + code + "/members/" + ctx.uid);
+  if (m && !m.denied) return m.role || "";
+  const p = await profile(ctx);
+  return p.teamCode === code ? p.role || "" : "";
+}
+
 async function finance(args, ctx) {
   const code = await resolveTeam(ctx, args.team_code);
+  // Firestore kurallari butceyi tum uyelere okutuyor; sitede oldugu gibi burada da sadece yoneticilere goster.
+  if (!isManagerRole(await roleIn(ctx, code))) throw new ToolError("Bütçe ve sponsor verisi sadece takım yöneticilerine (Kaptan, Lider, Mentör) açık.");
   const [f, s] = await Promise.all([ctx.doc("teams/" + code + "/teamData/finance"), ctx.doc("teams/" + code + "/teamData/sponsors")]);
   if ((f && f.denied) || (s && s.denied)) throw new ToolError("Bütçe ve sponsor verisi sadece takım yöneticilerine (Kaptan, Lider, Mentör) açık.");
   const fin = f || {}, sp = s || {};

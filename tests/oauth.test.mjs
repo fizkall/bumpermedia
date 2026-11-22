@@ -45,9 +45,14 @@ const DB = {
   "teams/TB/teamData/milestones": { items: [{ label: "CAD", status: "done" }] },
   "teams/TB/teamData/finance": { budget: 100000, expenses: [{ title: "Motor", vendor: "REV", amount: 20000, date: "2026-01-01", spenderName: "Ali", spenderUID: "U1" }] },
   "teams/TB/teamData/sponsors": { sponsors: [{ name: "ACME", amount: 50000, status: "anlaşıldı", note: "" }] },
+  "teams/TB/members/U1": { role: "Kaptan" },
+  "teams/TX/members/U1": { role: "Üye" },
+  // Kurallar butceyi tum uyelere okutuyor: TX'te U1 sade uye ama Firestore yine de verir
+  "teams/TX/teamData/finance": { budget: 5, expenses: [] },
+  "teams/TX/teamData/sponsors": { sponsors: [] },
 };
 const LIST = { "users/U1/teams": [["TB", { role: "Kaptan", teamName: "Takım B" }], ["TX", { role: "Üye", teamName: "Takım X" }]] };
-const DENY = new Set(["teams/TX/teamData/finance", "teams/TX/teamData/sponsors", "teams/ZZ/teamData/scouting"]);
+const DENY = new Set(["teams/ZZ/teamData/scouting", "teams/ZZ/teamData/finance"]);
 let SECURETOKEN_FAIL = false;
 
 global.fetch = async (url, opt = {}) => {
@@ -161,7 +166,7 @@ t("görevler: geciken işaretli, fikirler oy sırası", x.data.tasks[0].overdue 
 x = await tool(AT, "get_team_finance");
 t("bütçe (yönetici)", x.data.budget === 100000 && x.data.spent === 20000 && x.data.remaining === 80000 && x.data.sponsor_total === 50000 && !JSON.stringify(x.data).includes("spenderUID"));
 x = await tool(AT, "get_team_finance", { team_code: "TX" });
-t("üye olduğu ama yönetmediği takımda bütçe reddedilir", x.isError && /yöneticilerine/.test(x.data));
+t("üye olduğu ama yönetmediği takımda bütçe reddedilir (kurallar izin verse bile)", x.isError && /yöneticilerine/.test(x.data), x.data);
 x = await tool(AT, "get_team_scouting", { team_code: "ZZ" });
 t("üyesi olmadığı takım reddedilir", x.isError && /erişimin yok/.test(x.data));
 x = await tool(AT, "get_team_scouting", { team_code: "../x" });
