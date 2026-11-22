@@ -13,6 +13,15 @@ const settle = (p) => Promise.resolve().then(() => p).then((v) => ({ ok: true, v
 const srcState = (r, empty) => (!r ? "skipped" : r.ok ? (r.v == null || (Array.isArray(r.v) && !r.v.length) ? (empty || "no_data") : "ok") : "error: " + r.e);
 const val = (r, d = null) => (r && r.ok && r.v != null ? r.v : d);
 
+// Kaynak atfi: TBA gelistirici kurallari "Powered by The Blue Alliance" + link istiyor.
+function attribution(tba, sb, bumper) {
+  const a = [];
+  if (tba) a.push({ source: "The Blue Alliance", text: T.ATTRIBUTION.text, url: T.ATTRIBUTION.url });
+  if (sb) a.push({ source: "Statbotics", text: "EPA data from Statbotics", url: "https://www.statbotics.io" });
+  if (bumper) a.push({ source: "Bumper Media", text: "Bumper Media OSINT", url: "https://bumpermedia.online" });
+  return a;
+}
+
 function teamNum(x) {
   const n = Number(String(x == null ? "" : x).replace(/^frc/i, "").trim());
   if (!Number.isInteger(n) || n < 1 || n > 99999) throw new ToolError("Geçersiz takım numarası: " + x);
@@ -127,6 +136,7 @@ async function getTeamFullProfile(args) {
       statbotics: srcState(sY),
       bumper_media: osint ? "ok" : srcState(bOs, "no_record"),
     },
+    attribution: attribution(!!tbaTeam, !!val(sY), !!osint),
   };
 }
 
@@ -210,6 +220,7 @@ async function getEventAnalytics(args) {
       forum_mentions: val(forum, []),
     },
     sources: { tba: "ok", rankings: srcState(tRk), matches: srcState(tMt), opr: srcState(tOp), statbotics: srcState(sEp), bumper_media: bNums.ok ? "ok" : srcState(bNums) },
+    attribution: attribution(true, val(sEp, []).length > 0, trTeams.length > 0 || val(forum, []).length > 0),
   };
 }
 
@@ -241,6 +252,7 @@ async function compareTeams(args) {
     return {
       team: n,
       name: (tt && tt.nickname) || (os && os.name) || null,
+      tba_url: tt ? tt.tba_url : null,
       location: [(tt && tt.city) || (os && os.city), (tt && tt.country) || (os && os.country)].filter(Boolean).join(", ") || null,
       source_status: tt && os ? "hybrid" : tt ? "tba_only" : os ? "bumper_only" : "not_found",
       epa: sb ? sb.epa : null, epa_norm: sb ? sb.epa_norm : null, epa_world_rank: sb ? sb.world_rank : null, epa_breakdown: sb ? sb.epa_breakdown : null,
@@ -262,6 +274,7 @@ async function compareTeams(args) {
   return {
     season: year,
     teams: rows,
+    attribution: attribution(rows.some((r) => r.sources.tba === "ok"), rows.some((r) => r.epa != null), rows.some((r) => r.bumper_media)),
     rankings: { by_epa: leader("epa"), by_opr_best: leader("opr_best"), by_ccwm_best: leader("ccwm_best"), by_win_rate: leader("win_rate"), by_best_event_rank: leader("best_rank", true) },
     notes: [
       "EPA (Statbotics) sezon geneli beklenen puan katkısıdır; OPR/CCWM (TBA) etkinlik bazında hesaplanır, burada sezondaki en iyi ve ortalama değerler verildi.",

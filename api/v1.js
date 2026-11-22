@@ -161,7 +161,8 @@ module.exports = async function handler(req, res) {
       if (limited("ip:" + ip, 60)) return err(res, 429, "Çok fazla istek");
       const d = await O.data();
       return send(res, 200, {
-        name: "Bumper OSINT API", version: VERSION, teamCount: d.teams.length, live: d.live, dataGeneratedAt: d.generatedAt,
+        name: "Bumper OSINT API", version: VERSION,
+        attribution: [{ text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com", note: "Ödül, robot ve sezon bilgilerinin bir kısmı The Blue Alliance'tan gelir." }], teamCount: d.teams.length, live: d.live, dataGeneratedAt: d.generatedAt,
         auth: "Her istekte X-BM-Auth-Key başlığı gönder. Anahtarı Bumper Media > Ayarlar > Geliştirici API'den al.",
         rateLimit: "Anahtar başına dakikada 300 istek",
         endpoints: [
@@ -202,7 +203,7 @@ module.exports = async function handler(req, res) {
       if (!/^\d{1,5}$/.test(b || "")) return err(res, 400, "Geçersiz takım numarası");
       const t = T.find((x) => x.number === Number(b));
       if (!t) return err(res, 404, "Takım bulunamadı", { number: Number(b) });
-      if (!c) { const full = O.pub(t, true); full.photo = (await teamPhoto(b)) ? O.SITE + "/api/v1/team/" + b + "/photo" : null; full.photos = O.SITE + "/api/v1/team/" + b + "/photos"; return send(res, 200, full); }
+      if (!c) { const full = O.pub(t, true); full.tba_url = "https://www.thebluealliance.com/team/" + t.number; full.attribution = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" }; full.photo = (await teamPhoto(b)) ? O.SITE + "/api/v1/team/" + b + "/photo" : null; full.photos = O.SITE + "/api/v1/team/" + b + "/photos"; return send(res, 200, full); }
       if (c === "photos" && !parts[3]) return send(res, 200, await teamPhotos(b));
       if (c === "simple") return send(res, 200, simple(t));
       if (TOPICS.includes(c) && !parts[3]) return send(res, 200, topic(t, c));

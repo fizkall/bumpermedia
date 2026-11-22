@@ -9,30 +9,38 @@ class SourceError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
 
-// Sunucu ornegi basina basit onbellek
+// Sunucu ornegi basina onbellek. Suresi dolan kayit silinmez: TBA'nin istedigi gibi ETag ile
+// If-None-Match gonderilir; veri degismediyse TBA 304 doner ve eldeki veri yeniden kullanilir.
 const CACHE = new Map();
 function cacheGet(k) { const c = CACHE.get(k); if (c && Date.now() < c.exp) return c; return null; }
-function cacheSet(k, v, ttl) { if (CACHE.size > 2000) CACHE.clear(); CACHE.set(k, { v, exp: Date.now() + ttl }); }
+function cacheSet(k, v, ttl, etag) {
+  if (CACHE.size > 3000) { const old = [...CACHE.keys()].slice(0, 1000); old.forEach((x) => CACHE.delete(x)); }
+  CACHE.set(k, { v, exp: Date.now() + ttl, etag: etag || null });
+}
 
 async function tba(path, ttl) {
   const key = process.env.TBA_AUTH_KEY;
   if (!key) throw new SourceError("TBA_AUTH_KEY ortam değişkeni tanımlı değil", "not_configured");
   const hit = cacheGet(path);
   if (hit) return hit.v;
+  const stale = CACHE.get(path);
+  const headers = { "X-TBA-Auth-Key": key, Accept: "application/json", "User-Agent": "BumperMedia-MCP/1.0 (+https://bumpermedia.online)" };
+  if (stale && stale.etag) headers["If-None-Match"] = stale.etag;
   const ctl = new AbortController();
   const to = setTimeout(() => ctl.abort(), TIMEOUT);
   let r;
   try {
-    r = await fetch(BASE + path, { headers: { "X-TBA-Auth-Key": key, Accept: "application/json", "User-Agent": "BumperMedia-MCP/1.0" }, signal: ctl.signal });
+    r = await fetch(BASE + path, { headers, signal: ctl.signal });
   } catch (e) {
     throw new SourceError(e.name === "AbortError" ? "TBA zaman aşımı" : "TBA'ya ulaşılamadı", "unreachable");
   } finally { clearTimeout(to); }
+  if (r.status === 304 && stale) { cacheSet(path, stale.v, ttl || 300000, stale.etag); return stale.v; }
   if (r.status === 404) { cacheSet(path, null, 300000); return null; }
   if (r.status === 401) throw new SourceError("TBA anahtarı geçersiz", "unauthorized");
   if (r.status === 429) throw new SourceError("TBA istek sınırı aşıldı", "rate_limited");
   if (!r.ok) throw new SourceError("TBA HTTP " + r.status, "http_" + r.status);
   const v = await r.json();
-  cacheSet(path, v, ttl || 300000);
+  cacheSet(path, v, ttl || 300000, r.headers.get("etag"));
   return v;
 }
 
@@ -154,4 +162,7 @@ function matchSummary(matches, teamKey) {
 
 const r2 = (x) => (typeof x === "number" ? Math.round(x * 100) / 100 : null);
 
-module.exports = { tba, currentSeason, social, media, team, eventBasic, teamStatus, matchSummary, stripHtml, num, r2, SourceError };
+// TBA gelistirici kurallari: "Powered by The Blue Alliance" + thebluealliance.com linki
+const ATTRIBUTION = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" };
+
+module.exports = { ATTRIBUTION, tba, currentSeason, social, media, team, eventBasic, teamStatus, matchSummary, stripHtml, num, r2, SourceError };

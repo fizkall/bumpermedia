@@ -122,6 +122,10 @@
   ],
   "rewrites": [
     {
+      "source": "/claude",
+      "destination": "/claude-connector.html"
+    },
+    {
       "source": "/mcp/team",
       "destination": "/api/mcp?scope=team"
     },

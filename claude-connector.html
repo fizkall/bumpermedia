@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bumper Media FRC — Claude bağlayıcısı</title>
+<meta name="description" content="Bumper Media FRC MCP connector for Claude: FIRST Robotics Competition team and event data from The Blue Alliance, Statbotics and Bumper Media.">
+<style>
+:root{--bg:#0b0d10;--card:#15181d;--ink:#eef0f3;--mu:#9aa1ab;--br:#262a31;--gold:#f5b700;--code:#1d2128}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mu:#5b6370;--br:#e3e6ea;--code:#f0f1f4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:40px 16px 80px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+header i{width:34px;height:34px;border-radius:9px;background:var(--gold);display:inline-block;flex:none}
+h1{font-size:28px;line-height:1.25;margin:0}
+h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--br)}
+h3{font-size:16px;margin:20px 0 6px}
+p,li{color:var(--ink)}
+.mu{color:var(--mu)}
+.lang{display:flex;gap:8px;margin:14px 0 26px}
+.lang a{color:var(--ink);text-decoration:none;border:1px solid var(--br);border-radius:999px;padding:4px 12px;font-size:14px}
+code{background:var(--code);border:1px solid var(--br);border-radius:6px;padding:1px 6px;font-size:.92em;word-break:break-all}
+.url{display:block;padding:10px 12px;margin:6px 0;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--br);padding:8px 6px}
+th{color:var(--mu);font-weight:600}
+td code{white-space:nowrap}
+.box{background:var(--card);border:1px solid var(--br);border-radius:14px;padding:14px 16px;margin:12px 0}
+.attr{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.attr a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--br);border-radius:999px;padding:6px 12px;color:var(--ink);text-decoration:none;font-size:14px;background:var(--card)}
+a{color:var(--gold)}
+@media (max-width:600px){h1{font-size:23px}td code{white-space:normal}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header><i aria-hidden="true"></i><h1>Bumper Media FRC — Claude bağlayıcısı</h1></header>
+  <p class="mu">FIRST Robotics Competition takım ve etkinlik verisi için Claude bağlayıcısı (MCP). · MCP connector for FRC team and event data in Claude.</p>
+  <div class="lang"><a href="#tr">Türkçe</a><a href="#en">English</a></div>
+
+  <div class="box">
+    <b>Veri kaynakları / Data sources</b>
+    <div class="attr">
+      <a href="https://www.thebluealliance.com" rel="noopener">Powered by The Blue Alliance</a>
+      <a href="https://www.statbotics.io" rel="noopener">EPA data from Statbotics</a>
+      <a href="https://bumpermedia.online" rel="noopener">Bumper Media OSINT</a>
+    </div>
+    <p class="mu" style="margin:10px 0 0;font-size:14px">Bumper Media, The Blue Alliance ya da Statbotics'in resmi bir uygulaması değildir; onların herkese açık API'lerini kullanır. · Bumper Media is not an official app of The Blue Alliance or Statbotics; it uses their public APIs.</p>
+  </div>
+
+  <section id="tr">
+    <h2>Türkçe</h2>
+    <h3>Ne yapar?</h3>
+    <p>Claude'a FRC takımları ve etkinlikleri hakkında güncel veri verir: takım profili (web sitesi, sosyal medya, fotoğraflar), etkinlik sıralamaları, maç sonuçları, OPR, Statbotics EPA ve Bumper Media'nın Türkiye FRC OSINT kayıtları. Bumper Media hesabınla giriş yaparsan kendi takımının scouting notlarını, takvimini, görevlerini ve (yöneticiysen) bütçesini de okuyabilir.</p>
+    <h3>Nasıl bağlanılır?</h3>
+    <ol>
+      <li>Claude'da <b>Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle</b>'ye git.</li>
+      <li>Adres olarak şunu yaz: <code class="url">https://bumpermedia.online/mcp</code></li>
+      <li>Takım araçlarını kullanmak için: <code class="url">https://bumpermedia.online/mcp/team</code> adresini ekle; Claude seni Bumper Media girişine yönlendirir.</li>
+    </ol>
+    <h3>Gizlilik</h3>
+    <ul>
+      <li>Bütün araçlar <b>sadece okur</b>; hiçbir veriyi değiştirmez ya da silmez.</li>
+      <li>Sohbetlerin saklanmaz. Takım araçları senin hesabınla çalışır; sadece üyesi olduğun takımın verisini görebilir.</li>
+      <li>Giriş için oturum bilgin şifreli olarak en fazla 30 gün saklanır; bağlantıyı Claude'daki bağlayıcı ayarlarından kesebilirsin.</li>
+      <li>Sorular için: <a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a></li>
+    </ul>
+  </section>
+
+  <section id="en">
+    <h2>English</h2>
+    <h3>What it does</h3>
+    <p>Gives Claude up-to-date FIRST Robotics Competition data: team profiles (website, social media, photos), event rankings, match results, OPR, Statbotics EPA, and Bumper Media's Turkish FRC OSINT records. If you sign in with your Bumper Media account, it can also read your own team's scouting notes, schedule, tasks and (for team leads) budget.</p>
+    <h3>Connect</h3>
+    <ol>
+      <li>In Claude, open <b>Settings → Connectors → Add custom connector</b>.</li>
+      <li>Public data (no sign-in): <code class="url">https://bumpermedia.online/mcp</code></li>
+      <li>Your team's data (Bumper Media sign-in via OAuth): <code class="url">https://bumpermedia.online/mcp/team</code></li>
+    </ol>
+
+    <h3>Tools</h3>
+    <table>
+      <tr><th>Tool</th><th>What it returns</th><th>Sign-in</th></tr>
+      <tr><td><code>get_team_full_profile</code></td><td>Team identity, website, social media, avatar and photos, season events with rank/alliance/playoff status, match summary, per-event OPR/DPR/CCWM, awards, Statbotics EPA, and Bumper Media OSINT record when available. Teams without a Bumper Media record still get full TBA data (<code>source_status: "tba_only"</code>).</td><td>No</td></tr>
+      <tr><td><code>get_event_analytics</code></td><td>Event rankings, match statistics and finals, top OPR/CCWM, alliances, top Statbotics EPA, plus Bumper Media OSINT teams attending and forum posts mentioning the event. Accepts an event key (e.g. <code>2026tuis</code>) or a name.</td><td>No</td></tr>
+      <tr><td><code>compare_teams_for_alliance</code></td><td>Side-by-side comparison of 2–4 teams: EPA and breakdown, best/average OPR, best CCWM, event ranks, record and win rate, scores, awards, with rankings per metric.</td><td>No</td></tr>
+      <tr><td><code>search_bumper_media_intel</code></td><td>Search Bumper Media community posts, OSINT team records, news headlines and daily OSINT entries.</td><td>No</td></tr>
+      <tr><td><code>get_my_teams</code></td><td>Your Bumper Media teams, your role and the active team.</td><td>Yes</td></tr>
+      <tr><td><code>get_team_scouting</code></td><td>Your team's scouting entries with per-team averages (auto, teleop, endgame, defense) and latest notes.</td><td>Yes</td></tr>
+      <tr><td><code>get_team_schedule</code></td><td>Your team's calendar events and meetings.</td><td>Yes</td></tr>
+      <tr><td><code>get_team_tasks</code></td><td>Your team's Kanban tasks, idea board and milestones.</td><td>Yes</td></tr>
+      <tr><td><code>get_team_finance</code></td><td>Budget, expenses and sponsors. Team leads (Kaptan, Lider, Mentör) only.</td><td>Yes</td></tr>
+    </table>
+    <p class="mu" style="font-size:14px">All tools are read-only. Responses include a <code>sources</code> field showing which data source answered and an <code>attribution</code> field crediting The Blue Alliance and Statbotics.</p>
+
+    <h3>Example prompts</h3>
+    <ul>
+      <li>"Give me a full profile of team 254 for 2026, with photos and social links."</li>
+      <li>"Analyze the Bosphorus Regional: who were the strongest teams by OPR and EPA?"</li>
+      <li>"Compare 254, 1678 and 6064 as alliance partners."</li>
+      <li>"Summarize my team's scouting notes for team 2905." (requires sign-in)</li>
+    </ul>
+
+    <h3>Privacy</h3>
+    <ul>
+      <li>Read-only. Conversations are not stored.</li>
+      <li>Team tools act with your own Bumper Media account, so Firestore security rules apply: you can only read teams you belong to.</li>
+      <li>For sign-in, an encrypted session credential is kept for up to 30 days; access tokens expire after 1 hour. Tokens themselves are never stored, only their SHA-256 hashes.</li>
+      <li>Third parties contacted: The Blue Alliance and Statbotics (public FRC data), Google Firebase (authentication and database), Vercel (hosting).</li>
+    </ul>
+
+    <h3>Support</h3>
+    <p><a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a> · <a href="https://bumpermedia.online">bumpermedia.online</a></p>
+  </section>
+</main>
+</body>
+</html>

@@ -4,6 +4,7 @@ const require = createRequire(import.meta.url);
 
 // ---------- Sahte dis servisler ----------
 let TBA_DOWN = false, SB_DOWN = false;
+const ETAG_HITS = [];
 const calls = [];
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 const TBA = {
@@ -52,6 +53,11 @@ global.fetch = async (url, opt) => {
     if (TBA_DOWN) throw new TypeError("fetch failed");
     if (!opt || !opt.headers || opt.headers["X-TBA-Auth-Key"] !== "test-key") return json({ Error: "auth" }, 401);
     const p = url.slice("https://www.thebluealliance.com/api/v3".length);
+    if (p === "/team/frc7777") {
+      ETAG_HITS.push(opt.headers["If-None-Match"] || null);
+      if (opt.headers["If-None-Match"] === '"v1"') return new Response(null, { status: 304 });
+      return new Response(JSON.stringify({ key: "frc7777", team_number: 7777, nickname: "Etag" }), { status: 200, headers: { "Content-Type": "application/json", ETag: '"v1"' } });
+    }
     return p in TBA ? json(TBA[p]) : json({ Error: "not found" }, 404);
   }
   if (url.startsWith("https://api.statbotics.io/v3")) {
@@ -196,6 +202,25 @@ x = await tool("search_bumper_media_intel", { query: "2905", category: "scouting
 t("scouting: gizlilik notu", x.data.notes.some((n) => /gizli/.test(n)) && x.data.total_results === 0);
 x = await tool("search_bumper_media_intel", { query: "x", category: "yanlis" });
 t("geçersiz kategori: hata", x.isError);
+
+// ---------- TBA kurallari: atif + ETag ----------
+console.log("TBA KURALLARI");
+x = await tool("get_team_full_profile", { team_number: 254, year: 2026 });
+t("profil: Powered by The Blue Alliance + link", x.data.attribution.some((a) => a.text === "Powered by The Blue Alliance" && a.url === "https://www.thebluealliance.com"));
+t("profil: TBA takım sayfasına link", x.data.identity.tba_url === "https://www.thebluealliance.com/team/254");
+x = await tool("get_event_analytics", { event_key: "2026casj" });
+t("etkinlik: atıf + TBA etkinlik linki", x.data.attribution[0].text === "Powered by The Blue Alliance" && x.data.event.tba_url.endsWith("/event/2026casj"));
+x = await tool("compare_teams_for_alliance", { team_numbers: [254, 2905], year: 2026 });
+t("karşılaştırma: atıf + takım linkleri", x.data.attribution[0].source === "The Blue Alliance" && x.data.teams[0].tba_url.endsWith("/team/254"));
+TBA_DOWN = true;
+x = await tool("get_team_full_profile", { team_number: 3646, year: 2024 });
+t("TBA verisi yoksa TBA atfı da yok", !x.data.attribution.some((a) => a.source === "The Blue Alliance"));
+TBA_DOWN = false;
+const Tc = require("../api/_tba.js");
+let e1 = await Tc.tba("/team/frc7777", 1);
+await new Promise((r) => setTimeout(r, 5));
+let e2 = await Tc.tba("/team/frc7777", 1);
+t("ETag: süresi dolunca If-None-Match gönderilir, 304'te eski veri kullanılır", ETAG_HITS.length === 2 && ETAG_HITS[0] === null && ETAG_HITS[1] === '"v1"' && e2.nickname === "Etag" && e1.nickname === "Etag", ETAG_HITS);
 
 // ---------- Hiz siniri ----------
 console.log("SINIRLAR");
