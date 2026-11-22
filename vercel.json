@@ -79,6 +79,32 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/(oauth|\\.well-known)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/mcp/team",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -95,6 +121,42 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/mcp/team",
+      "destination": "/api/mcp?scope=team"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/oauth?op=prm"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/oauth?op=prm"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/oauth?op=meta"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/:path*",
+      "destination": "/api/oauth?op=meta"
+    },
+    {
+      "source": "/oauth/authorize",
+      "destination": "/oauth-authorize.html"
+    },
+    {
+      "source": "/oauth/register",
+      "destination": "/api/oauth?op=register"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "/api/oauth?op=token"
+    },
+    {
+      "source": "/oauth/revoke",
+      "destination": "/api/oauth?op=revoke"
+    },
     {
       "source": "/mcp",
       "destination": "/api/mcp"

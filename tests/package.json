@@ -5,7 +5,8 @@
   "scripts": {
     "test": "cd .. && npx firebase-tools@13 emulators:exec --only firestore --project bm-test \"node tests/firestore-rules.test.mjs\"",
     "e2e": "cd .. && npx firebase-tools@13 emulators:exec --only firestore,auth --project bumpermediaapi \"node tests/multiteam-e2e.test.mjs\"",
-    "mcp": "node mcp.test.mjs"
+    "mcp": "node mcp.test.mjs",
+    "oauth": "node oauth.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^3.0.0",

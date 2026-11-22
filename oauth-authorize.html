@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bumper Media ile bağlan</title>
+<style>
+:root{--bg:#0b0d10;--card:#15181d;--ink:#eef0f3;--mu:#9aa1ab;--br:#262a31;--gold:#f5b700;--red:#ef4444;--green:#22c55e}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mu:#6b7280;--br:#e3e6ea}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--br);border-radius:18px;padding:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;margin-bottom:18px}
+.brand i{width:28px;height:28px;border-radius:8px;background:var(--gold);display:inline-block}
+h1{font-size:20px;margin:0 0 6px;line-height:1.3}
+p{margin:0 0 14px;color:var(--mu);font-size:14px}
+ul{margin:0 0 16px;padding-left:18px;font-size:14px}
+li{margin:4px 0}
+button{font:inherit;font-weight:600;width:100%;min-height:46px;border-radius:12px;border:1px solid var(--br);background:transparent;color:var(--ink);cursor:pointer;margin-top:8px}
+button.pri{background:var(--gold);border-color:var(--gold);color:#000}
+button:disabled{opacity:.6;cursor:default}
+input{font:inherit;width:100%;min-height:46px;border-radius:12px;border:1px solid var(--br);background:transparent;color:var(--ink);padding:0 12px;margin-top:8px}
+input:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.who{display:flex;align-items:center;gap:10px;border:1px solid var(--br);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px}
+.who b{display:block}
+.who span{color:var(--mu);font-size:12.5px}
+.err{color:var(--red);font-size:13.5px;min-height:18px;margin-top:10px}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:12px;margin:14px 0 4px}
+.sep:before,.sep:after{content:"";flex:1;border-top:1px solid var(--br)}
+.small{font-size:12.5px;color:var(--mu);margin-top:14px}
+.link{background:none;border:0;color:var(--gold);width:auto;min-height:0;padding:0;margin:0;font-weight:600;font-size:12.5px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="card" aria-live="polite">
+  <div class="brand"><i aria-hidden="true"></i>Bumper Media</div>
+
+  <section id="v-load"><p>Yükleniyor…</p></section>
+
+  <section id="v-bad" hidden>
+    <h1>Bağlantı isteği geçersiz</h1>
+    <p id="bad-msg"></p>
+  </section>
+
+  <section id="v-login" hidden>
+    <h1><span class="cn"></span> Bumper Media hesabına bağlanmak istiyor</h1>
+    <p>Devam etmek için Bumper Media hesabınla giriş yap.</p>
+    <button class="pri" id="g">Google ile devam et</button>
+    <button id="gh">GitHub ile devam et</button>
+    <div class="sep">ya da e-posta ile</div>
+    <form id="ef">
+      <input id="em" type="email" autocomplete="email" placeholder="E-posta" required aria-label="E-posta">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Şifre" required aria-label="Şifre">
+      <button type="submit">Giriş yap</button>
+    </form>
+    <div class="err" id="lerr" role="alert"></div>
+  </section>
+
+  <section id="v-consent" hidden>
+    <h1><span class="cn"></span> takım verilerini okumak istiyor</h1>
+    <div class="who"><div><b id="uname"></b><span id="umail"></span></div></div>
+    <p>İzin verirsen <b class="cn"></b>, senin adına şunları <b>sadece okuyabilir</b>:</p>
+    <ul>
+      <li>Üyesi olduğun takımlar ve rolün</li>
+      <li>Takımının scouting notları</li>
+      <li>Takvim ve toplantılar</li>
+      <li>Görevler, fikirler ve kilometre taşları</li>
+      <li>Bütçe ve sponsorlar (sadece takım yöneticisiysen)</li>
+    </ul>
+    <p>Hiçbir şeyi değiştiremez, silemez ya da senin adına paylaşamaz. Başka takımların gizli verisini göremez. Bağlantıyı istediğin zaman Claude'daki bağlayıcı ayarlarından kesebilirsin.</p>
+    <button class="pri" id="allow">İzin ver</button>
+    <button id="deny">Reddet</button>
+    <div class="err" id="cerr" role="alert"></div>
+    <p class="small">Yönlendirilecek adres: <span id="rhost"></span> · <button class="link" id="switch">Farklı hesapla giriş yap</button></p>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (i) { return document.getElementById(i); };
+  var Q = new URLSearchParams(location.search);
+  var P = {
+    response_type: Q.get("response_type"), client_id: Q.get("client_id"), redirect_uri: Q.get("redirect_uri"),
+    code_challenge: Q.get("code_challenge"), code_challenge_method: Q.get("code_challenge_method"),
+    state: Q.get("state") || "", scope: Q.get("scope") || "team:read", resource: Q.get("resource") || ""
+  };
+  var ALL = ["v-load", "v-bad", "v-login", "v-consent"];
+  function show(id) { ALL.forEach(function (x) { $(x).hidden = x !== id; }); }
+  function bad(msg) { $("bad-msg").textContent = msg; show("v-bad"); }
+  function setName(n) { [].forEach.call(document.querySelectorAll(".cn"), function (e) { e.textContent = n; }); }
+  var validated = false;
+
+  function back(params) {
+    if (!validated) return;
+    var u = new URL(P.redirect_uri);
+    Object.keys(params).forEach(function (k) { u.searchParams.set(k, params[k]); });
+    if (P.state) u.searchParams.set("state", P.state);
+    location.replace(u.toString());
+  }
+
+  function authErr(e) {
+    var c = e && e.code || "";
+    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return "";
+    if (c === "auth/wrong-password" || c === "auth/invalid-credential" || c === "auth/user-not-found" || c === "auth/invalid-login-credentials") return "E-posta ya da şifre hatalı.";
+    if (c === "auth/popup-blocked") return "Açılır pencere engellendi; tarayıcında izin ver.";
+    if (c === "auth/account-exists-with-different-credential") return "Bu e-posta başka bir giriş yöntemiyle kayıtlı.";
+    if (c === "auth/too-many-requests") return "Çok fazla deneme; biraz sonra tekrar dene.";
+    return "Giriş yapılamadı: " + (e && e.message || e);
+  }
+
+  async function start() {
+    if (P.response_type !== "code" || !P.client_id || !P.redirect_uri) return bad("Eksik parametre. Bu sayfayı Claude gibi bir uygulamanın açması gerekir.");
+    if (P.code_challenge_method !== "S256" || !P.code_challenge) return bad("Güvenli bağlantı (PKCE S256) gerekli.");
+    try {
+      var r = await fetch("/api/oauth?op=client&client_id=" + encodeURIComponent(P.client_id) + "&redirect_uri=" + encodeURIComponent(P.redirect_uri));
+      var j = await r.json();
+      if (!r.ok) return bad(j.error_description || "Uygulama doğrulanamadı.");
+      validated = true;
+      setName(j.client_name || "Uygulama");
+      $("rhost").textContent = j.redirect_host;
+    } catch (e) { return bad("Sunucuya ulaşılamadı, sayfayı yenile."); }
+
+    firebase.initializeApp({ apiKey: "AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I", authDomain: "bumpermediaapi.firebaseapp.com", projectId: "bumpermediaapi", appId: "1:497666236805:web:b48513b977523f2138a4ec" });
+    firebase.auth().onAuthStateChanged(function (u) {
+      if (u) {
+        $("uname").textContent = u.displayName || (u.email || "").split("@")[0] || "Hesabın";
+        $("umail").textContent = u.email || "";
+        show("v-consent");
+      } else show("v-login");
+    });
+  }
+
+  function popup(provider) {
+    $("lerr").textContent = "";
+    firebase.auth().signInWithPopup(provider).catch(function (e) { $("lerr").textContent = authErr(e); });
+  }
+  $("g").onclick = function () { popup(new firebase.auth.GoogleAuthProvider()); };
+  $("gh").onclick = function () { popup(new firebase.auth.GithubAuthProvider()); };
+  $("ef").onsubmit = function (ev) {
+    ev.preventDefault(); $("lerr").textContent = "";
+    firebase.auth().signInWithEmailAndPassword($("em").value.trim(), $("pw").value).catch(function (e) { $("lerr").textContent = authErr(e); });
+  };
+  $("switch").onclick = function () { firebase.auth().signOut(); };
+  $("deny").onclick = function () { back({ error: "access_denied", error_description: "Kullanıcı reddetti" }); };
+  $("allow").onclick = async function () {
+    var b = this; b.disabled = true; $("cerr").textContent = "";
+    try {
+      var u = firebase.auth().currentUser;
+      if (!u) { show("v-login"); return; }
+      var idt = await u.getIdToken(true);
+      var r = await fetch("/api/oauth?op=authorize", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, P, { id_token: idt, refresh_token: u.refreshToken }))
+      });
+      var j = await r.json();
+      if (!r.ok || !j.redirect) throw new Error(j.error_description || "İzin kaydedilemedi");
+      $("cerr").textContent = "";
+      b.textContent = "Yönlendiriliyor…";
+      location.replace(j.redirect);
+    } catch (e) { $("cerr").textContent = e.message || String(e); b.disabled = false; }
+  };
+
+  start();
+})();
+</script>
+</body>
+</html>

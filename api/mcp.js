@@ -7,6 +7,13 @@
 "use strict";
 
 const { TOOLS, ToolError } = require("./_mcp_tools");
+const TEAM = require("./_team");
+
+const PRM_URL = "https://bumpermedia.online/.well-known/oauth-protected-resource/mcp/team";
+const TEAM_SERVER = { name: "bumper-media-team", title: "Bumper Media FRC (takımım)", version: "1.0.0" };
+const TEAM_INSTRUCTIONS =
+  "Bumper Media hesabıyla girişli bağlayıcı. Herkese açık FRC araçlarına ek olarak kullanıcının KENDİ takımının gizli verisini okur: " +
+  "get_my_teams (önce bunu çağır), get_team_scouting, get_team_schedule, get_team_tasks, get_team_finance (sadece yöneticiler). Sadece okuma; hiçbir şey değiştirilmez.";
 
 const SERVER = { name: "bumper-media", title: "Bumper Media FRC", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -31,7 +38,7 @@ function cors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, GET, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID");
-  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version");
+  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version, WWW-Authenticate");
   res.setHeader("Access-Control-Max-Age", "86400");
 }
 function sendJson(res, status, obj) {
@@ -72,7 +79,9 @@ function toolResult(obj) {
   return { content: [{ type: "text", text }], isError: false };
 }
 
-async function handle(msg, ip) {
+async function handle(msg, ip, env) {
+  env = env || {};
+  const tools = env.team ? TOOLS.concat(TEAM.TEAM_TOOLS) : TOOLS;
   // Istemciden gelen JSON-RPC yanitlari (bizim istegimiz yok): kabul et, yanit verme
   if (msg && typeof msg === "object" && msg.jsonrpc === "2.0" && msg.method === undefined && ("result" in msg || "error" in msg)) return null;
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
@@ -88,8 +97,8 @@ async function handle(msg, ip) {
         result: {
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: SERVER,
-          instructions: INSTRUCTIONS,
+          serverInfo: env.team ? TEAM_SERVER : SERVER,
+          instructions: env.team ? TEAM_INSTRUCTIONS : INSTRUCTIONS,
         },
       };
     }
@@ -101,15 +110,16 @@ async function handle(msg, ip) {
     case "ping":
       return { jsonrpc: "2.0", id: msg.id, result: {} };
     case "tools/list":
-      return { jsonrpc: "2.0", id: msg.id, result: { tools: TOOLS.map(({ run, ...t }) => t) } };
+      return { jsonrpc: "2.0", id: msg.id, result: { tools: tools.map(({ run, ...t }) => t) } };
     case "tools/call": {
-      const tool = TOOLS.find((t) => t.name === p.name);
+      const tool = tools.find((t) => t.name === p.name);
       if (!tool) return rpcError(msg.id, -32602, "Bilinmeyen araç: " + String(p.name || ""));
-      if (limited("call:" + ip, 40)) return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "İstek sınırı aşıldı (dakikada 40 araç çağrısı). Biraz sonra tekrar dene." }], isError: true } };
+      if (limited("call:" + (env.ctx ? "u:" + env.ctx.uid : ip), 40)) return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "İstek sınırı aşıldı (dakikada 40 araç çağrısı). Biraz sonra tekrar dene." }], isError: true } };
       try {
-        const out = await tool.run(checkArgs(tool, p.arguments));
+        const out = await tool.run(checkArgs(tool, p.arguments), env.ctx);
         return { jsonrpc: "2.0", id: msg.id, result: toolResult(out) };
       } catch (e) {
+        if (e instanceof TEAM.AuthError) throw e; // 401 ile yeniden giris istenir
         const known = e instanceof ToolError;
         if (!known) console.error("[mcp] " + tool.name + ": " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
         return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: known ? e.message : "Araç çalışırken beklenmeyen bir hata oluştu; tekrar dene." }], isError: true } };
@@ -120,6 +130,13 @@ async function handle(msg, ip) {
     default:
       return isNote ? null : rpcError(msg.id, -32601, "Desteklenmeyen metot: " + msg.method);
   }
+}
+
+function unauthorized(res, err, desc) {
+  const parts = ['Bearer realm="bumper-media"', 'resource_metadata="' + PRM_URL + '"', 'scope="team:read"'];
+  if (err) parts.push('error="' + err + '"');
+  res.setHeader("WWW-Authenticate", parts.join(", "));
+  return sendJson(res, 401, rpcError(null, -32001, desc || "Bumper Media hesabınla giriş yapman gerekiyor."));
 }
 
 module.exports = async function handler(req, res) {
@@ -142,17 +159,32 @@ module.exports = async function handler(req, res) {
   try { body = await readBody(req); }
   catch (e) { return e.status === 413 ? sendJson(res, 413, rpcError(null, -32600, "İstek çok büyük")) : sendJson(res, 400, rpcError(null, -32700, "JSON çözümlenemedi")); }
 
+  // Girisli uc: /mcp/team (vercel.json -> /api/mcp?scope=team)
+  const env = {};
+  if (req.query && req.query.scope === "team") {
+    env.team = true;
+    const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || ""));
+    let rec = null;
+    try { rec = m ? await TEAM.session(m[1]) : null; } catch (e) { return sendJson(res, 503, rpcError(null, -32000, "Oturum doğrulanamadı, biraz sonra tekrar dene.")); }
+    if (!rec) return unauthorized(res, m ? "invalid_token" : null);
+    env.ctx = TEAM.makeCtx(rec);
+  }
+
   const pv = req.headers["mcp-protocol-version"];
   if (pv && !PROTOCOLS.includes(String(pv))) return sendJson(res, 400, rpcError(null, -32600, "Desteklenmeyen MCP protokol sürümü: " + pv));
   res.setHeader("Mcp-Protocol-Version", PROTOCOLS.includes(String(pv)) ? String(pv) : PROTOCOLS[0]);
 
   if (Array.isArray(body)) {
     if (!body.length) return sendJson(res, 400, rpcError(null, -32600, "Boş toplu istek"));
-    const out = (await Promise.all(body.slice(0, 20).map((m) => handle(m, ip)))).filter(Boolean);
+    let out;
+    try { out = (await Promise.all(body.slice(0, 20).map((m) => handle(m, ip, env)))).filter(Boolean); }
+    catch (e) { if (e instanceof TEAM.AuthError) return unauthorized(res, "invalid_token", e.message); throw e; }
     if (!out.length) { res.statusCode = 202; return res.end(); }
     return sendJson(res, 200, out);
   }
-  const out = await handle(body, ip);
+  let out;
+  try { out = await handle(body, ip, env); }
+  catch (e) { if (e instanceof TEAM.AuthError) return unauthorized(res, "invalid_token", e.message); throw e; }
   if (!out) { res.statusCode = 202; return res.end(); } // bildirim / yanit
   return sendJson(res, 200, out);
 };
