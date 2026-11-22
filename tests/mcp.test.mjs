@@ -40,6 +40,38 @@ const TBA = {
   "/event/2026casj/teams/keys": ["frc254", "frc2905", "frc1"],
   "/events/2026/simple": [{ key: "2026casj", name: "Silicon Valley Regional", short_name: "Silicon Valley", city: "San Jose", start_date: "2026-03-20" }, { key: "2026tuis", name: "Bosphorus Regional", city: "Istanbul", start_date: "2026-03-10" }],
 };
+Object.assign(TBA, {
+  "/events/2026": [
+    { key: "2026casj", name: "Silicon Valley Regional", event_type: 0, week: 2, city: "San Jose", country: "USA", start_date: "2026-03-20", end_date: "2026-03-23" },
+    { key: "2026tuis", name: "Bosphorus Regional", event_type: 0, week: 0, city: "Istanbul", country: "Türkiye", start_date: "2026-03-10", end_date: "2026-03-12" },
+    { key: "2026mimil", name: "FIM District Milford", event_type: 1, week: 1, city: "Milford", country: "USA", start_date: "2026-03-05", end_date: "2026-03-07", district: { display_name: "FIRST In Michigan" } },
+  ],
+  "/team/frc254/years_participated": [2026, 1999, 2025],
+  "/team/frc254/robots": [{ year: 2026, robot_name: "Nova" }, { year: 2025, robot_name: "Undertow" }],
+  "/team/frc254/awards": [
+    { name: "Regional Winners", year: 2026, event_key: "2026casj" },
+    { name: "Regional Winners", year: 2025, event_key: "2025cada" },
+    { name: "Autonomous Award", year: 2025, event_key: "2025cada" },
+  ],
+  "/team/frc254/districts": [],
+  "/match/2026casj_f1m1": {
+    key: "2026casj_f1m1", comp_level: "f", set_number: 1, match_number: 1, event_key: "2026casj", actual_time: 1774000000, winning_alliance: "red",
+    alliances: { red: { score: 160, team_keys: ["frc254", "frc1", "frc2"], surrogate_team_keys: [], dq_team_keys: [] }, blue: { score: 120, team_keys: ["frc2905", "frc4", "frc9971B"], surrogate_team_keys: [], dq_team_keys: ["frc4"] } },
+    score_breakdown: { red: { autoPoints: 20, teleopPoints: 100, foulPoints: 5, rp: 3, coralBonusAchieved: true, endGameRobot1: "DeepCage", autoReef: { topRow: { nodeA: true } } }, blue: { autoPoints: 10, teleopPoints: 90, foulPoints: 0, rp: 0 } },
+    videos: [{ type: "youtube", key: "abc123" }, { type: "tba", key: "x" }],
+  },
+  "/event/2026casj/awards": [
+    { name: "Regional Winners", award_type: 1, recipient_list: [{ team_key: "frc254", awardee: null }, { team_key: "frc2905", awardee: null }] },
+    { name: "FIRST Dean's List Finalist Award", award_type: 4, recipient_list: [{ team_key: "frc2905", awardee: "Ayşe Y" }] },
+  ],
+  "/districts/2026": [{ key: "2026fim", abbreviation: "fim", display_name: "FIRST In Michigan", year: 2026 }, { key: "2026ne", abbreviation: "ne", display_name: "New England", year: 2026 }],
+  "/district/2026fim/rankings": [
+    { rank: 1, team_key: "frc33", point_total: 150, rookie_bonus: 0, event_points: [{ event_key: "2026mimil", total: 75, district_cmp: false }] },
+    { rank: 2, team_key: "frc254", point_total: 120, rookie_bonus: 0, event_points: [] },
+  ],
+});
+TBA["/team/frc254/event/2026casj/matches/simple"] = TBA["/team/frc254/matches/2026/simple"];
+
 const SBD = {
   "/team_year/254/2026": { team: 254, year: 2026, epa: { total_points: { mean: 85.27 }, norm: 2100, breakdown: { auto_points: 20.1, teleop_points: 50.2, endgame_points: 15, junk: "x" }, ranks: { total: { rank: 3, team_count: 3500, percentile: 0.999 }, country: { rank: 2 } } }, record: { total: { wins: 30, losses: 4, ties: 0, winrate: 0.882 } } },
   "/team_year/2905/2026": { team: 2905, year: 2026, epa: { total_points: { mean: 41 }, norm: 1700, ranks: { total: { rank: 400, team_count: 3500, percentile: 0.88 } } }, record: { total: { wins: 7, losses: 5, ties: 0, winrate: 0.583 } } },
@@ -107,7 +139,7 @@ r = await rpc("ping");
 t("ping", r.body.result && Object.keys(r.body.result).length === 0);
 r = await rpc("tools/list");
 const names = r.body.result.tools.map((x) => x.name);
-t("4 araç listelenir", ["get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel"].every((n) => names.includes(n)), names);
+t("10 araç listelenir", names.length === 10 && ["get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel", "list_events", "get_team_history", "get_team_matches", "get_match_details", "get_event_awards", "get_district_rankings"].every((n) => names.includes(n)), names);
 t("araçlarda şema + açıklama + readOnlyHint, run sızmaz", r.body.result.tools.every((x) => x.inputSchema && x.inputSchema.type === "object" && x.description.length > 80 && x.annotations.readOnlyHint === true && x.title && !("run" in x)));
 t("açıklamalar İngilizce", r.body.result.tools.every((x) => !/[ğşıçĞŞİÇ]/.test(x.description + JSON.stringify(x.inputSchema))), r.body.result.tools.map((x) => x.name));
 r = await rpc("bilinmeyen/metot");
@@ -204,6 +236,41 @@ x = await tool("search_bumper_media_intel", { query: "2905", category: "scouting
 t("scouting: gizlilik notu", x.data.notes.some((n) => /gizli/.test(n)) && x.data.total_results === 0);
 x = await tool("search_bumper_media_intel", { query: "x", category: "yanlis" });
 t("geçersiz kategori: hata", x.isError);
+
+// ---------- Yeni araclar ----------
+console.log("YENİ ARAÇLAR");
+x = await tool("list_events", { year: 2026 });
+t("list_events: tarihe göre sıralı, tür yazıyla", x.data.total === 3 && x.data.events[0].key === "2026mimil" && x.data.events[0].type === "District" && x.data.events[0].district === "FIRST In Michigan", x.data.events);
+x = await tool("list_events", { year: 2026, country: "turkiye" });
+t("list_events: ülke filtresi (aksan duyarsız)", x.data.total === 1 && x.data.events[0].key === "2026tuis");
+x = await tool("list_events", { year: 2026, week: 1 });
+t("list_events: hafta filtresi (1'den başlar)", x.data.events.map((e) => e.key).join() === "2026tuis", x.data.events);
+x = await tool("get_team_history", { team_number: 254 });
+t("geçmiş: yıllar sıralı, robotlar, ödül sayıları", x.data.years_participated.join() === "1999,2025,2026" && x.data.robots[0].name === "Undertow" && x.data.award_counts[0].name === "Regional Winners" && x.data.award_counts[0].count === 2 && x.data.awards_by_year[0].year === 2026, x.data);
+x = await tool("get_team_history", { team_number: 99999 });
+t("geçmiş: olmayan takım hatası", x.isError && /not found/.test(x.data));
+x = await tool("get_team_matches", { team_number: 254, year: 2026 });
+t("maçlar: kronolojik, oynanmamış işaretli, özet", x.data.matches.length === 4 && x.data.matches[0].key === "2026casj_qm1" && x.data.matches.some((m) => m.result === "not played") && x.data.summary.wins === 2, x.data.matches);
+x = await tool("get_team_matches", { team_number: 254, event_key: "2026casj", level: "qm", limit: 2 });
+t("maçlar: etkinlik + seviye + limit", x.data.event_key === "2026casj" && x.data.matches.length === 2 && x.data.total_matches === 4);
+x = await tool("get_team_matches", { team_number: 254, event_key: "bad key" });
+t("maçlar: geçersiz etkinlik kodu", x.isError && /Invalid event key/.test(x.data));
+x = await tool("get_match_details", { match_key: "2026casj_f1m1" });
+t("maç detayı: dağılım sadece düz alanlar, video, yedek robot, DQ", x.data.red.breakdown.teleopPoints === 100 && x.data.red.breakdown.endGameRobot1 === "DeepCage" && !("autoReef" in x.data.red.breakdown) && x.data.videos.length === 1 && x.data.blue.teams.includes("9971B") && x.data.blue.disqualified[0] === 4 && x.data.winner === "red", x.data);
+x = await tool("get_match_details", { match_key: "2026casj_qm" });
+t("maç detayı: geçersiz kod", x.isError && /Invalid match key/.test(x.data));
+x = await tool("get_match_details", { match_key: "2026casj_qm99" });
+t("maç detayı: olmayan maç", x.isError && /not found/.test(x.data));
+x = await tool("get_event_awards", { event_key: "2026casj" });
+t("ödüller: takımlar + kişi adı + Bumper adı", x.data.total === 2 && x.data.awards[1].recipients[0].awardee === "Ayşe Y" && x.data.awards[0].recipients.some((r) => r.team === 2905 && r.bumper_team_name), x.data.awards);
+x = await tool("get_district_rankings", { year: 2026 });
+t("bölgeler: liste", x.data.districts.length === 2 && x.data.districts[0].abbreviation === "fim");
+x = await tool("get_district_rankings", { year: 2026, district: "FIM" });
+t("bölge sıralaması: kısaltmayla", x.data.district.key === "2026fim" && x.data.rankings[0].team === 33 && x.data.rankings[0].events[0].points === 75);
+x = await tool("get_district_rankings", { year: 2026, district: "michigan", team_number: 254 });
+t("bölge sıralaması: adla + takım filtresi", x.data.rankings.length === 1 && x.data.rankings[0].rank === 2);
+x = await tool("get_district_rankings", { year: 2026, district: "xyz" });
+t("bölge sıralaması: bilinmeyen bölge listeyi söyler", x.isError && /fim, ne/.test(x.data));
 
 // ---------- TBA kurallari: atif + ETag ----------
 console.log("TBA KURALLARI");

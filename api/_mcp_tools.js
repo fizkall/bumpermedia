@@ -311,6 +311,185 @@ async function searchIntel(args) {
   };
 }
 
+// ============ 5) Etkinlik listesi ============
+const EVENT_KEY = /^\d{4}[a-z0-9]{2,16}$/;
+async function listEvents(args) {
+  const year = await seasonOf(args.year);
+  const list = await T.tba("/events/" + year, 3600000);
+  if (!list) throw new ToolError("No events found for " + year + ".");
+  const fold = O.fold;
+  const country = fold(args.country || ""), q = fold(args.query || "").split(/\s+/).filter(Boolean);
+  const week = args.week != null ? Number(args.week) : null;
+  let ev = list.filter((e) =>
+    (!country || fold(e.country).includes(country)) &&
+    (week == null || (e.week != null && e.week + 1 === week)) &&
+    (!q.length || q.every((w) => fold([e.name, e.short_name, e.city, e.state_prov, e.key, e.district && e.district.display_name].join(" ")).includes(w))));
+  if (args.upcoming_only) { const today = new Date().toISOString().slice(0, 10); ev = ev.filter((e) => String(e.end_date) >= today); }
+  ev.sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)) || String(a.key).localeCompare(String(b.key)));
+  const limit = Math.min(100, Math.max(1, parseInt(args.limit, 10) || 50));
+  return {
+    season: year, total: ev.length,
+    events: ev.slice(0, limit).map((e) => Object.assign(T.eventBasic(e), { district: e.district ? e.district.display_name : null, state_prov: e.state_prov || null })),
+    attribution: attribution(true, false, false),
+  };
+}
+
+// ============ 6) Takim gecmisi (tum yillar) ============
+async function getTeamHistory(args) {
+  const n = teamNum(args.team_number), key = "frc" + n;
+  const [tTeam, tYears, tRobots, tAwards, tDist, bOs] = await Promise.all([
+    settle(T.tba("/team/" + key, 3600000)),
+    settle(T.tba("/team/" + key + "/years_participated", 3600000)),
+    settle(T.tba("/team/" + key + "/robots", 3600000)),
+    settle(T.tba("/team/" + key + "/awards", 3600000)),
+    settle(T.tba("/team/" + key + "/districts", 3600000)),
+    settle(B.osintTeam(n)),
+  ]);
+  const tt = T.team(val(tTeam));
+  if (!tt) {
+    if (!tTeam.ok) throw new ToolError("Could not load team history: The Blue Alliance " + tTeam.e);
+    throw new ToolError("Team " + n + " was not found on The Blue Alliance.");
+  }
+  const awards = (val(tAwards, []) || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
+  const byYear = {};
+  for (const a of awards) (byYear[a.year] = byYear[a.year] || []).push({ name: a.name, event: a.event_key });
+  const counts = {};
+  for (const a of awards) counts[a.name] = (counts[a.name] || 0) + 1;
+  const years = (val(tYears, []) || []).slice().sort((a, b) => a - b);
+  const os = val(bOs);
+  return {
+    team_number: n, nickname: tt.nickname, city: tt.city, country: tt.country, rookie_year: tt.rookie_year, tba_url: tt.tba_url,
+    seasons_played: years.length, years_participated: years,
+    robots: (val(tRobots, []) || []).slice().sort((a, b) => a.year - b.year).map((r) => ({ year: r.year, name: r.robot_name })),
+    districts: (val(tDist, []) || []).map((d) => ({ year: d.year, key: d.key, name: d.display_name })),
+    awards_total: awards.length,
+    award_counts: Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
+    awards_by_year: Object.keys(byYear).sort((a, b) => b - a).map((y) => ({ year: Number(y), awards: byYear[y] })),
+    bumper_media: os ? { summary: B.clip(os.summary, 300) || null, achievements: os.achievements.slice(0, 6), profile_url: os.osint_url } : null,
+    sources: { tba: "ok", bumper_media: os ? "ok" : srcState(bOs, "no_record") },
+    attribution: attribution(true, false, !!os),
+  };
+}
+
+// ============ 7) Takimin maclari ============
+const LEVELS = { qm: "Qualification", ef: "Eighth-final", qf: "Quarterfinal", sf: "Semifinal", f: "Final" };
+async function getTeamMatches(args) {
+  const n = teamNum(args.team_number), key = "frc" + n;
+  let path, scope;
+  if (args.event_key) {
+    const ek = String(args.event_key).toLowerCase();
+    if (!EVENT_KEY.test(ek)) throw new ToolError("Invalid event key: " + args.event_key + " (expected e.g. 2025tuis2)");
+    path = "/team/" + key + "/event/" + ek + "/matches/simple"; scope = { event_key: ek };
+  } else {
+    const year = await seasonOf(args.year);
+    path = "/team/" + key + "/matches/" + year + "/simple"; scope = { season: year };
+  }
+  const list = await T.tba(path, 300000);
+  if (list == null) throw new ToolError("No matches found for team " + n + (scope.event_key ? " at " + scope.event_key : " in " + scope.season) + ".");
+  const lvl = args.level && args.level !== "all" ? args.level : null;
+  const order = { qm: 0, ef: 1, qf: 2, sf: 3, f: 4 };
+  const rows = list
+    .filter((m) => !lvl || (lvl === "playoff" ? m.comp_level !== "qm" : m.comp_level === lvl))
+    .map((m) => {
+      const side = (m.alliances.red.team_keys || []).includes(key) ? "red" : "blue";
+      const my = m.alliances[side], op = m.alliances[side === "red" ? "blue" : "red"];
+      const played = my.score != null && my.score >= 0 && op.score >= 0;
+      return {
+        key: m.key, event: m.event_key, level: LEVELS[m.comp_level] || m.comp_level, set: m.set_number, match: m.match_number,
+        alliance: side, partners: (my.team_keys || []).filter((k) => k !== key).map(T.num), opponents: (op.team_keys || []).map(T.num),
+        score: played ? my.score : null, opp_score: played ? op.score : null,
+        result: !played ? "not played" : m.winning_alliance === side ? "W" : m.winning_alliance ? "L" : "T",
+        time: (m.actual_time || m.time) ? new Date((m.actual_time || m.time) * 1000).toISOString() : null,
+        _o: [(m.actual_time || m.time || 9e15), order[m.comp_level] || 0, m.set_number || 0, m.match_number || 0], // saati olmayan maclar sona
+      };
+    })
+    .sort((a, b) => a._o[0] - b._o[0] || a._o[1] - b._o[1] || a._o[2] - b._o[2] || a._o[3] - b._o[3])
+    .map(({ _o, ...r }) => r);
+  const limit = Math.min(150, Math.max(1, parseInt(args.limit, 10) || 60));
+  const summary = T.matchSummary(list, key);
+  return Object.assign({ team_number: n }, scope, {
+    summary: { played: summary.played, wins: summary.wins, losses: summary.losses, ties: summary.ties, win_rate: summary.win_rate, avg_score: summary.avg_score, high_score: summary.high_score },
+    total_matches: rows.length, matches: rows.slice(-limit),
+    attribution: attribution(true, false, false),
+  });
+}
+
+// ============ 8) Mac detayi ============
+function breakdown(b) {
+  if (!b || typeof b !== "object") return null;
+  const out = {};
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === "number" || typeof v === "boolean") out[k] = v;
+    else if (typeof v === "string" && v.length <= 32) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+async function getMatchDetails(args) {
+  const mk = String(args.match_key || "").toLowerCase().trim();
+  if (!/^\d{4}[a-z0-9]{2,16}_(qm|ef|qf|sf|f)\d{1,3}(m\d{1,2})?$/.test(mk)) throw new ToolError("Invalid match key: " + args.match_key + " (expected e.g. 2025tuis2_qm18 or 2025tuis2_f1m2)");
+  const m = await T.tba("/match/" + mk, 300000);
+  if (!m) throw new ToolError("Match " + mk + " was not found on The Blue Alliance.");
+  const side = (c) => {
+    const a = m.alliances[c] || {};
+    return { teams: (a.team_keys || []).map(T.num), surrogates: (a.surrogate_team_keys || []).map(T.num), disqualified: (a.dq_team_keys || []).map(T.num), score: a.score, breakdown: breakdown(m.score_breakdown && m.score_breakdown[c]) };
+  };
+  const t = m.actual_time || m.time;
+  return {
+    key: m.key, event: m.event_key, level: LEVELS[m.comp_level] || m.comp_level, set: m.set_number, match: m.match_number,
+    played: m.alliances.red.score >= 0 && m.alliances.blue.score >= 0,
+    winner: m.winning_alliance || (m.alliances.red.score >= 0 ? "tie" : null),
+    time: t ? new Date(t * 1000).toISOString() : null,
+    red: side("red"), blue: side("blue"),
+    videos: (m.videos || []).filter((v) => v.type === "youtube" && v.key).map((v) => "https://www.youtube.com/watch?v=" + encodeURIComponent(v.key)),
+    tba_url: "https://www.thebluealliance.com/match/" + m.key,
+    attribution: attribution(true, false, false),
+  };
+}
+
+// ============ 9) Etkinlik odulleri ============
+async function getEventAwards(args) {
+  const ek = String(args.event_key || "").toLowerCase().trim();
+  if (!EVENT_KEY.test(ek)) throw new ToolError("Invalid event key: " + args.event_key + " (expected e.g. 2025tuis2; use list_events to find keys)");
+  const [tAw, tEv, bNums] = await Promise.all([settle(T.tba("/event/" + ek + "/awards", 1800000)), settle(T.tba("/event/" + ek, 3600000)), settle(B.osintNumbers())]);
+  if (!tAw.ok) throw new ToolError("Could not load awards: The Blue Alliance " + tAw.e);
+  const ev = val(tEv);
+  if (!ev && !val(tAw)) throw new ToolError("Event " + ek + " was not found on The Blue Alliance.");
+  const nums = val(bNums) || new Map();
+  const awards = (val(tAw, []) || []).map((a) => ({
+    name: a.name,
+    recipients: (a.recipient_list || []).map((r) => {
+      const n = T.num(r.team_key);
+      return { team: n, awardee: r.awardee || null, bumper_team_name: typeof n === "number" && nums.has(n) ? nums.get(n).name : undefined };
+    }),
+  }));
+  return { event: ev ? T.eventBasic(ev) : { key: ek }, total: awards.length, awards, attribution: attribution(true, false, false) };
+}
+
+// ============ 10) Bolge (district) siralamasi ============
+async function getDistrictRankings(args) {
+  const year = await seasonOf(args.year);
+  const districts = (await T.tba("/districts/" + year, 3600000)) || [];
+  const dlist = districts.map((d) => ({ key: d.key, abbreviation: d.abbreviation, name: d.display_name }));
+  if (!args.district) return { season: year, districts: dlist, note: "Pass one of these keys or abbreviations as district to get its rankings.", attribution: attribution(true, false, false) };
+  const want = O.fold(args.district);
+  const d = districts.find((x) => [x.key, x.abbreviation, x.display_name].some((v) => O.fold(v) === want || O.fold(v) === O.fold(year + want)))
+    || districts.find((x) => O.fold(x.display_name).includes(want));
+  if (!d) throw new ToolError("District \"" + args.district + "\" not found for " + year + ". Available: " + dlist.map((x) => x.abbreviation).join(", "));
+  const rk = (await T.tba("/district/" + d.key + "/rankings", 600000)) || [];
+  let rows = rk.map((r) => ({
+    rank: r.rank, team: T.num(r.team_key), points: r.point_total, rookie_bonus: r.rookie_bonus || 0,
+    events: (r.event_points || []).map((e) => ({ event: e.event_key, points: e.total, district_championship: !!e.district_cmp })),
+  }));
+  if (args.team_number != null) { const n = teamNum(args.team_number); rows = rows.filter((r) => r.team === n); }
+  const limit = Math.min(200, Math.max(1, parseInt(args.limit, 10) || 50));
+  return {
+    season: year, district: { key: d.key, abbreviation: d.abbreviation, name: d.display_name }, total_teams: rk.length,
+    rankings: rows.slice(0, limit),
+    tba_url: "https://www.thebluealliance.com/events/" + d.abbreviation + "/" + year,
+    attribution: attribution(true, false, false),
+  };
+}
+
 // ============ Tanimlar ============
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const YEAR = { type: "integer", minimum: 1992, maximum: 2100, description: "Season year. Defaults to the current FRC season." };
@@ -379,6 +558,100 @@ const TOOLS = [
     },
     annotations: Object.assign({ title: "Search Bumper Media" }, RO),
     run: searchIntel,
+  },
+  {
+    name: "list_events",
+    title: "List FRC events",
+    description: "Lists FRC events for a season, sorted by date, with key, name, type, week, city, country, district and dates. Filter by country, week, name/city keyword, or upcoming only. Use to find event keys for other tools or to answer questions like which events take place in a country.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        year: YEAR,
+        country: { type: "string", maxLength: 60, description: "Country name filter, e.g. Türkiye, USA, Israel" },
+        week: { type: "integer", minimum: 1, maximum: 8, description: "Competition week (1-based)" },
+        query: { type: "string", maxLength: 80, description: "Keyword in event name, city or district" },
+        upcoming_only: { type: "boolean", default: false, description: "Only events that have not ended yet" },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 50, description: "Maximum events to return" },
+      },
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "List FRC events" }, RO),
+    run: listEvents,
+  },
+  {
+    name: "get_team_history",
+    title: "FRC team history",
+    description: "Returns a team's all-time history: every season it competed, robot names by year, districts, total awards, award counts by type and awards by year, plus the Bumper Media OSINT summary when available.",
+    inputSchema: {
+      type: "object",
+      properties: { team_number: { type: "integer", minimum: 1, maximum: 99999, description: "FRC team number, e.g. 254" } },
+      required: ["team_number"],
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "FRC team history" }, RO),
+    run: getTeamHistory,
+  },
+  {
+    name: "get_team_matches",
+    title: "FRC team match list",
+    description: "Returns every match of one team for a season or a single event, in chronological order: match key, level, alliance color, partners, opponents, score, opponent score and result, plus a summary (record, win rate, average and highest score). Filter by level (qualification, playoff, or a specific playoff round).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        team_number: { type: "integer", minimum: 1, maximum: 99999, description: "FRC team number" },
+        year: YEAR,
+        event_key: { type: "string", maxLength: 24, description: "Only matches at this event, e.g. 2025tuis2 (overrides year)" },
+        level: { type: "string", enum: ["all", "qm", "playoff", "qf", "sf", "f"], default: "all", description: "qm = qualifications, playoff = all playoff matches" },
+        limit: { type: "integer", minimum: 1, maximum: 150, default: 60, description: "Maximum matches to return (most recent)" },
+      },
+      required: ["team_number"],
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "Team match list" }, RO),
+    run: getTeamMatches,
+  },
+  {
+    name: "get_match_details",
+    title: "FRC match details",
+    description: "Returns one match in detail: teams on each alliance (including surrogates and disqualifications), final scores, the winner, the game-specific score breakdown per alliance (auto, teleop, endgame, fouls, ranking points and other scoring fields for that season), and match video links.",
+    inputSchema: {
+      type: "object",
+      properties: { match_key: { type: "string", maxLength: 40, description: "TBA match key, e.g. 2025tuis2_qm18 or 2025tuis2_f1m2 (from get_team_matches or get_event_analytics)" } },
+      required: ["match_key"],
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "Match details" }, RO),
+    run: getMatchDetails,
+  },
+  {
+    name: "get_event_awards",
+    title: "FRC event awards",
+    description: "Returns all awards given at one FRC event with the winning teams and, for individual awards (such as Dean's List or Woodie Flowers), the awardee names published by FIRST on The Blue Alliance.",
+    inputSchema: {
+      type: "object",
+      properties: { event_key: { type: "string", maxLength: 24, description: "TBA event key, e.g. 2025tuis2 (use list_events to find keys)" } },
+      required: ["event_key"],
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "Event awards" }, RO),
+    run: getEventAwards,
+  },
+  {
+    name: "get_district_rankings",
+    title: "FRC district rankings",
+    description: "Returns district point rankings for a season: rank, team, total district points, rookie bonus and points per event. Without a district it lists the season's districts and their keys. Can be filtered to one team.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        district: { type: "string", maxLength: 60, description: "District key, abbreviation or name, e.g. fim, ne, 2025fim, Michigan. Omit to list districts." },
+        year: YEAR,
+        team_number: { type: "integer", minimum: 1, maximum: 99999, description: "Only this team's ranking" },
+        limit: { type: "integer", minimum: 1, maximum: 200, default: 50, description: "Maximum rows" },
+      },
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "District rankings" }, RO),
+    run: getDistrictRankings,
   },
 ];
 
