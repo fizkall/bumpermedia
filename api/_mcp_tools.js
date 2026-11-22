@@ -216,7 +216,8 @@ async function getEventAnalytics(args) {
     alliances,
     bumper_media: {
       note: "Bumper Media'nın etkinliğe özel ayrı bir analiz verisi yok; aşağıdakiler Bumper OSINT'teki takımlar ve forum gönderileridir.",
-      osint_teams_at_event: trTeams,
+      osint_teams_total: trTeams.length,
+      osint_teams_at_event: trTeams.sort((a, b) => (a.rank || 999) - (b.rank || 999)).slice(0, 25),
       forum_mentions: val(forum, []),
     },
     sources: { tba: "ok", rankings: srcState(tRk), matches: srcState(tMt), opr: srcState(tOp), statbotics: srcState(sEp), bumper_media: bNums.ok ? "ok" : srcState(bNums) },

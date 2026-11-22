@@ -132,6 +132,7 @@ t("254: kimlik ve site", x.data.identity.nickname === "The Cheesy Poofs" && x.da
 t("254: sosyal medya URL'leri", x.data.contact.social.youtube === "https://www.youtube.com/@team254" && x.data.contact.social.github === "https://github.com/Team254");
 t("254: avatar URL, base64 yok", x.data.media.avatar === "https://www.thebluealliance.com/avatar/2026/frc254.png" && !JSON.stringify(x.data).includes("AAAAAAAAAA"));
 t("254: foto ve video", x.data.media.photos[0].url === "https://i.imgur.com/abc123h.jpg" && x.data.media.videos[0].url.includes("dQw4w9WgXcQ"));
+{ const Tn = require("../api/_tba.js"); t("takım kodu çevirisi (yedek robot dahil)", Tn.num("frc254") === 254 && Tn.num("frc9971B") === "9971B" && Tn.num("x") === null); t("etkinlik türü yazıya çevrilir", Tn.eventBasic({ key: "k", event_type: 0 }).type === "Regional" && Tn.eventBasic({ key: "k", event_type: 99 }).type === "Offseason"); }
 t("254: maç özeti (oynanmamış maç sayılmaz)", x.data.performance.matches.played === 3 && x.data.performance.matches.wins === 2 && x.data.performance.matches.losses === 1, x.data.performance.matches);
 t("254: etkinlik durumu HTML'siz + OPR", x.data.performance.events[0].status.rank === 1 && !/</.test(x.data.performance.events[0].status.summary) && x.data.performance.events[0].opr.opr === 70.12);
 t("254: Statbotics EPA", x.data.performance.statbotics.epa === 85.3 && x.data.performance.statbotics.world_rank === 3 && !("junk" in x.data.performance.statbotics.epa_breakdown));

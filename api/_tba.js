@@ -54,7 +54,9 @@ async function currentSeason() {
 
 // ---------- Sadelestirme ----------
 const stripHtml = (s) => String(s || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-const num = (t) => Number(String(t || "").replace(/^frc/, "")) || null;
+// "frc254" -> 254; yedek/ikinci robot kodlari ("frc9971B") -> "9971B"
+const num = (t) => { const m = /^frc(\d+)([A-Z]?)$/.exec(String(t || "")); return m ? (m[2] ? m[1] + m[2] : Number(m[1])) : null; };
+const EVENT_TYPES = { 0: "Regional", 1: "District", 2: "District Championship", 3: "Championship Division", 4: "Championship Finals", 5: "District Championship Division", 6: "Festival of Champions", 7: "Remote", 99: "Offseason", 100: "Preseason" };
 
 const SOCIAL = {
   "facebook-profile": (k) => "https://www.facebook.com/" + k,
@@ -119,7 +121,7 @@ function team(t) {
 
 function eventBasic(e) {
   if (!e) return null;
-  return { key: e.key, name: e.name, short_name: e.short_name || null, type: e.event_type_string || e.event_type, week: e.week != null ? e.week + 1 : null, city: e.city, country: e.country, start_date: e.start_date, end_date: e.end_date, website: e.website || null, tba_url: "https://www.thebluealliance.com/event/" + e.key };
+  return { key: e.key, name: e.name, short_name: e.short_name || null, type: e.event_type_string || EVENT_TYPES[e.event_type] || null, week: e.week != null ? e.week + 1 : null, city: e.city, country: e.country, start_date: e.start_date, end_date: e.end_date, website: e.website || null, tba_url: "https://www.thebluealliance.com/event/" + e.key };
 }
 
 function teamStatus(st) {
