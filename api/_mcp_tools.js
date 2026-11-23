@@ -388,8 +388,8 @@ async function getTeamMatches(args) {
   if (list == null) throw new ToolError("No matches found for team " + n + (scope.event_key ? " at " + scope.event_key : " in " + scope.season) + ".");
   const lvl = args.level && args.level !== "all" ? args.level : null;
   const order = { qm: 0, ef: 1, qf: 2, sf: 3, f: 4 };
-  const rows = list
-    .filter((m) => !lvl || (lvl === "playoff" ? m.comp_level !== "qm" : m.comp_level === lvl))
+  const picked = list.filter((m) => !lvl || (lvl === "playoff" ? m.comp_level !== "qm" : m.comp_level === lvl));
+  const rows = picked
     .map((m) => {
       const side = (m.alliances.red.team_keys || []).includes(key) ? "red" : "blue";
       const my = m.alliances[side], op = m.alliances[side === "red" ? "blue" : "red"];
@@ -406,7 +406,7 @@ async function getTeamMatches(args) {
     .sort((a, b) => a._o[0] - b._o[0] || a._o[1] - b._o[1] || a._o[2] - b._o[2] || a._o[3] - b._o[3])
     .map(({ _o, ...r }) => r);
   const limit = Math.min(150, Math.max(1, parseInt(args.limit, 10) || 60));
-  const summary = T.matchSummary(list, key);
+  const summary = T.matchSummary(picked, key); // ozet, secilen seviyedeki maclara gore
   return Object.assign({ team_number: n }, scope, {
     summary: { played: summary.played, wins: summary.wins, losses: summary.losses, ties: summary.ties, win_rate: summary.win_rate, avg_score: summary.avg_score, high_score: summary.high_score },
     total_matches: rows.length, matches: rows.slice(-limit),

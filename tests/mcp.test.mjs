@@ -253,6 +253,8 @@ x = await tool("get_team_matches", { team_number: 254, year: 2026 });
 t("maçlar: kronolojik, oynanmamış işaretli, özet", x.data.matches.length === 4 && x.data.matches[0].key === "2026casj_qm1" && x.data.matches.some((m) => m.result === "not played") && x.data.summary.wins === 2, x.data.matches);
 x = await tool("get_team_matches", { team_number: 254, event_key: "2026casj", level: "qm", limit: 2 });
 t("maçlar: etkinlik + seviye + limit", x.data.event_key === "2026casj" && x.data.matches.length === 2 && x.data.total_matches === 4);
+x = await tool("get_team_matches", { team_number: 254, event_key: "2026casj", level: "f" });
+t("maçlar: özet seçilen seviyeye göre", x.data.total_matches === 0 && x.data.summary.played === 0, x.data.summary);
 x = await tool("get_team_matches", { team_number: 254, event_key: "bad key" });
 t("maçlar: geçersiz etkinlik kodu", x.isError && /Invalid event key/.test(x.data));
 x = await tool("get_match_details", { match_key: "2026casj_f1m1" });
