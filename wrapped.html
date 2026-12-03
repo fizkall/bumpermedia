@@ -257,12 +257,32 @@ function t(key, vars) {
   if (v == null) return key;
   return vars ? String(v).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; }) : v;
 }
-function pickLang() {
+// Dil sirasi: ?lang= > elle secilen > IP ulkesi (Turkiye: tr, diger ulkeler: tarayici dili, Turkce degilse; yoksa en) > tarayici > en
+function chosenLang() {
   var c = [new URLSearchParams(location.search).get("lang")];
   try { c.push(localStorage.getItem("frcw-lang")); } catch (e) {}
-  c = c.concat(navigator.languages || [navigator.language || ""]);
-  for (var i = 0; i < c.length; i++) { if (!c[i]) continue; var k = String(c[i]).toLowerCase().split("-")[0]; if (k === "iw") k = "he"; if (I.dict[k]) return k; }
+  for (var i = 0; i < c.length; i++) if (c[i] && I.dict[String(c[i]).toLowerCase()]) return String(c[i]).toLowerCase();
+  return null;
+}
+function browserLang(skipTr) {
+  var c = navigator.languages || [navigator.language || ""];
+  for (var i = 0; i < c.length; i++) { if (!c[i]) continue; var k = String(c[i]).toLowerCase().split("-")[0]; if (k === "iw") k = "he"; if (I.dict[k] && !(skipTr && k === "tr")) return k; }
+  return null;
+}
+function geoLang(g) { return g === "tr" ? "tr" : g === "en" ? (browserLang(true) || "en") : null; }
+function pickLang() {
+  var g = null; try { g = localStorage.getItem("bm_geo_lang"); } catch (e) {}
+  var c = [chosenLang(), geoLang(g), browserLang(false)];
+  for (var i = 0; i < c.length; i++) if (c[i]) return c[i];
   return "en";
+}
+function geoRefine() {
+  if (chosenLang()) return;
+  fetch("/api/geo").then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || (j.lang !== "tr" && j.lang !== "en")) return;
+    try { localStorage.setItem("bm_geo_lang", j.lang); } catch (e) {}
+    var k = geoLang(j.lang); if (k && k !== LANG && !chosenLang()) setLang(k);
+  }).catch(function () {});
 }
 
 firebase.initializeApp({ apiKey: "AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I", authDomain: "bumpermediaapi.firebaseapp.com", projectId: "bumpermediaapi", appId: "1:497666236805:web:b48513b977523f2138a4ec" });
@@ -286,12 +306,12 @@ function applyStatic() {
   $("e-toggle").textContent = t(signup ? "to_login" : "to_signup");
   $("mute").setAttribute("aria-label", t(state.muted ? "unmute" : "mute"));
 }
-function setLang(k) {
+function setLang(k, manual) {
   var row = I.langs.filter(function (x) { return x[0] === k; })[0] || I.langs[1];
   LANG = row[0]; LOC = row[2]; DICT = I.dict[LANG];
   document.documentElement.lang = LANG; document.documentElement.dir = row[3];
   $("lang").value = LANG;
-  try { localStorage.setItem("frcw-lang", LANG); } catch (e) {}
+  if (manual) try { localStorage.setItem("frcw-lang", LANG); } catch (e) {}
   applyStatic();
   if (state.data && $("story").classList.contains("on")) { var i = state.idx; buildCards(); go(i); }
   if ($("s-match").classList.contains("on") && state.data) openMatch();
@@ -327,7 +347,7 @@ $("logout").onclick = function () { auth.signOut(); };
 (function () {
   var sel = $("lang");
   I.langs.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
-  sel.onchange = function () { setLang(sel.value); };
+  sel.onchange = function () { setLang(sel.value, true); };
 })();
 auth.onAuthStateChanged(function (u) {
   if (!u) { closeStory(); show("s-auth"); return; }
@@ -347,6 +367,7 @@ auth.onAuthStateChanged(function (u) {
   [2026, 2025, 2024, 2023].forEach(function (y) { var o = document.createElement("option"); o.value = y; o.textContent = String(y); s.appendChild(o); });
   $("f-start").max = new Date().toISOString().slice(0, 7);
   setLang(pickLang());
+  geoRefine();
 })();
 function loadPrefs() {
   try { state.prefs = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state.prefs = {}; }
