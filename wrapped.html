@@ -5,95 +5,160 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FRC Wrapped · Bumper Media</title>
 <meta name="description" content="FRC sezonunun özeti: maçların, puanların, ezeli rakibin, rüya ittifakın ve en uyumlu FRC üyen.">
-<meta name="theme-color" content="#0b0b12">
+<meta name="theme-color" content="#09090f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b0b12;--ink:#fff;--mu:rgba(255,255,255,.72);--gold:#f5b700;--card:#16161f;--br:rgba(255,255,255,.14)}
+:root{--bg:#09090f;--ink:#fff;--mu:rgba(255,255,255,.66);--gold:#ffc81e;--lime:#c6f432;--pink:#ff5ac8;--card:rgba(20,20,30,.72);--br:rgba(255,255,255,.12);
+  --D:"Unbounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--T:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 var(--T)}
+body{background:
+  radial-gradient(60vmax 60vmax at 0% 0%,rgba(124,58,237,.45),transparent 60%),
+  radial-gradient(55vmax 55vmax at 100% 20%,rgba(255,90,200,.30),transparent 60%),
+  radial-gradient(60vmax 60vmax at 50% 110%,rgba(30,215,96,.28),transparent 60%),var(--bg);background-attachment:fixed}
+body:after,.card:after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.card:after{position:absolute;z-index:1}
 button,input,select{font:inherit}
 a{color:var(--gold)}
-.screen{min-height:100%;display:none;align-items:center;justify-content:center;padding:24px 16px}
+.screen{min-height:100%;display:none;align-items:center;justify-content:center;padding:28px 16px}
 .screen.on{display:flex}
-.panel{width:100%;max-width:440px;background:var(--card);border:1px solid var(--br);border-radius:22px;padding:24px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em;margin-bottom:18px}
-.brand i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#f5b700,#ff4d6d);display:inline-block}
-h1{font-size:30px;line-height:1.1;margin:0 0 8px;font-weight:900;letter-spacing:-.02em}
-h2{font-size:18px;margin:0 0 6px}
+.panel{position:relative;width:100%;max-width:440px;background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--br);border-radius:28px;padding:26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.brand{display:flex;align-items:center;gap:10px;font:800 15px var(--D);letter-spacing:.01em;margin-bottom:20px}
+.brand i{width:28px;height:28px;border-radius:50%;background:conic-gradient(from 90deg,var(--lime),var(--pink),var(--gold),var(--lime));display:inline-block;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+h1{font:900 clamp(30px,8.5vw,40px)/1.02 var(--D);margin:0 0 10px;letter-spacing:-.03em}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--lime),var(--gold) 50%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font:800 18px/1.25 var(--D);margin:0 0 6px;letter-spacing:-.01em}
 p{margin:0 0 12px;color:var(--mu)}
-label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:14px 0 6px}
-input,select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--br);background:#0f0f17;color:var(--ink);padding:0 14px}
-input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.btn{display:block;width:100%;min-height:50px;border-radius:999px;border:0;font-weight:800;cursor:pointer;margin-top:12px;background:#fff;color:#000}
-.btn.gold{background:var(--gold)}
-.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--br)}
+label{display:block;font-size:13px;font-weight:700;color:var(--mu);margin:16px 0 7px;letter-spacing:.01em}
+input,select{width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--br);background:rgba(0,0,0,.35);color:var(--ink);padding:0 14px;transition:border-color .2s}
+input:focus,select:focus{border-color:var(--lime)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:999px;border:0;font:800 16px var(--T);cursor:pointer;margin-top:12px;background:#fff;color:#000;transition:transform .15s,box-shadow .15s}
+.btn:active{transform:scale(.97)}
+.btn.gold{background:var(--lime);color:#0b0b12;box-shadow:0 10px 30px rgba(198,244,50,.25)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--br)}
 .btn:disabled{opacity:.55;cursor:default}
-.sep{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:12px;margin:16px 0 4px}
+.btn svg{width:20px;height:20px}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:12px;margin:18px 0 6px}
 .sep:before,.sep:after{content:"";flex:1;border-top:1px solid var(--br)}
-.err{color:#ff6b81;font-size:14px;min-height:20px;margin-top:10px}
-.hint{font-size:13px;color:var(--mu);margin-top:6px;min-height:18px}
+.err{color:#ff7a90;font-size:14px;min-height:20px;margin-top:10px}
+.hint{font-size:13px;color:var(--lime);margin-top:7px;min-height:18px;font-weight:600}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.chip{min-height:46px;border-radius:12px;border:1px solid var(--br);background:#0f0f17;color:var(--ink);cursor:pointer;font-weight:600;padding:6px 8px}
-.chip[aria-pressed="true"]{background:var(--gold);color:#000;border-color:var(--gold)}
+.chip{min-height:48px;border-radius:14px;border:1.5px solid var(--br);background:rgba(0,0,0,.3);color:var(--ink);cursor:pointer;font-weight:700;padding:6px 8px;transition:all .15s}
+.chip[aria-pressed="true"]{background:var(--lime);color:#0b0b12;border-color:var(--lime);transform:rotate(-1.5deg);box-shadow:3px 3px 0 #000}
 .row{display:flex;gap:10px}
-.row>*{flex:1}
-.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mu);margin-top:16px}
-.check input{width:20px;height:20px;min-height:0;flex:none;margin-top:1px;accent-color:var(--gold)}
+.row>*{flex:1;min-width:0}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:500;color:var(--mu);margin-top:18px}
+.check input{width:20px;height:20px;min-height:0;flex:none;margin-top:1px;accent-color:var(--lime)}
 .small{font-size:12px;color:var(--mu);margin-top:14px}
-.link{background:none;border:0;color:var(--gold);font-weight:700;cursor:pointer;padding:0;font-size:13px}
-.who{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mu);margin-bottom:14px}
+.link{background:none;border:0;color:var(--lime);font-weight:700;cursor:pointer;padding:0;font-size:13px}
+.who{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mu);margin-bottom:16px}
+.step{font:800 11px var(--D);letter-spacing:.16em;text-transform:uppercase;color:var(--lime);margin-bottom:8px}
+
+/* Giris vitrini */
+.peek{position:relative;height:150px;margin:-4px 0 18px}
+.peek div{position:absolute;width:38%;height:132px;border-radius:18px;padding:14px;color:#0b0b12;box-shadow:4px 4px 0 #000;border:2px solid #000;animation:bob 4s ease-in-out infinite alternate}
+.peek b{display:block;font:900 26px/1 var(--D);letter-spacing:-.03em}
+.peek span{display:block;font-size:12px;font-weight:700;margin-top:8px;line-height:1.25}
+.peek div:nth-child(1){left:0;top:12px;background:var(--lime);transform:rotate(-7deg)}
+.peek div:nth-child(2){left:31%;top:0;background:var(--pink);transform:rotate(3deg);animation-delay:-1.3s;z-index:2}
+.peek div:nth-child(3){right:0;top:16px;background:var(--gold);transform:rotate(8deg);animation-delay:-2.6s}
+@keyframes bob{to{translate:0 -8px}}
 
 /* Yukleniyor */
 .loader{text-align:center}
-.eq{display:flex;gap:6px;justify-content:center;align-items:flex-end;height:46px;margin:12px 0}
-.eq span{width:8px;border-radius:4px;background:var(--gold);animation:eq 1s ease-in-out infinite}
-.eq span:nth-child(2){animation-delay:.15s}.eq span:nth-child(3){animation-delay:.3s}.eq span:nth-child(4){animation-delay:.45s}.eq span:nth-child(5){animation-delay:.6s}
-@keyframes eq{0%,100%{height:10px}50%{height:46px}}
+.eq{display:flex;gap:6px;justify-content:center;align-items:flex-end;height:54px;margin:14px 0}
+.eq span{width:10px;border-radius:5px;background:var(--lime);animation:eq 1s ease-in-out infinite}
+.eq span:nth-child(2){animation-delay:.15s;background:var(--gold)}.eq span:nth-child(3){animation-delay:.3s;background:var(--pink)}.eq span:nth-child(4){animation-delay:.45s;background:#7c3aed}.eq span:nth-child(5){animation-delay:.6s}
+@keyframes eq{0%,100%{height:12px}50%{height:54px}}
 
 /* Hikaye */
 #story{position:fixed;inset:0;display:none;background:#000;z-index:10;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 #story.on{display:block}
-.bars{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:5px;z-index:5}
-.bars div{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+#cards{position:absolute;inset:0;max-width:520px;margin:0 auto}
+.bars{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(100% - 20px,500px);display:flex;gap:4px;z-index:5}
+.bars div{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
 .bars div i{display:block;height:100%;width:0;background:#fff}
-.topbtns{position:absolute;top:calc(24px + env(safe-area-inset-top));right:10px;display:flex;gap:8px;z-index:6}
-.ib{width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.card{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding:84px 26px 60px;overflow:hidden}
+.topbtns{position:absolute;top:calc(22px + env(safe-area-inset-top));right:max(10px,calc(50% - 250px));display:flex;gap:8px;z-index:6}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.3);backdrop-filter:blur(6px);color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.card{position:absolute;inset:0;display:none;flex-direction:column;padding:calc(78px + env(safe-area-inset-top)) 24px calc(12px + env(safe-area-inset-bottom));overflow:hidden;color:var(--ci,#fff)}
 .card.on{display:flex}
-.card .blob{position:absolute;border-radius:50%;filter:blur(50px);opacity:.75;animation:float 9s ease-in-out infinite alternate}
-@keyframes float{from{transform:translate(0,0) scale(1)}to{transform:translate(30px,-40px) scale(1.15)}}
-.card>*:not(.blob):not(.foot){position:relative}
-.kicker{font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-bottom:10px}
-.big{font-size:clamp(56px,17vw,108px);font-weight:900;line-height:.95;letter-spacing:-.03em}
-.mid{font-size:clamp(26px,7vw,40px);font-weight:900;line-height:1.08;letter-spacing:-.02em}
-.sub{font-size:18px;font-weight:600;opacity:.9;margin-top:8px;color:#fff}
+.card .body{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.card.final{overflow-y:auto}
+.card.final .body{justify-content:flex-start}
+.card .marq{position:relative;z-index:2;flex:none;margin:14px -24px 0;overflow:hidden;white-space:nowrap;background:var(--ci,#fff);color:var(--cb,#000);font:900 15px/1 var(--D);letter-spacing:.04em;padding:9px 0;transform:rotate(-2deg)}
+.card .marq span{display:inline-block;animation:mq 14s linear infinite;padding-right:0}
+@keyframes mq{to{transform:translateX(-50%)}}
+.foot{position:relative;z-index:2;flex:none;text-align:center;font-size:10.5px;font-weight:600;opacity:.75;margin-top:12px;pointer-events:none}
+.deco{position:absolute;z-index:0;pointer-events:none}
+.d-burst{width:340px;height:340px;right:-110px;top:-90px;animation:spin 30s linear infinite}
+.d-rings{width:420px;height:420px;left:-170px;bottom:-140px;border-radius:50%;background:repeating-radial-gradient(circle,var(--ca) 0 14px,transparent 14px 34px);opacity:.55;animation:pulse 6s ease-in-out infinite alternate}
+.d-stripes{width:160%;height:120px;left:-30%;top:28%;background:repeating-linear-gradient(90deg,var(--ca) 0 22px,transparent 22px 44px);transform:rotate(-14deg);opacity:.22}
+.d-dots{inset:0;background:radial-gradient(var(--ca) 2px,transparent 2.5px) 0 0/26px 26px;opacity:.22;-webkit-mask:linear-gradient(180deg,#000,transparent 55%);mask:linear-gradient(180deg,#000,transparent 55%)}
+.d-blob{width:380px;height:380px;right:-140px;bottom:-60px;background:var(--ca);border-radius:42% 58% 63% 37%/41% 44% 56% 59%;animation:morph 10s ease-in-out infinite alternate;opacity:.9}
+@keyframes pulse{to{transform:scale(1.12)}}
+@keyframes morph{to{border-radius:63% 37% 38% 62%/58% 63% 37% 42%;transform:rotate(25deg) scale(1.06)}}
+.kicker{font:800 12px var(--D);letter-spacing:.16em;text-transform:uppercase;margin-bottom:12px;display:inline-block;align-self:flex-start;background:var(--ci,#fff);color:var(--cb,#000);padding:6px 10px;border-radius:999px}
+.big{font:900 clamp(64px,22vw,124px)/.9 var(--D);letter-spacing:-.05em;text-shadow:5px 5px 0 var(--ca);margin:4px 0}
+.mid{font:800 clamp(24px,6.8vw,36px)/1.08 var(--D);letter-spacing:-.03em}
+.sub{font-size:17px;font-weight:500;margin-top:10px;line-height:1.45}
+.sub b{font-weight:800}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
-.stat{background:rgba(0,0,0,.22);border-radius:16px;padding:14px}
-.stat b{display:block;font-size:28px;font-weight:900;line-height:1.1}
-.stat span{font-size:13px;opacity:.85}
-.fx{opacity:0;transform:translateY(18px)}
-.card.on .fx{animation:up .6s cubic-bezier(.2,.8,.2,1) forwards}
-.card.on .fx:nth-child(2){animation-delay:.12s}.card.on .fx:nth-child(3){animation-delay:.24s}.card.on .fx:nth-child(4){animation-delay:.36s}.card.on .fx:nth-child(5){animation-delay:.48s}.card.on .fx:nth-child(6){animation-delay:.6s}.card.on .fx:nth-child(7){animation-delay:.72s}
+.stat{background:var(--cs,#fff);color:#0b0b12;border:2px solid #0b0b12;box-shadow:4px 4px 0 #0b0b12;border-radius:18px;padding:13px 14px}
+.stat:nth-child(odd){rotate:-1.2deg}.stat:nth-child(even){rotate:1.2deg}
+.stat b{display:block;font:900 26px/1.1 var(--D);letter-spacing:-.03em}
+.stat span{font-size:12.5px;font-weight:600;opacity:.85;display:block;margin-top:4px;line-height:1.3}
+.duo{display:flex;flex-direction:column;gap:14px}
+.tile{background:var(--cs,#fff);color:#0b0b12;border:2px solid #0b0b12;box-shadow:5px 5px 0 #0b0b12;border-radius:22px;padding:16px 16px 14px}
+.tile .tag{font:800 11px var(--D);letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.tile .nm{font:900 clamp(22px,6.2vw,30px)/1.05 var(--D);letter-spacing:-.03em;margin:6px 0 6px;overflow-wrap:anywhere}
+.tile p{color:inherit;margin:0;font-size:14.5px;font-weight:500;opacity:.9}
+.tile{rotate:-1.5deg}.tile.t2{rotate:1.2deg;background:var(--cs2,#fff);color:#0b0b12}
+.vs{align-self:center;font:900 22px var(--D);background:var(--ci);color:var(--cb);width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:-26px 0;z-index:3;position:relative;border:2px solid #0b0b12}
+.fx{opacity:0;transform:translateY(22px)}
+.card.on .fx{animation:up .7s cubic-bezier(.2,.9,.2,1) forwards}
+.card.on .fx:nth-child(2){animation-delay:.12s}.card.on .fx:nth-child(3){animation-delay:.24s}.card.on .fx:nth-child(4){animation-delay:.36s}.card.on .fx:nth-child(5){animation-delay:.48s}.card.on .fx:nth-child(6){animation-delay:.6s}.card.on .fx:nth-child(7){animation-delay:.72s}.card.on .fx:nth-child(8){animation-delay:.84s}
+.card.on .big.fx{animation-name:pop}
 @keyframes up{to{opacity:1;transform:none}}
-.foot{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:16px;right:16px;text-align:center;font-size:11px;opacity:.7;pointer-events:none}
-.card.final{justify-content:flex-start;padding-top:calc(86px + env(safe-area-inset-top));overflow-y:auto}
-.card.final .cta .btn{margin-top:10px}
+@keyframes pop{0%{opacity:0;transform:scale(.6) rotate(-6deg)}70%{opacity:1;transform:scale(1.06) rotate(1deg)}100%{opacity:1;transform:none}}
 .tapzone{position:absolute;top:70px;bottom:0;width:35%;z-index:3}
 .tapzone.l{left:0}.tapzone.r{right:0;width:65%}
 .cta{position:relative;z-index:4}
-.poster{height:min(46vh,420px);width:auto;max-width:72vw;aspect-ratio:9/16;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:block;margin:0 auto 12px;background:rgba(255,255,255,.06)}
-.count{display:flex;gap:10px;margin-top:14px}
-.count div{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 0;flex:1;text-align:center}
-.count b{display:block;font-size:26px;font-weight:900}
-.count span{font-size:11px;opacity:.85}
+.cta .btn{margin-top:10px}
+.cta .btn.gold{background:var(--gold);box-shadow:4px 4px 0 #000;border:2px solid #000}
+.poster{height:min(48vh,440px);width:auto;max-width:74vw;aspect-ratio:9/16;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.15);display:block;margin:0 auto 10px;background:rgba(255,255,255,.06);rotate:-2deg}
+.count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+.count div{background:#0b0b12;color:var(--gold);border-radius:14px;padding:10px 0;text-align:center;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.count b{display:block;font:900 24px/1.1 var(--D);letter-spacing:-.03em}
+.count span{font-size:11px;font-weight:600;color:#fff;opacity:.8}
+.pctl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.meter{height:12px;border-radius:99px;background:rgba(0,0,0,.25);margin-top:12px;overflow:hidden;border:2px solid #0b0b12}
+.meter i{display:block;height:100%;width:0;background:#0b0b12;border-radius:99px;transition:width 1.4s cubic-bezier(.2,.9,.2,1) .5s}
+.card.on .meter i{width:var(--w)}
 
 /* Eslesme */
 .match-hero{text-align:center}
-.ring{width:150px;height:150px;border-radius:50%;margin:8px auto 14px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900}
-.mcard{border:1px solid var(--br);border-radius:16px;padding:14px;margin-top:10px;text-align:left}
-.mcard b{font-size:17px}
-.mcard .meta{font-size:13px;color:var(--mu)}
-.reasons{margin:8px 0 0;padding-left:18px;font-size:14px}
-.pct{float:right;font-weight:900;color:var(--gold)}
+.ring{width:168px;height:168px;border-radius:50%;margin:10px auto 14px;display:flex;align-items:center;justify-content:center;position:relative}
+.ring>div{width:136px;height:136px;border-radius:50%;background:#12121b;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 40px/1 var(--D);letter-spacing:-.04em}
+.ring>div small{font:700 11px var(--T);letter-spacing:.12em;text-transform:uppercase;color:var(--mu);margin-top:6px}
+.av{width:56px;height:56px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:900 20px var(--D);color:#0b0b12;border:2px solid #000;box-shadow:3px 3px 0 #000;flex:none}
+.pair{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px}
+.pair .heart{font-size:22px;animation:beat 1.2s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.25)}}
+.mcard{display:flex;align-items:center;gap:12px;border:1px solid var(--br);background:rgba(0,0,0,.25);border-radius:18px;padding:12px;margin-top:10px;text-align:left}
+.mcard .av{width:44px;height:44px;font-size:16px;box-shadow:2px 2px 0 #000}
+.mcard .info{flex:1;min-width:0}
+.mcard b{font:800 15px var(--D);letter-spacing:-.01em;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcard .meta{font-size:12.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reasons{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left}
+.reasons li{background:rgba(198,244,50,.1);border:1px solid rgba(198,244,50,.25);border-radius:14px;padding:10px 12px 10px 38px;font-size:14px;font-weight:500;position:relative}
+.reasons li:before{content:"✦";position:absolute;left:14px;top:9px;color:var(--lime)}
+.pct{font:900 18px var(--D);color:var(--lime);flex:none}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -102,9 +167,10 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outl
 <section class="screen" id="s-auth" aria-labelledby="auth-h">
   <div class="panel">
     <div class="brand"><i aria-hidden="true"></i>FRC Wrapped</div>
-    <h1 id="auth-h">Sezonun, tek kaydırmada.</h1>
+    <div class="peek" aria-hidden="true"><div><b>823</b><span>gündür FRC'de</span></div><div><b>%71</b><span>galibiyet oranı</span></div><div><b>#254</b><span>ezeli rakibin</span></div></div>
+    <h1 id="auth-h">Sezonun, <em>tek kaydırmada.</em></h1>
     <p>Maçların, puanların, ezeli rakibin, rüya ittifakın ve sana en uyumlu FRC üyesi. Bumper Media hesabınla giriş yap.</p>
-    <button class="btn" id="g-btn">Google ile devam et</button>
+    <button class="btn" id="g-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"/></svg> Google ile devam et</button>
     <div class="sep">ya da e-posta ile</div>
     <form id="e-form" novalidate>
       <input id="e-mail" type="email" autocomplete="email" placeholder="E-posta" aria-label="E-posta" required>
@@ -120,7 +186,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outl
 <section class="screen" id="s-setup" aria-labelledby="setup-h">
   <div class="panel">
     <div class="who"><span id="who-name"></span><button class="link" id="logout">Çıkış</button></div>
-    <h1 id="setup-h">Seni tanıyalım</h1>
+    <div class="step">Adım 1 / 1</div>
+    <h1 id="setup-h">Seni <em>tanıyalım</em></h1>
     <label for="f-team">Takım numaran</label>
     <input id="f-team" inputmode="numeric" maxlength="5" placeholder="örn. 6429" autocomplete="off">
     <div class="hint" id="team-hint" aria-live="polite"></div>
@@ -143,7 +210,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outl
 <section class="screen" id="s-load" aria-live="polite">
   <div class="panel loader">
     <div class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-    <h2>Sezonun hazırlanıyor…</h2>
+    <h2>Sezonun mikslendi…</h2>
     <p id="load-msg">Maçlar sayılıyor, rakipler bulunuyor.</p>
   </div>
 </section>
@@ -254,7 +321,7 @@ auth.onAuthStateChanged(function (u) {
     r.appendChild(b);
   });
   var s = $("f-season");
-  [2026, 2025, 2024, 2023].forEach(function (y) { var o = document.createElement("option"); o.value = y; o.textContent = y + (y === 2026 ? " · REBUILT" : ""); s.appendChild(o); });
+  [2026, 2025, 2024, 2023].forEach(function (y) { var o = document.createElement("option"); o.value = y; o.textContent = String(y); s.appendChild(o); });
   $("f-start").max = new Date().toISOString().slice(0, 7);
 })();
 function loadPrefs() {
@@ -356,9 +423,12 @@ $("mute").onclick = function () {
 // ---------- Kartlar ----------
 function daysSince(ym) { var d = new Date(ym + "-01T00:00:00"); return Math.max(0, Math.floor((Date.now() - d) / 86400000)); }
 function seasonsSince(ym) { return Math.max(1, new Date().getFullYear() - Number(ym.slice(0, 4)) + 1); } // FRC sezonu takvim yiliyla ayni
-function card(bg, blobs, html, cls) {
-  var b = blobs.map(function (c, i) { return '<div class="blob" style="background:' + c + ';width:' + (260 + i * 80) + 'px;height:' + (260 + i * 80) + 'px;' + (i % 2 ? "right:-80px;bottom:-60px" : "left:-90px;top:-40px") + ';animation-delay:-' + i * 3 + 's"></div>'; }).join("");
-  return '<section class="card' + (cls ? " " + cls : "") + '" style="background:' + bg + '">' + b + html + '<div class="foot">FRC Wrapped · bumpermedia.online · Powered by The Blue Alliance</div></section>';
+var BURST = '<svg class="deco d-burst" viewBox="0 0 200 200" aria-hidden="true"><path fill="var(--ca)" d="M100 0l14 52 46-28-28 46 52 14-52 14 28 46-46-28-14 52-14-52-46 28 28-46L0 100l52-14-28-46 46 28z"/></svg>';
+var DECO = { burst: BURST, rings: '<div class="deco d-rings"></div>', stripes: '<div class="deco d-stripes"></div>', dots: '<div class="deco d-dots"></div>', blob: '<div class="deco d-blob"></div>' };
+function card(th, decos, html, cls, marq) {
+  var vars = "background:" + th.bg + ";--ci:" + th.ink + ";--cb:" + th.bg2 + ";--ca:" + th.acc + ";--cs:" + th.st + ";--cs2:" + (th.st2 || th.st);
+  var m = marq ? '<div class="marq" aria-hidden="true"><span>' + (esc(marq) + " ✦ ").repeat(12) + '</span></div>' : "";
+  return '<section class="card' + (cls ? " " + cls : "") + '" style="' + vars + '">' + decos.map(function (k) { return DECO[k]; }).join("") + '<div class="body">' + html + '</div>' + m + '<div class="foot">FRC Wrapped · bumpermedia.online · Powered by The Blue Alliance</div></section>';
 }
 function teamLink(x) { return x ? "#" + x.team + (x.nickname ? " " + esc(x.nickname) : "") : "–"; }
 
@@ -372,59 +442,77 @@ function buildCards() {
   var epa = d.epa, pct = epa && epa.world_percentile != null ? epa.world_percentile : null;
   var name = esc((u.displayName || "").split(" ")[0] || "FRC üyesi");
 
-  var cards = [];
+  var cards = [], yr = d.season;
+  var TH = {
+    green:  { bg: "#1ed760", bg2: "#1ed760", ink: "#0b0b12", acc: "#ff5ac8", st: "#fff" },
+    purple: { bg: "#6d28d9", bg2: "#6d28d9", ink: "#fff", acc: "#c6f432", st: "#c6f432", st2: "#fff" },
+    red:    { bg: "#ff3d57", bg2: "#ff3d57", ink: "#fff", acc: "#ffd60a", st: "#ffd60a", st2: "#fff" },
+    orange: { bg: "#ff7a00", bg2: "#ff7a00", ink: "#0b0b12", acc: "#ffb066", st: "#0b0b12", st2: "#fff" },
+    blue:   { bg: "#2554e8", bg2: "#2554e8", ink: "#fff", acc: "#ff9ff3", st: "#ff9ff3", st2: "#c6f432" },
+    gold:   { bg: "#ffc81e", bg2: "#ffc81e", ink: "#0b0b12", acc: "#ff7a00", st: "#fff" },
+    dark:   { bg: "#0b0b12", bg2: "#0b0b12", ink: "#fff", acc: "#6d28d9", st: "#fff" }
+  };
   // 1 Kimlik & Kidem
-  cards.push(card("linear-gradient(160deg,#1db954,#0b3d20)", ["#7cff9e", "#0f7a3a"],
-    '<div class="kicker fx">' + esc(t.number) + ' · ' + esc(t.nickname || "") + '</div>' +
-    '<div class="mid fx">' + name + ', FRC\'desin:</div>' +
-    '<div class="big fx" data-count="' + days + '">0</div><div class="mid fx">gündür</div>' +
-    '<div class="sub fx">' + seasons + '. sezonun. Senin unvanın: <b>' + esc(title) + '</b> (' + esc(ROLE_NAME[role]) + ')</div>'));
+  cards.push(card(TH.green, ["burst", "rings"],
+    '<div class="kicker fx">#' + esc(t.number) + ' · ' + esc(t.nickname || "") + '</div>' +
+    '<div class="mid fx">' + name + ', FRC\'desin</div>' +
+    '<div class="big fx" data-count="' + days + '">0</div><div class="mid fx">gündür.</div>' +
+    '<div class="sub fx">' + seasons + '. sezonun. Unvanın: <b>' + esc(title) + '</b> · ' + esc(ROLE_NAME[role]) + '</div>', "", "FRC WRAPPED " + yr));
   // 2 Zaman
-  cards.push(card("linear-gradient(160deg,#7b2ff7,#22004a)", ["#c77dff", "#3c096c"],
+  cards.push(card(TH.purple, ["stripes", "blob"],
     '<div class="kicker fx">Zaman & Mesai</div>' +
-    (workshop != null ? '<div class="mid fx">Atölyede tahmini</div><div class="big fx" data-count="' + workshop + '">0</div><div class="mid fx">saat</div>' : '<div class="mid fx">Atölye saatini girmedin; ama sahada şunlar oldu:</div>') +
+    (workshop != null ? '<div class="mid fx">Atölyede tahmini</div><div class="big fx" data-count="' + workshop + '">0</div><div class="mid fx">saat.</div>' : '<div class="mid fx">Atölye saatini girmedin. Ama sahada şunlar oldu:</div>') +
     '<div class="stats">' +
-      '<div class="stat fx"><b data-count="' + evHours + '">0</b><span>saat pit ve tribün (' + evCount + ' etkinlik × 30 sa)</span></div>' +
-      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_on_field || 0) + '">0</b><span>dakika sahada (' + m.played + ' maç)</span></div>' +
-      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_auto || 0) + '">0</b><span>dakikası otonom (' + m.timing.auto + ' sn/maç)</span></div>' +
-      '<div class="stat fx"><b>' + (m.timing.total / 60).toFixed(m.timing.total % 60 ? 1 : 0).replace(".", ",") + '</b><span>dakika: bir ' + d.season + ' maçı</span></div>' +
-    '</div>'));
+      '<div class="stat fx"><b data-count="' + evHours + '">0</b><span>saat pit ve tribün<br>' + evCount + ' etkinlik × 30 sa</span></div>' +
+      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_on_field || 0) + '">0</b><span>dakika sahada<br>' + m.played + ' maç</span></div>' +
+      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_auto || 0) + '">0</b><span>dakikası otonom<br>' + m.timing.auto + ' sn / maç</span></div>' +
+      '<div class="stat fx"><b>' + (m.timing.total / 60).toFixed(m.timing.total % 60 ? 1 : 0).replace(".", ",") + ' dk</b><span>bir ' + yr + ' maçının süresi</span></div>' +
+    '</div>', "", "ZAMAN · MESAİ · " + yr));
   // 3 Puan makinesi
-  cards.push(card("linear-gradient(160deg,#ff4d6d,#590d22)", ["#ffb3c1", "#a4133c"],
-    '<div class="kicker fx">Puan Makinesi · ' + d.season + '</div>' +
-    '<div class="mid fx">İttifak olarak sahaya bıraktığınız toplam puan</div>' +
+  cards.push(card(TH.red, ["burst", "dots"],
+    '<div class="kicker fx">Puan Makinesi</div>' +
+    '<div class="mid fx">İttifak olarak sahaya bıraktığınız puan</div>' +
     '<div class="big fx" data-count="' + (m.total_points || 0) + '">0</div>' +
     '<div class="stats">' +
       '<div class="stat fx"><b>' + fmt(m.avg_points) + '</b><span>maç başına ortalama</span></div>' +
-      '<div class="stat fx"><b>' + fmt(m.high ? m.high.score : null) + '</b><span>sezon rekoru' + (m.high ? ' (' + esc(m.high.match) + ')' : '') + '</span></div>' +
-      '<div class="stat fx"><b>' + m.wins + '-' + m.losses + '-' + m.ties + '</b><span>galibiyet-mağlubiyet-beraberlik</span></div>' +
+      '<div class="stat fx"><b>' + fmt(m.high ? m.high.score : null) + '</b><span>sezon rekoru' + (m.high ? '<br>' + esc(m.high.match) : '') + '</span></div>' +
+      '<div class="stat fx"><b>' + m.wins + '-' + m.losses + '-' + m.ties + '</b><span>G-M-B</span></div>' +
       '<div class="stat fx"><b>%' + fmt(m.win_rate) + '</b><span>kazanma oranı</span></div>' +
-    '</div>'));
+    '</div>', "", "PUAN MAKİNESİ"));
   // 4 Ezeli rakip & kader ortagi
   var nm = d.nemesis, sk = d.sidekick;
-  cards.push(card("linear-gradient(160deg,#ff8800,#5a2a00)", ["#ffd166", "#c1121f"],
-    '<div class="kicker fx">Ezeli Rakip</div>' +
-    (nm ? '<div class="mid fx">' + teamLink(nm) + '</div><div class="sub fx">Karşı ittifakta ' + nm.count + ' kez karşılaştınız. Ona karşı galibiyet oranın: <b>%' + fmt(nm.win_rate) + '</b></div>' : '<div class="mid fx">Bu sezon rakip verisi yok.</div>') +
-    '<div class="kicker fx" style="margin-top:28px">Kader Ortağı</div>' +
-    (sk ? '<div class="mid fx">' + teamLink(sk) + '</div><div class="sub fx">Aynı ittifakta ' + sk.count + ' kez omuz omuza. Birlikte kazanma oranınız: <b>%' + fmt(sk.win_rate) + '</b></div>' : '<div class="mid fx">Bu sezon ittifak verisi yok.</div>')));
+  cards.push(card(TH.orange, ["rings"],
+    '<div class="kicker fx">Rakip & Ortak</div>' +
+    '<div class="duo">' +
+      '<div class="tile fx" style="color:#fff"><div class="tag">😈 Ezeli rakip</div>' +
+        (nm ? '<div class="nm">' + teamLink(nm) + '</div><p>' + (nm.count > 1 ? 'Karşı ittifakta ' + nm.count + ' kez karşılaştınız. Ona karşı galibiyet oranın <b>%' + fmt(nm.win_rate) + '</b>.' : 'Tek maçta karşılaştınız ve ' + (nm.wins ? '<b>sen kazandın</b>. O rövanşı bekliyor.' : nm.losses ? '<b>o kazandı</b>. Rövanş sende.' : '<b>berabere</b> kaldınız.')) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon rakip verisi yok.</p>') + '</div>' +
+      '<div class="vs fx">&amp;</div>' +
+      '<div class="tile t2 fx"><div class="tag">🤝 Kader ortağı</div>' +
+        (sk ? '<div class="nm">' + teamLink(sk) + '</div><p>' + (sk.count > 1 ? 'Aynı ittifakta ' + sk.count + ' kez omuz omuza. Birlikte <b>%' + fmt(sk.win_rate) + '</b> kazandınız.' : 'Bir maçta omuz omuza ' + (sk.wins ? 'çıktınız ve <b>kazandınız</b>.' : sk.losses ? 'çıktınız. Skor küstü ama ittifak sağlam.' : 'çıktınız, berabere kaldınız.')) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon ittifak verisi yok.</p>') + '</div>' +
+    '</div>', "", "EZELİ RAKİP · KADER ORTAĞI"));
   // 5 Ruya ittifak
   var dp = d.dream_partner;
-  cards.push(card("linear-gradient(160deg,#00b4d8,#03045e)", ["#90e0ef", "#0077b6"],
-    '<div class="kicker fx">Rüya İttifak Partnerin</div>' +
-    (dp ? '<div class="mid fx">' + teamLink(dp) + '</div><div class="sub fx">' + dp.count + ' maçta birlikte, <b>%' + fmt(dp.win_rate) + '</b> galibiyet. ' + esc(ROLE_PARTNER[role]) + '</div>' : '<div class="mid fx">Henüz rüya partner için yeterli maç yok.</div>') +
-    '<div class="kicker fx" style="margin-top:26px">Takımının oyun tarzı (tahmini)</div>' +
-    '<div class="mid fx">' + esc(style[0]) + '</div><div class="sub fx">' + esc(style[1]) + (d.style.auto_share != null ? ' Otonom payı: %' + fmt(d.style.auto_share) + '.' : '') + '</div>'));
+  cards.push(card(TH.blue, ["blob", "dots"],
+    '<div class="kicker fx">Rüya İttifak</div>' +
+    '<div class="duo">' +
+      '<div class="tile fx"><div class="tag">💫 Rüya partnerin</div>' +
+        (dp ? '<div class="nm">' + teamLink(dp) + '</div><p>' + (dp.count > 1 ? dp.count + ' maçta birlikte, <b>%' + fmt(dp.win_rate) + '</b> galibiyet. ' : 'Birlikte oynadığınız maçı ' + (dp.wins ? '<b>kazandınız</b>. ' : 'oynadınız. ')) + esc(ROLE_PARTNER[role]) + '</p>' : '<div class="nm">Henüz yok</div><p>Rüya partner için yeterli maç yok.</p>') + '</div>' +
+      '<div class="tile t2 fx" style="margin-top:6px"><div class="tag">🎮 Oyun tarzınız (tahmini)</div><div class="nm">' + esc(style[0]) + '</div><p>' + esc(style[1]) + (d.style.auto_share != null ? ' Otonom payı <b>%' + fmt(d.style.auto_share) + '</b>.' : '') + '</p></div>' +
+    '</div>', "", "RÜYA İTTİFAK"));
   // 6 REBUILT & BIOCORE
-  cards.push(card("linear-gradient(160deg,#f5b700,#5a3d00)", ["#ffe066", "#e85d04"],
-    '<div class="kicker fx">2026 · REBUILT presented by Haas</div>' +
-    '<div class="sub fx">İki ittifak FUEL topluyor ve skor yapıyor, engelleri aşıyor, maç sonunda tırmanıyor. Her maç 20 saniye otonom + 2:20 teleop.</div>' +
-    (pct != null ? '<div class="mid fx" style="margin-top:18px">Dünyada en iyi %' + fmt(Math.max(0.1, Math.round((100 - pct) * 10) / 10)) + '</div><div class="sub fx">Statbotics EPA ' + fmt(epa.epa) + ' · dünya ' + fmt(epa.world_rank) + '. / ' + fmt(epa.world_team_count) + (epa.country_rank ? ' · ülkede ' + fmt(epa.country_rank) + '.' : '') + '</div>'
-      : '<div class="sub fx" style="margin-top:18px;opacity:.8">EPA sıralaması şu an alınamadı (Statbotics yanıt vermiyor).</div>') +
-    '<div class="kicker fx" style="margin-top:24px">2027 BIOCORE\'a kalan</div>' +
-    '<div class="count fx" id="cd"></div>'));
+  var top = pct != null ? Math.max(0.1, Math.round((100 - pct) * 10) / 10) : null;
+  cards.push(card(TH.gold, ["burst", "stripes"],
+    '<div class="kicker fx">' + yr + ' · REBUILT</div>' +
+    (top != null ? '<div class="mid fx">Dünyada en iyi</div><div class="big fx">%' + fmt(top) + '</div>' +
+      '<div class="sub fx">Statbotics EPA <b>' + fmt(epa.epa) + '</b> · dünya ' + fmt(epa.world_rank) + '. / ' + fmt(epa.world_team_count) + (epa.country_rank ? ' · ülkede <b>' + fmt(epa.country_rank) + '.</b>' : '') + '</div>' +
+      '<div class="meter fx"><i style="--w:' + Math.min(100, Math.max(2, pct)) + '%"></i></div>'
+      : '<div class="mid fx">FUEL topla, engelleri aş, tırman.</div><div class="sub fx" style="opacity:.85">EPA sıralaması şu an alınamadı (Statbotics yanıt vermiyor).</div>') +
+    '<div class="sub fx" style="font-size:14px;opacity:.85">REBUILT presented by Haas · 20 sn otonom + 2:20 teleop.</div>' +
+    '<div class="kicker fx" style="margin-top:20px;background:#0b0b12;color:var(--gold)">2027 BIOCORE\'a kalan</div>' +
+    '<div class="count fx" id="cd"></div>', "", "REBUILT → BIOCORE"));
   // 7 Afis
-  cards.push(card("linear-gradient(160deg,#111,#2b2b3a)", ["#f5b700", "#ff4d6d"],
-    '<div class="kicker fx" style="text-align:center">Senin Wrapped\'in</div>' +
+  cards.push(card(TH.dark, ["dots"],
+    '<div class="kicker fx" style="align-self:center">Senin Wrapped\'in</div>' +
     '<img class="poster fx" id="poster" alt="FRC Wrapped özet afişi">' +
     '<div class="cta fx"><button class="btn gold" id="dl">PNG olarak indir</button><button class="btn ghost" id="share">Paylaş</button><button class="btn" id="to-match">En uyumlu FRC üyeni gör 💛</button></div>', "final"));
   $("cards").innerHTML = cards.join("");
@@ -484,34 +572,48 @@ document.addEventListener("keydown", function (e) {
 
 // ---------- Afis (1080x1920 PNG) ----------
 var posterUrl = null;
-function renderPoster() {
+async function renderPoster() {
+  try { if (document.fonts) await Promise.race([Promise.all([document.fonts.load("900 80px Unbounded"), document.fonts.load("700 30px Inter")]), new Promise(function (r) { setTimeout(r, 1500); })]); } catch (e) {}
   var d = state.data, p = state.prefs, u = auth.currentUser, m = d.matches;
   var c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
   var g = c.getContext("2d");
-  var bg = g.createLinearGradient(0, 0, 1080, 1920); bg.addColorStop(0, "#1a1a2e"); bg.addColorStop(0.55, "#3a0d2e"); bg.addColorStop(1, "#f5b700");
-  g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
-  [["rgba(245,183,0,.35)", 900, 260, 360], ["rgba(255,77,109,.35)", 160, 1100, 420], ["rgba(29,185,84,.25)", 860, 1500, 300]].forEach(function (b) { var rg = g.createRadialGradient(b[1], b[2], 0, b[1], b[2], b[3]); rg.addColorStop(0, b[0]); rg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = rg; g.fillRect(0, 0, 1080, 1920); });
-  g.fillStyle = "#fff"; g.textBaseline = "top";
-  var F = "system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-  g.font = "800 40px " + F; g.fillText("FRC WRAPPED " + d.season, 80, 110);
-  g.font = "900 96px " + F; wrap(g, "#" + d.team.number + " " + (d.team.nickname || ""), 80, 180, 920, 104, 2);
+  var D = "Unbounded,system-ui,-apple-system,Segoe UI,Roboto,sans-serif", T = "Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+  g.fillStyle = "#0b0b12"; g.fillRect(0, 0, 1080, 1920);
+  // dekor: buyuk renkli daireler ve yildiz
+  [["#6d28d9", 980, 140, 420], ["#ff3d57", 60, 1560, 380], ["#1ed760", 1040, 1720, 260]].forEach(function (b) { g.fillStyle = b[0]; g.beginPath(); g.arc(b[1], b[2], b[3], 0, Math.PI * 2); g.fill(); });
+  g.save(); g.translate(930, 520); g.fillStyle = "#c6f432"; g.beginPath();
+  for (var k = 0; k < 16; k++) { var a = k * Math.PI / 8, r = k % 2 ? 46 : 110; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.restore();
+  g.textBaseline = "top";
+  // ust etiket
+  g.fillStyle = "#fff"; rr(g, 80, 100, 430, 70, 35); g.fill();
+  g.fillStyle = "#0b0b12"; g.font = "800 30px " + D; g.fillText("FRC WRAPPED " + d.season, 112, 120);
+  g.fillStyle = "#fff"; g.font = "900 100px " + D; wrap(g, "#" + d.team.number, 80, 220, 800, 110, 1);
+  g.font = "800 60px " + D; wrap(g, d.team.nickname || "", 80, 340, 820, 72, 2);
   var titles = TITLES[p.role], title = titles[hash(u.uid + p.season) % titles.length];
-  g.font = "700 46px " + F; g.fillStyle = "#f5b700"; g.fillText(title, 80, 420);
-  g.fillStyle = "rgba(255,255,255,.85)"; g.font = "600 38px " + F; g.fillText(((u.displayName || "").slice(0, 28) || "FRC üyesi") + " · " + ROLE_NAME[p.role], 80, 480);
+  g.font = "800 40px " + T; var tw = Math.min(900, g.measureText(title).width + 56);
+  g.fillStyle = "#c6f432"; rr(g, 80, 500, tw, 72, 36); g.fill();
+  g.fillStyle = "#0b0b12"; g.fillText(title, 108, 515);
+  g.fillStyle = "rgba(255,255,255,.8)"; g.font = "600 34px " + T; g.fillText(((u.displayName || "").slice(0, 28) || "FRC üyesi") + " · " + ROLE_NAME[p.role], 80, 600);
   var stats = [
-    [fmt(daysSince(p.start)), "gün FRC'de"], [fmt(m.played), "maç"],
-    [fmt(m.total_points), "toplam puan"], [fmt(m.high ? m.high.score : null), "sezon rekoru"],
-    ["%" + fmt(m.win_rate), "kazanma oranı"], [(STYLE[d.style.key] || STYLE.takim_oyuncusu)[0], "oyun tarzı"],
-    [d.nemesis ? "#" + d.nemesis.team : "–", "ezeli rakip"], [d.dream_partner ? "#" + d.dream_partner.team : "–", "rüya ittifak"]
+    [fmt(daysSince(p.start)), "gün FRC'de", "#1ed760"], [fmt(m.played), "maç", "#fff"],
+    [fmt(m.total_points), "toplam puan", "#ffd60a"], [fmt(m.high ? m.high.score : null), "sezon rekoru", "#ff9ff3"],
+    ["%" + fmt(m.win_rate), "kazanma oranı", "#fff"], [(STYLE[d.style.key] || STYLE.takim_oyuncusu)[0], "oyun tarzı", "#ff7a00"],
+    [d.nemesis ? "#" + d.nemesis.team : "–", "ezeli rakip", "#ff3d57"], [d.dream_partner ? "#" + d.dream_partner.team : "–", "rüya ittifak", "#c6f432"]
   ];
   stats.forEach(function (s, i) {
-    var x = 80 + (i % 2) * 470, y = 600 + Math.floor(i / 2) * 270;
-    g.fillStyle = "rgba(0,0,0,.28)"; rr(g, x, y, 450, 240, 34); g.fill();
-    g.fillStyle = "#fff"; g.font = "900 " + (String(s[0]).length > 9 ? 54 : 78) + "px " + F; wrap(g, String(s[0]), x + 34, y + 40, 390, 80, 2);
-    g.fillStyle = "rgba(255,255,255,.8)"; g.font = "600 34px " + F; g.fillText(s[1], x + 34, y + 176);
+    var x = 80 + (i % 2) * 470, y = 700 + Math.floor(i / 2) * 250;
+    g.save(); g.translate(x + 225, y + 110); g.rotate((i % 2 ? 1 : -1) * 0.018); g.translate(-225, -110);
+    g.fillStyle = "#000"; rr(g, 10, 10, 450, 220, 30); g.fill();
+    g.fillStyle = s[2]; rr(g, 0, 0, 450, 220, 30); g.fill();
+    g.fillStyle = "#0b0b12"; g.font = "900 " + (String(s[0]).length > 9 ? 44 : String(s[0]).length > 6 ? 58 : 72) + "px " + D; wrap(g, String(s[0]), 32, 34, 390, 64, 2);
+    g.font = "700 30px " + T; g.globalAlpha = .8; g.fillText(s[1], 32, 164); g.globalAlpha = 1;
+    g.restore();
   });
-  g.fillStyle = "#fff"; g.font = "700 34px " + F; g.fillText("bumpermedia.online/wrapped", 80, 1740);
-  g.fillStyle = "rgba(255,255,255,.75)"; g.font = "500 28px " + F; g.fillText("Powered by The Blue Alliance · EPA: Statbotics", 80, 1795);
+  // alt serit
+  g.save(); g.translate(540, 1745); g.rotate(-0.035); g.fillStyle = "#fff"; g.fillRect(-640, -38, 1280, 76);
+  g.fillStyle = "#0b0b12"; g.font = "900 32px " + D; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("BUMPERMEDIA.ONLINE/WRAPPED ✦ " + d.season + " ✦ FRC", 0, 2); g.restore();
+  g.textBaseline = "top"; g.textAlign = "left";
+  g.fillStyle = "rgba(255,255,255,.75)"; g.font = "500 26px " + T; g.fillText("Powered by The Blue Alliance · EPA: Statbotics", 80, 1830);
   c.toBlob(function (b) { if (!b) return; if (posterUrl) URL.revokeObjectURL(posterUrl); posterUrl = URL.createObjectURL(b); state.posterBlob = b; var im = $("poster"); if (im) im.src = posterUrl; }, "image/png");
 }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -575,14 +677,18 @@ async function openMatch() {
       return;
     }
     var top = list[0];
-    var ringBg = "conic-gradient(#f5b700 " + top.score * 3.6 + "deg, rgba(255,255,255,.12) 0)";
+    var ringBg = "conic-gradient(from -90deg,#c6f432,#ffc81e " + top.score * 1.8 + "deg,#ff5ac8 " + top.score * 3.6 + "deg,rgba(255,255,255,.1) 0)";
+    var AVC = ["#c6f432", "#ff5ac8", "#ffc81e", "#1ed760", "#ff7a00", "#9ec5ff"];
+    var av = function (nm, id, big) { var t = String(nm || "?").trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toLocaleUpperCase("tr"); return '<span class="av" style="background:' + AVC[hash(String(id)) % AVC.length] + '">' + esc(t) + '</span>'; };
+    var meName = u.displayName || (u.email || "").split("@")[0] || "Sen";
     body.innerHTML =
-      '<div class="match-hero"><div class="kicker">FRC Wrapped</div><h1 id="match-h">En uyumlu FRC üyen</h1>' +
-      '<div class="ring" style="background:' + ringBg + '"><div style="width:122px;height:122px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center">%' + top.score + '</div></div>' +
+      '<div class="match-hero"><div class="step">FRC Wrapped · Eşleşme</div><h1 id="match-h">En uyumlu <em>FRC üyen</em></h1>' +
+      '<div class="pair">' + av(meName, u.uid) + '<span class="heart" aria-hidden="true">💛</span>' + av(top.displayName, top.id) + '</div>' +
+      '<div class="ring" style="background:' + ringBg + '"><div>%' + top.score + '<small>uyum</small></div></div>' +
       '<h2>' + esc(top.displayName) + '</h2><p>' + esc(ROLE_NAME[top.role] || "") + ' · #' + esc(top.team) + (top.teamName ? " " + esc(top.teamName) : "") + (top.city ? " · " + esc(top.city) : "") + '</p></div>' +
       '<ul class="reasons">' + top.why.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + '</ul>' +
-      (list.length > 1 ? '<h2 style="margin-top:22px">Diğer uyumlu üyeler</h2>' + list.slice(1, 4).map(function (o) {
-        return '<div class="mcard"><span class="pct">%' + o.score + '</span><b>' + esc(o.displayName) + '</b><div class="meta">' + esc(ROLE_NAME[o.role] || "") + ' · #' + esc(o.team) + (o.teamName ? " " + esc(o.teamName) : "") + (o.city ? " · " + esc(o.city) : "") + '</div></div>';
+      (list.length > 1 ? '<h2 style="margin-top:24px">Diğer uyumlu üyeler</h2>' + list.slice(1, 4).map(function (o) {
+        return '<div class="mcard">' + av(o.displayName, o.id) + '<div class="info"><b>' + esc(o.displayName) + '</b><div class="meta">' + esc(ROLE_NAME[o.role] || "") + ' · #' + esc(o.team) + (o.teamName ? " " + esc(o.teamName) : "") + (o.city ? " · " + esc(o.city) : "") + '</div></div><span class="pct">%' + o.score + '</span></div>';
       }).join("") : "") +
       '<p class="small">Uyum; mevkilerin, takımlarınızın oyun tarzı, FRC deneyimi, konum ve farklı takımdan olma üzerinden hesaplanır. Sadece eşleşmelerde görünmeyi açan kullanıcılar listelenir.</p>';
   } catch (e) {
