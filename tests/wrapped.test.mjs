@@ -62,9 +62,9 @@ t("toplam/ortalama/en yüksek", m.total_points === 620 && m.avg_points === 155 &
 t("otonom puanı (2026 totalAutoPoints)", m.auto_points === 260, m.auto_points);
 t("2026 süreleri: 160 sn maç, 20 sn otonom", m.timing.total === 160 && m.timing.auto === 20 && m.minutes_on_field === 10.7 && m.minutes_auto === 1.3, m);
 t("ezeli rakip 254, adıyla", d.nemesis.team === 254 && d.nemesis.count === 3 && d.nemesis.nickname === "The Cheesy Poofs", d.nemesis);
-t("ezeli rakibe karşı oran", d.nemesis.wins === 1 && d.nemesis.losses === 1 && d.nemesis.ties === 1 && d.nemesis.win_rate === 33.3, d.nemesis);
-t("kader ortağı 1 (3 maç)", d.sidekick.team === 1 && d.sidekick.count === 3 && d.sidekick.nickname === "Juggernauts", d.sidekick);
-t("rüya partner: en az 2 maç, en yüksek oran (2: %100)", d.dream_partner.team === 2 && d.dream_partner.win_rate === 100, d.dream_partner);
+t("ezeli rakibe karşı oran ve skor farkı", d.nemesis.wins === 1 && d.nemesis.losses === 1 && d.nemesis.ties === 1 && d.nemesis.win_rate === 33.3 && d.nemesis.avg_margin === -13.3, d.nemesis);
+t("kader ortağı 1 (3 maç), birlikte ortalama", d.sidekick.team === 1 && d.sidekick.count === 3 && d.sidekick.nickname === "Juggernauts" && d.sidekick.avg_points === 136.7, d.sidekick);
+t("rüya partner: kader ortağından farklı, 2+ maç, en yüksek ortalama puan (2: 165)", d.dream_partner.team === 2 && d.dream_partner.avg_points === 165 && d.dream_partner.best_points === 210, d.dream_partner);
 t("oyun tarzı otonom (payı %41.9)", d.style.key === "otonom" && d.style.auto_share === 41.9, d.style);
 t("etkinlikler + sıralama", d.events.length === 2 && d.events[0].rank === 3 && d.events[0].playoff === "won");
 t("EPA dünya yüzdeliği ve ülke sırası", d.epa.world_percentile === 96.8 && d.epa.country_rank === 4, d.epa);

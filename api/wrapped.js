@@ -53,7 +53,10 @@ async function build(n, year) {
   // ---- Mac istatistikleri ----
   let w = 0, l = 0, t = 0, pts = 0, autoPts = 0, autoKnown = 0, high = null;
   const opp = new Map(), part = new Map();
-  const bump = (map, k, res) => { const e = map.get(k) || { team: T.num(k), count: 0, wins: 0, losses: 0, ties: 0 }; e.count++; e[res]++; map.set(k, e); };
+  const bump = (map, k, res, mine, theirs) => {
+    const e = map.get(k) || { team: T.num(k), count: 0, wins: 0, losses: 0, ties: 0, pts: 0, margin: 0, best: null };
+    e.count++; e[res]++; e.pts += mine; e.margin += mine - theirs; if (e.best == null || mine > e.best) e.best = mine; map.set(k, e);
+  };
   for (const m of matches) {
     const side = (m.alliances.red.team_keys || []).includes(key) ? "red" : "blue";
     const other = side === "red" ? "blue" : "red";
@@ -64,14 +67,20 @@ async function build(n, year) {
     if (!high || my.score > high.score) high = { score: my.score, match: m.key, event: m.event_key };
     const bd = m.score_breakdown && m.score_breakdown[side];
     if (bd && typeof (bd.autoPoints ?? bd.totalAutoPoints) === "number") { autoPts += bd.autoPoints ?? bd.totalAutoPoints; autoKnown++; }
-    for (const k of op.team_keys || []) bump(opp, k, res);
-    for (const k of my.team_keys || []) if (k !== key) bump(part, k, res);
+    for (const k of op.team_keys || []) bump(opp, k, res, my.score, op.score);
+    for (const k of my.team_keys || []) if (k !== key) bump(part, k, res, my.score, op.score);
   }
   const played = matches.length;
   const rate = (e) => (e.count ? Math.round((e.wins / e.count) * 1000) / 10 : null);
-  const top = (map) => [...map.values()].sort((a, b) => b.count - a.count || b.wins - a.wins)[0] || null;
-  const nemesis = top(opp), sidekick = top(part);
-  const dream = [...part.values()].filter((e) => e.count >= 2).sort((a, b) => b.wins / b.count - a.wins / a.count || b.count - a.count)[0] || sidekick;
+  // Ezeli rakip: en cok karsilasilan; esitlikte seni en cok yenen, sonra skor farki en kotu olan
+  const nemesis = [...opp.values()].sort((a, b) => b.count - a.count || b.losses - a.losses || a.margin / a.count - b.margin / b.count)[0] || null;
+  // Kader ortagi: en cok ayni ittifakta olunan; esitlikte daha fazla toplam puan
+  const sidekick = [...part.values()].sort((a, b) => b.count - a.count || b.pts - a.pts)[0] || null;
+  // Ruya partner: kader ortagindan farkli, birlikte ortalama ittifak puani en yuksek olan (mumkunse 2+ mac)
+  const others = [...part.values()].filter((e) => !sidekick || e.team !== sidekick.team);
+  const pool = others.filter((e) => e.count >= 2).length ? others.filter((e) => e.count >= 2) : others;
+  const dream = pool.sort((a, b) => b.pts / b.count - a.pts / a.count || b.count - a.count)[0] || sidekick;
+  const fin = (e) => e && Object.assign(e, { win_rate: rate(e), avg_points: r1(e.pts / e.count), avg_margin: r1(e.margin / e.count), best_points: e.best });
 
   // ---- OPR ve oyun tarzi (tahmini) ----
   const oprRows = [];
@@ -119,9 +128,9 @@ async function build(n, year) {
       timing: tm,
       minutes_on_field: r1((played * tm.total) / 60), minutes_auto: r1((played * tm.auto) / 60),
     },
-    nemesis: nemesis && Object.assign(nemesis, { win_rate: rate(nemesis) }),
-    sidekick: sidekick && Object.assign(sidekick, { win_rate: rate(sidekick) }),
-    dream_partner: dream && Object.assign({}, dream, { win_rate: rate(dream) }),
+    nemesis: fin(nemesis),
+    sidekick: fin(sidekick),
+    dream_partner: dream && fin(Object.assign({}, dream)),
     style: { key: style, auto_share: autoShare != null ? Math.round(autoShare * 1000) / 10 : null, opr_avg: r1(oprAvg), event_opr_median: r1(oprMed), estimated: true },
     epa: sy ? { epa: sy.epa, world_rank: sy.world_rank, world_team_count: sy.world_team_count, world_percentile: sy.world_percentile, country_rank: sy.country_rank } : null,
     sources: { tba: "ok", statbotics: sY.ok ? (sy ? "ok" : "no_data") : "error" },

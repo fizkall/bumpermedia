@@ -430,6 +430,26 @@ function card(th, decos, html, cls, marq) {
   var m = marq ? '<div class="marq" aria-hidden="true"><span>' + (esc(marq) + " ✦ ").repeat(12) + '</span></div>' : "";
   return '<section class="card' + (cls ? " " + cls : "") + '" style="' + vars + '">' + decos.map(function (k) { return DECO[k]; }).join("") + '<div class="body">' + html + '</div>' + m + '<div class="foot">FRC Wrapped · bumpermedia.online · Powered by The Blue Alliance</div></section>';
 }
+function rec(e) { return e.wins + "G " + e.losses + "M" + (e.ties ? " " + e.ties + "B" : ""); }
+function sgn(n) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + fmt(Math.abs(n)); }
+function nemText(e) {
+  var mg = e.avg_margin;
+  var head = e.count > 1 ? e.count + " kez karşı karşıya geldiniz, seri <b>" + rec(e) + "</b>. " : "Tek maçta karşılaştınız. ";
+  if (mg == null) return head;
+  if (mg <= -25) return head + "Ortalama skor farkı <b>" + sgn(mg) + "</b>: bu takım sizin kâbusunuz.";
+  if (mg < 0) return head + "Ortalama <b>" + sgn(mg) + "</b> puanla geride kaldınız. Rövanş zamanı.";
+  if (mg < 15) return head + "Ortalama fark sadece <b>" + sgn(mg) + "</b>. Her maç son saniyeye kadar gitti.";
+  return head + "Ortalama <b>" + sgn(mg) + "</b> puan öndeydiniz. Onlar için ezeli rakip sizsiniz.";
+}
+function sideText(e) {
+  var s = e.count > 1 ? "Aynı ittifakta " + e.count + " kez omuz omuza (" + rec(e) + "). " : "Bir maçta aynı ittifaktaydınız. ";
+  return s + "Birlikte ortalama <b>" + fmt(e.avg_points) + "</b> puan, en iyi maçınız <b>" + fmt(e.best_points) + "</b>.";
+}
+function dreamText(e, m) {
+  var diff = m.avg_points != null && e.avg_points != null ? Math.round((e.avg_points - m.avg_points) * 10) / 10 : null;
+  return (e.count > 1 ? e.count + " maçta" : "Tek maçta") + " birlikte ortalama <b>" + fmt(e.avg_points) + "</b> puan" +
+    (diff != null && diff > 0 ? ", sezon ortalamanızın <b>" + fmt(diff) + "</b> puan üstü. " : diff != null && diff < 0 ? ". Henüz potansiyelinizi göstermediniz. " : ". ");
+}
 function teamLink(x) { return x ? "#" + x.team + (x.nickname ? " " + esc(x.nickname) : "") : "–"; }
 
 function buildCards() {
@@ -485,10 +505,10 @@ function buildCards() {
     '<div class="kicker fx">Rakip & Ortak</div>' +
     '<div class="duo">' +
       '<div class="tile fx" style="color:#fff"><div class="tag">😈 Ezeli rakip</div>' +
-        (nm ? '<div class="nm">' + teamLink(nm) + '</div><p>' + (nm.count > 1 ? 'Karşı ittifakta ' + nm.count + ' kez karşılaştınız. Ona karşı galibiyet oranın <b>%' + fmt(nm.win_rate) + '</b>.' : 'Tek maçta karşılaştınız ve ' + (nm.wins ? '<b>sen kazandın</b>. O rövanşı bekliyor.' : nm.losses ? '<b>o kazandı</b>. Rövanş sende.' : '<b>berabere</b> kaldınız.')) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon rakip verisi yok.</p>') + '</div>' +
+        (nm ? '<div class="nm">' + teamLink(nm) + '</div><p>' + nemText(nm) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon rakip verisi yok.</p>') + '</div>' +
       '<div class="vs fx">&amp;</div>' +
       '<div class="tile t2 fx"><div class="tag">🤝 Kader ortağı</div>' +
-        (sk ? '<div class="nm">' + teamLink(sk) + '</div><p>' + (sk.count > 1 ? 'Aynı ittifakta ' + sk.count + ' kez omuz omuza. Birlikte <b>%' + fmt(sk.win_rate) + '</b> kazandınız.' : 'Bir maçta omuz omuza ' + (sk.wins ? 'çıktınız ve <b>kazandınız</b>.' : sk.losses ? 'çıktınız. Skor küstü ama ittifak sağlam.' : 'çıktınız, berabere kaldınız.')) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon ittifak verisi yok.</p>') + '</div>' +
+        (sk ? '<div class="nm">' + teamLink(sk) + '</div><p>' + sideText(sk) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon ittifak verisi yok.</p>') + '</div>' +
     '</div>', "", "EZELİ RAKİP · KADER ORTAĞI"));
   // 5 Ruya ittifak
   var dp = d.dream_partner;
@@ -496,7 +516,7 @@ function buildCards() {
     '<div class="kicker fx">Rüya İttifak</div>' +
     '<div class="duo">' +
       '<div class="tile fx"><div class="tag">💫 Rüya partnerin</div>' +
-        (dp ? '<div class="nm">' + teamLink(dp) + '</div><p>' + (dp.count > 1 ? dp.count + ' maçta birlikte, <b>%' + fmt(dp.win_rate) + '</b> galibiyet. ' : 'Birlikte oynadığınız maçı ' + (dp.wins ? '<b>kazandınız</b>. ' : 'oynadınız. ')) + esc(ROLE_PARTNER[role]) + '</p>' : '<div class="nm">Henüz yok</div><p>Rüya partner için yeterli maç yok.</p>') + '</div>' +
+        (dp ? '<div class="nm">' + teamLink(dp) + '</div><p>' + dreamText(dp, m) + esc(ROLE_PARTNER[role]) + '</p>' : '<div class="nm">Henüz yok</div><p>Rüya partner için yeterli maç yok.</p>') + '</div>' +
       '<div class="tile t2 fx" style="margin-top:6px"><div class="tag">🎮 Oyun tarzınız (tahmini)</div><div class="nm">' + esc(style[0]) + '</div><p>' + esc(style[1]) + (d.style.auto_share != null ? ' Otonom payı <b>%' + fmt(d.style.auto_share) + '</b>.' : '') + '</p></div>' +
     '</div>', "", "RÜYA İTTİFAK"));
   // 6 REBUILT & BIOCORE
