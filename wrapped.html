@@ -304,6 +304,32 @@ function geoRefine() {
 firebase.initializeApp({ apiKey: "AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I", authDomain: "bumpermediaapi.firebaseapp.com", projectId: "bumpermediaapi", appId: "1:497666236805:web:b48513b977523f2138a4ec" });
 var auth = firebase.auth(), db = firebase.firestore();
 
+// ---------- Istatistik (admin panelinde gorunur; kisisel veri yok, sadece sayac) ----------
+var SRC = (function () {
+  var q = (new URLSearchParams(location.search).get("src") || "").toLowerCase();
+  if (q === "story" || q === "promo" || q === "notif") return q;
+  if (/instagram\.com/i.test(document.referrer || "")) return "story";
+  return "other";
+})();
+function day() { return new Date().toISOString().slice(0, 10); }
+function stat(k, once) {
+  try {
+    if (once) { var sk = "frcw-st-" + k; if (once === "device" ? localStorage.getItem(sk) : sessionStorage.getItem(sk)) return; (once === "device" ? localStorage : sessionStorage).setItem(sk, "1"); }
+    var o = {}; o[k] = firebase.firestore.FieldValue.increment(1);
+    db.collection("wrapped_stats").doc(day()).set(o, { merge: true }).catch(function () {});
+  } catch (e) {}
+}
+stat("page", "session"); stat("visitor", "device"); stat("src_" + SRC, "session");
+async function recordRun() {
+  try {
+    var u = auth.currentUser, p = state.prefs, now = Date.now();
+    var ref = db.collection("wrapped_runs").doc(u.uid), snap = await ref.get();
+    var base = { displayName: String(u.displayName || (u.email || "").split("@")[0] || "").slice(0, 60), team: Number(p.team), role: p.role, lang: LANG, src: SRC, season: Number(p.season), last: now };
+    if (snap.exists) { var d = snap.data(); await ref.set(Object.assign(base, { count: (d.count || 0) + 1, first: d.first })); }
+    else { await ref.set(Object.assign(base, { count: 1, first: now, last: now })); stat("creator"); }
+  } catch (e) {}
+}
+
 var ROLE_KEYS = ["yazilim", "mekanik", "elektronik", "pr", "drive", "kaptan"];
 function RN(k) { return (DICT.roles && DICT.roles[k]) || I.dict.en.roles[k] || k; }
 var KEY = "frcw-prefs";
@@ -368,6 +394,7 @@ $("logout").onclick = function () { auth.signOut(); };
 auth.onAuthStateChanged(function (u) {
   if (!u) { closeStory(); show("s-auth"); return; }
   $("who-name").textContent = u.displayName || u.email || "";
+  stat("login", "session");
   loadPrefs(); show("s-setup");
 });
 
@@ -431,6 +458,7 @@ $("go").onclick = async function () {
   try {
     state.data = await api({ team: n, year: season });
     saveProfile().catch(function () {});
+    stat("created"); recordRun();
     openStory();
   } catch (e) { show("s-setup"); err.textContent = e.message; }
 };
@@ -593,9 +621,9 @@ function buildCards() {
     '<div class="cta fx"><button class="btn gold" id="dl">' + tr("dl") + '</button><button class="btn ghost" id="share">' + tr("share") + '</button><button class="btn" id="to-match">' + tr("to_match") + '</button></div>', "final"));
   $("cards").innerHTML = cards.join("");
   $("bars").innerHTML = cards.map(function () { return "<div><i></i></div>"; }).join("");
-  $("dl").onclick = function (e) { e.stopPropagation(); download(); };
-  $("share").onclick = function (e) { e.stopPropagation(); share(); };
-  $("to-match").onclick = function (e) { e.stopPropagation(); closeStory(); openMatch(); };
+  $("dl").onclick = function (e) { e.stopPropagation(); stat("download"); download(); };
+  $("share").onclick = function (e) { e.stopPropagation(); stat("share"); share(); };
+  $("to-match").onclick = function (e) { e.stopPropagation(); stat("match", "session"); closeStory(); openMatch(); };
   renderPoster();
 }
 
