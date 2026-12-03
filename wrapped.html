@@ -192,6 +192,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
     <h1 id="auth-h" data-ih="auth_h"></h1>
     <p data-i="auth_p"></p>
     <button class="btn" id="g-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"/></svg> <span data-i="google"></span></button>
+    <button class="btn ghost" id="anon-btn" type="button" data-i="anon" style="margin-top:10px"></button>
     <div class="sep" data-i="or_email"></div>
     <form id="e-form" novalidate>
       <input id="e-mail" type="email" autocomplete="email" data-ip="email" data-ia="email" required>
@@ -324,7 +325,7 @@ async function recordRun() {
   try {
     var u = auth.currentUser, p = state.prefs, now = Date.now();
     var ref = db.collection("wrapped_runs").doc(u.uid), snap = await ref.get();
-    var base = { displayName: String(u.displayName || (u.email || "").split("@")[0] || "").slice(0, 60), team: Number(p.team), role: p.role, lang: LANG, src: SRC, season: Number(p.season), last: now };
+    var base = { displayName: u.isAnonymous ? "Anonim" : String(u.displayName || (u.email || "").split("@")[0] || "").slice(0, 60), team: Number(p.team), role: p.role, lang: LANG, src: SRC, season: Number(p.season), last: now };
     if (snap.exists) { var d = snap.data(); await ref.set(Object.assign(base, { count: (d.count || 0) + 1, first: d.first })); }
     else { await ref.set(Object.assign(base, { count: 1, first: now, last: now })); stat("creator"); }
   } catch (e) {}
@@ -372,7 +373,15 @@ function aerr(e) {
   }[c];
   return m === "" ? "" : m ? t(m) : t("e_generic", { m: (e && e.message) || e });
 }
-$("g-btn").onclick = function () { $("auth-err").textContent = ""; auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function (e) { $("auth-err").textContent = aerr(e); }); };
+// Hesapli girisler kalici; anonim giris sadece bu sekmenin hafizasinda (ana sitede "girisli" gorunmesin).
+function persist(on) { return auth.setPersistence(on ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.NONE).catch(function () {}); }
+$("anon-btn").onclick = function () {
+  $("auth-err").style.color = ""; $("auth-err").textContent = "";
+  persist(false).then(function () { return auth.signInAnonymously(); }).catch(function (e) {
+    $("auth-err").textContent = e && e.code === "auth/operation-not-allowed" ? t("anon_off") : aerr(e);
+  });
+};
+$("g-btn").onclick = function () { $("auth-err").textContent = ""; persist(true); auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function (e) { $("auth-err").textContent = aerr(e); }); };
 $("e-toggle").onclick = function () { signup = !signup; applyStatic(); $("e-pass").autocomplete = signup ? "new-password" : "current-password"; };
 $("e-reset").onclick = function () {
   var m = $("e-mail").value.trim(); if (!m) { $("auth-err").textContent = t("e_need_email"); return; }
@@ -381,7 +390,7 @@ $("e-reset").onclick = function () {
 $("e-form").onsubmit = function (ev) {
   ev.preventDefault(); $("auth-err").style.color = ""; $("auth-err").textContent = "";
   var m = $("e-mail").value.trim(), p = $("e-pass").value;
-  var job = signup ? auth.createUserWithEmailAndPassword(m, p).then(function (c) { return c.user.sendEmailVerification().catch(function () {}); }) : auth.signInWithEmailAndPassword(m, p);
+  var job = persist(true).then(function () { return signup ? auth.createUserWithEmailAndPassword(m, p).then(function (c) { return c.user.sendEmailVerification().catch(function () {}); }) : auth.signInWithEmailAndPassword(m, p); });
   job.catch(function (e) { $("auth-err").textContent = aerr(e); });
 };
 $("logout").onclick = function () { auth.signOut(); };
@@ -393,8 +402,9 @@ $("logout").onclick = function () { auth.signOut(); };
 })();
 auth.onAuthStateChanged(function (u) {
   if (!u) { closeStory(); show("s-auth"); return; }
-  $("who-name").textContent = u.displayName || u.email || "";
-  stat("login", "session");
+  $("who-name").textContent = u.isAnonymous ? t("anon_name") : (u.displayName || u.email || "");
+  $("f-public").closest("label").style.display = u.isAnonymous ? "none" : "";
+  stat(u.isAnonymous ? "anon" : "login", "session");
   loadPrefs(); show("s-setup");
 });
 
@@ -467,6 +477,7 @@ $("go").onclick = async function () {
 async function saveProfile() {
   var u = auth.currentUser, p = state.prefs, d = state.data;
   var ref = db.collection("wrapped_profiles").doc(u.uid);
+  if (u.isAnonymous) return;
   if (!p.public) return ref.delete().catch(function () {});
   return ref.set({
     displayName: String(u.displayName || (u.email || "").split("@")[0] || t("member")).slice(0, 60),
@@ -794,7 +805,7 @@ async function openMatch() {
     snap.forEach(function (doc) { if (doc.id !== u.uid) { var o = doc.data(); var c = compat(me, o); list.push(Object.assign({ id: doc.id }, o, c)); } });
     list.sort(function (a, b) { return b.score - a.score; });
     if (!list.length) {
-      body.innerHTML = '<div class="match-hero"><h1 id="match-h">' + t("m_h") + '</h1><p>' + t("m_empty") + '</p>' + (p.public ? "" : '<p>' + t("m_hidden") + '</p>') + '</div>' + simHTML();
+      body.innerHTML = '<div class="match-hero"><h1 id="match-h">' + t("m_h") + '</h1><p>' + t("m_empty") + '</p>' + (auth.currentUser.isAnonymous ? '<p>' + t("m_anon") + '</p>' : p.public ? "" : '<p>' + t("m_hidden") + '</p>') + '</div>' + simHTML();
       return;
     }
     var top = list[0];

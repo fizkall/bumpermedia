@@ -509,7 +509,8 @@ service cloud.firestore {
     match /wrapped_profiles/{uid} {
       allow read: if signedIn();
       allow delete: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid
+      // Anonim (girissiz) Wrapped kullanicilari eslesmelerde gorunmez; sadece okur.
+      allow create, update: if signedIn() && me() == uid && request.auth.token.firebase.sign_in_provider != 'anonymous'
         && data().keys().hasOnly(['displayName', 'team', 'teamName', 'role', 'style', 'startYear', 'city', 'country', 'updatedAt'])
         && data().displayName is string && data().displayName.size() <= 60
         && data().team is int && data().team > 0 && data().team < 100000
@@ -522,7 +523,7 @@ service cloud.firestore {
 
     // FRC Wrapped istatistikleri (gunluk sayaclar). Herkes (girissiz dahil) tek seferde yalnizca TEK bir
     // sayaci 1 artirabilir; azaltma, silme, baska alan yazma yok. Sadece admin okur.
-    function wsKeys() { return ['page', 'visitor', 'src_story', 'src_promo', 'src_notif', 'src_other', 'promo_seen', 'login', 'created', 'creator', 'download', 'share', 'match']; }
+    function wsKeys() { return ['page', 'visitor', 'src_story', 'src_promo', 'src_notif', 'src_other', 'promo_seen', 'login', 'anon', 'created', 'creator', 'download', 'share', 'match']; }
     function wsStep(k) { return data().get(k, 0) == resource.data.get(k, 0) || data().get(k, 0) == resource.data.get(k, 0) + 1; }
     match /wrapped_stats/{day} {
       allow read: if isAdmin();
@@ -530,7 +531,7 @@ service cloud.firestore {
         && data().keys().hasOnly(wsKeys()) && data().keys().size() == 1 && data().values().hasOnly([1]);
       allow update: if changedKeys().hasOnly(wsKeys()) && changedKeys().size() == 1
         && wsStep('page') && wsStep('visitor') && wsStep('src_story') && wsStep('src_promo') && wsStep('src_notif') && wsStep('src_other')
-        && wsStep('promo_seen') && wsStep('login') && wsStep('created') && wsStep('creator') && wsStep('download') && wsStep('share') && wsStep('match');
+        && wsStep('promo_seen') && wsStep('login') && wsStep('anon') && wsStep('created') && wsStep('creator') && wsStep('download') && wsStep('share') && wsStep('match');
       allow delete: if isAdmin();
     }
 
