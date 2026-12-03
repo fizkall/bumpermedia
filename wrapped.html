@@ -59,6 +59,9 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 .who{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mu);margin-bottom:16px}
 .step{font:800 11px var(--D);letter-spacing:.16em;text-transform:uppercase;color:var(--lime);margin-bottom:8px}
 
+.langsel{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:8;min-height:36px;width:auto;padding:0 10px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(0,0,0,.45);backdrop-filter:blur(8px)}
+#story.on~.langsel,body.story .langsel{display:none}
+.screen{padding-top:64px}
 /* Giris vitrini */
 .peek{position:relative;height:150px;margin:-4px 0 18px}
 .peek div{position:absolute;width:38%;height:132px;border-radius:18px;padding:14px;color:#0b0b12;box-shadow:4px 4px 0 #000;border:2px solid #000;animation:bob 4s ease-in-out infinite alternate}
@@ -163,21 +166,23 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 </head>
 <body>
 
+<select class="langsel" id="lang" data-ia="lang"></select>
+
 <!-- 1) Giris -->
 <section class="screen" id="s-auth" aria-labelledby="auth-h">
   <div class="panel">
     <div class="brand"><i aria-hidden="true"></i>FRC Wrapped</div>
-    <div class="peek" aria-hidden="true"><div><b>823</b><span>gündür FRC'de</span></div><div><b>%71</b><span>galibiyet oranı</span></div><div><b>#254</b><span>ezeli rakibin</span></div></div>
-    <h1 id="auth-h">Sezonun, <em>tek kaydırmada.</em></h1>
-    <p>Maçların, puanların, ezeli rakibin, rüya ittifakın ve sana en uyumlu FRC üyesi. Bumper Media hesabınla giriş yap.</p>
-    <button class="btn" id="g-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"/></svg> Google ile devam et</button>
-    <div class="sep">ya da e-posta ile</div>
+    <div class="peek" aria-hidden="true"><div><b>823</b><span data-i="peek1"></span></div><div><b id="peek-pct">%71</b><span data-i="peek2"></span></div><div><b>#254</b><span data-i="peek3"></span></div></div>
+    <h1 id="auth-h" data-ih="auth_h"></h1>
+    <p data-i="auth_p"></p>
+    <button class="btn" id="g-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"/></svg> <span data-i="google"></span></button>
+    <div class="sep" data-i="or_email"></div>
     <form id="e-form" novalidate>
-      <input id="e-mail" type="email" autocomplete="email" placeholder="E-posta" aria-label="E-posta" required>
-      <input id="e-pass" type="password" autocomplete="current-password" placeholder="Şifre" aria-label="Şifre" required style="margin-top:10px">
-      <button class="btn ghost" type="submit" id="e-btn">Giriş yap</button>
+      <input id="e-mail" type="email" autocomplete="email" data-ip="email" data-ia="email" required>
+      <input id="e-pass" type="password" autocomplete="current-password" data-ip="password" data-ia="password" required style="margin-top:10px">
+      <button class="btn ghost" type="submit" id="e-btn"></button>
     </form>
-    <div class="small"><button class="link" id="e-toggle">Hesabın yok mu? Kayıt ol</button> · <button class="link" id="e-reset">Şifremi unuttum</button></div>
+    <div class="small"><button class="link" id="e-toggle"></button> · <button class="link" id="e-reset" data-i="forgot"></button></div>
     <div class="err" id="auth-err" role="alert"></div>
   </div>
 </section>
@@ -185,24 +190,24 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 <!-- 2) Bilgiler -->
 <section class="screen" id="s-setup" aria-labelledby="setup-h">
   <div class="panel">
-    <div class="who"><span id="who-name"></span><button class="link" id="logout">Çıkış</button></div>
-    <div class="step">Adım 1 / 1</div>
-    <h1 id="setup-h">Seni <em>tanıyalım</em></h1>
-    <label for="f-team">Takım numaran</label>
-    <input id="f-team" inputmode="numeric" maxlength="5" placeholder="örn. 6429" autocomplete="off">
+    <div class="who"><span id="who-name"></span><button class="link" id="logout" data-i="logout"></button></div>
+    <div class="step" data-i="step"></div>
+    <h1 id="setup-h" data-ih="setup_h"></h1>
+    <label for="f-team" data-i="team_l"></label>
+    <input id="f-team" inputmode="numeric" maxlength="5" data-ip="team_ph" autocomplete="off">
     <div class="hint" id="team-hint" aria-live="polite"></div>
-    <label id="role-l">Mevkin</label>
+    <label id="role-l" data-i="role_l"></label>
     <div class="chips" role="group" aria-labelledby="role-l" id="roles"></div>
     <div class="row">
-      <div><label for="f-start">FRC'ye başladığın ay</label><input id="f-start" type="month" min="1992-01"></div>
-      <div><label for="f-season">Sezon</label><select id="f-season"></select></div>
+      <div><label for="f-start" data-i="start_l"></label><input id="f-start" type="month" min="1992-01"></div>
+      <div><label for="f-season" data-i="season_l"></label><select id="f-season"></select></div>
     </div>
-    <label for="f-hours">Haftada kaç saat atölyedesin? (isteğe bağlı)</label>
-    <input id="f-hours" type="number" inputmode="numeric" min="0" max="80" placeholder="örn. 12">
-    <label class="check"><input type="checkbox" id="f-public" checked><span>"En uyumlu FRC üyesi" eşleşmelerinde görün. Adın, takımın, mevkin ve şehrin diğer Bumper Media kullanıcılarına görünür. İstediğin zaman kapatabilirsin.</span></label>
-    <button class="btn gold" id="go">Wrapped'imi oluştur ✨</button>
+    <label for="f-hours" data-i="hours_l"></label>
+    <input id="f-hours" type="number" inputmode="numeric" min="0" max="80" data-ip="hours_ph">
+    <label class="check"><input type="checkbox" id="f-public" checked><span data-i="public_l"></span></label>
+    <button class="btn gold" id="go" data-i="go"></button>
     <div class="err" id="setup-err" role="alert"></div>
-    <p class="small">Takım verileri: <a href="https://www.thebluealliance.com" target="_blank" rel="noopener">Powered by The Blue Alliance</a> · EPA: <a href="https://www.statbotics.io" target="_blank" rel="noopener">Statbotics</a></p>
+    <p class="small"><span data-i="data_l"></span> <a href="https://www.thebluealliance.com" target="_blank" rel="noopener">Powered by The Blue Alliance</a> · EPA: <a href="https://www.statbotics.io" target="_blank" rel="noopener">Statbotics</a></p>
   </div>
 </section>
 
@@ -210,17 +215,17 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 <section class="screen" id="s-load" aria-live="polite">
   <div class="panel loader">
     <div class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-    <h2>Sezonun mikslendi…</h2>
-    <p id="load-msg">Maçlar sayılıyor, rakipler bulunuyor.</p>
+    <h2 data-i="load_h"></h2>
+    <p id="load-msg" data-i="load_p"></p>
   </div>
 </section>
 
 <!-- 4) Hikaye -->
-<div id="story" role="region" aria-label="FRC Wrapped kartları" aria-roledescription="hikaye">
+<div id="story" role="region" data-ia="story_aria" aria-roledescription="story">
   <div class="bars" id="bars"></div>
   <div class="topbtns">
-    <button class="ib" id="mute" aria-label="Müziği kapat">🔊</button>
-    <button class="ib" id="close" aria-label="Kapat">✕</button>
+    <button class="ib" id="mute">🔊</button>
+    <button class="ib" id="close" data-ia="close">✕</button>
   </div>
   <div class="tapzone l" id="tz-l" aria-hidden="true"></div>
   <div class="tapzone r" id="tz-r" aria-hidden="true"></div>
@@ -230,11 +235,12 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 <!-- 5) En uyumlu uye -->
 <section class="screen" id="s-match" aria-labelledby="match-h">
   <div class="panel">
-    <div class="who"><button class="link" id="m-back">← Wrapped'e dön</button><button class="link" id="m-edit">Bilgilerimi düzenle</button></div>
+    <div class="who"><button class="link" id="m-back" data-i="back"></button><button class="link" id="m-edit" data-i="edit"></button></div>
     <div id="match-body"></div>
   </div>
 </section>
 
+<script src="/wrapped-i18n.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
@@ -243,41 +249,53 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 "use strict";
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-var fmt = function (n) { return n == null ? "–" : Number(n).toLocaleString("tr-TR"); };
+var I = window.WR_I18N, LANG = "en", LOC = "en-US", DICT = I.dict.en;
+var fmt = function (n) { return n == null ? "–" : Number(n).toLocaleString(LOC, { maximumFractionDigits: 1 }); };
+var pct = function (n) { return n == null ? "–" : new Intl.NumberFormat(LOC, { style: "percent", maximumFractionDigits: 1 }).format(Number(n) / 100); };
+function t(key, vars) {
+  var v = DICT[key] != null ? DICT[key] : I.dict.en[key] != null ? I.dict.en[key] : I.dict.tr[key];
+  if (v == null) return key;
+  return vars ? String(v).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; }) : v;
+}
+function pickLang() {
+  var c = [new URLSearchParams(location.search).get("lang")];
+  try { c.push(localStorage.getItem("frcw-lang")); } catch (e) {}
+  c = c.concat(navigator.languages || [navigator.language || ""]);
+  for (var i = 0; i < c.length; i++) { if (!c[i]) continue; var k = String(c[i]).toLowerCase().split("-")[0]; if (k === "iw") k = "he"; if (I.dict[k]) return k; }
+  return "en";
+}
 
 firebase.initializeApp({ apiKey: "AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I", authDomain: "bumpermediaapi.firebaseapp.com", projectId: "bumpermediaapi", appId: "1:497666236805:web:b48513b977523f2138a4ec" });
 var auth = firebase.auth(), db = firebase.firestore();
 
-var ROLES = [
-  ["yazilim", "Yazılım"], ["mekanik", "Mekanik"], ["elektronik", "Elektronik"],
-  ["pr", "PR / Sponsorluk"], ["drive", "Drive Team"], ["kaptan", "Kaptan"]
-];
-var ROLE_NAME = {}; ROLES.forEach(function (r) { ROLE_NAME[r[0]] = r[1]; });
-var TITLES = {
-  yazilim: ["03:00 Kod Savaşçısı", "Otonom Fısıldayıcısı", "Merge Conflict Avcısı"],
-  mekanik: ["Cırt Kelepçe Bükücü", "Alüminyum Heykeltıraşı", "Matkap Ucu Koleksiyoncusu"],
-  elektronik: ["Kablo Spagettisi Şefi", "CAN Bus Kaptanı", "Sigorta Atma Uzmanı"],
-  pr: ["Sponsor Mıknatısı", "Story Ustası", "Logo Yerleştirme Sanatçısı"],
-  drive: ["Joystick Virtüözü", "Son Saniye Tırmanıcısı", "Sahanın Gözü"],
-  kaptan: ["Pit Kaosu Yöneticisi", "Strateji Beyni", "Takımın Pusulası"]
-};
-var STYLE = {
-  skorer: ["Skor Makinesi", "Robotunuz sahanın en tehlikeli silahlarından biri: OPR'ı etkinlik ortalamasının belirgin şekilde üstünde."],
-  savunma: ["Savunma Duvarı", "Rakipleriniz sizinle karşılaşınca daha az puan buluyor: DPR'ınız etkinlik ortalamasının altında."],
-  otonom: ["Otonom Ustası", "Puanlarınızın büyük kısmını daha sürücüler dokunmadan topluyorsunuz."],
-  takim_oyuncusu: ["Takım Oyuncusu", "Her ittifaka uyum sağlayan, dengeli bir robot ve takım."]
-};
-var ROLE_PARTNER = {
-  yazilim: "Otonom rotaların en iyi onların stratejisiyle birleşiyor.",
-  mekanik: "Sizin mekanizmalar ile onların oyun planı aynı dili konuşuyor.",
-  elektronik: "Sahada kimse sigorta attırmadı; elektronik huzur içindeydi.",
-  pr: "Bu ittifakın hikâyesi Instagram'a yakışır.",
-  drive: "Sürücü koltuğunda en rahat ettiğin ittifak ortağı.",
-  kaptan: "Strateji toplantısı en kısa sürenler bunlar oldu."
-};
+var ROLE_KEYS = ["yazilim", "mekanik", "elektronik", "pr", "drive", "kaptan"];
+function RN(k) { return (DICT.roles && DICT.roles[k]) || I.dict.en.roles[k] || k; }
 var KEY = "frcw-prefs";
 var state = { role: null, data: null, prefs: {}, idx: 0, timer: null, muted: false };
 
+window.__wrT = t;
+function applyStatic() {
+  var all = function (sel, f) { [].forEach.call(document.querySelectorAll(sel), f); };
+  all("[data-i]", function (e) { e.textContent = t(e.dataset.i); });
+  all("[data-ih]", function (e) { e.innerHTML = t(e.dataset.ih); });
+  all("[data-ip]", function (e) { e.placeholder = t(e.dataset.ip); });
+  all("[data-ia]", function (e) { e.setAttribute("aria-label", t(e.dataset.ia)); });
+  all(".chip", function (b) { b.textContent = RN(b.dataset.role); });
+  $("peek-pct").textContent = pct(71);
+  $("e-btn").textContent = t(signup ? "signup" : "login");
+  $("e-toggle").textContent = t(signup ? "to_login" : "to_signup");
+  $("mute").setAttribute("aria-label", t(state.muted ? "unmute" : "mute"));
+}
+function setLang(k) {
+  var row = I.langs.filter(function (x) { return x[0] === k; })[0] || I.langs[1];
+  LANG = row[0]; LOC = row[2]; DICT = I.dict[LANG];
+  document.documentElement.lang = LANG; document.documentElement.dir = row[3];
+  $("lang").value = LANG;
+  try { localStorage.setItem("frcw-lang", LANG); } catch (e) {}
+  applyStatic();
+  if (state.data && $("story").classList.contains("on")) { var i = state.idx; buildCards(); go(i); }
+  if ($("s-match").classList.contains("on") && state.data) openMatch();
+}
 function show(id) { ["s-auth", "s-setup", "s-load", "s-match"].forEach(function (x) { $(x).classList.toggle("on", x === id); }); }
 function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
@@ -285,18 +303,18 @@ function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s
 var signup = false;
 function aerr(e) {
   var c = (e && e.code) || "";
-  return ({
-    "auth/invalid-credential": "E-posta ya da şifre hatalı.", "auth/wrong-password": "E-posta ya da şifre hatalı.", "auth/user-not-found": "E-posta ya da şifre hatalı.",
-    "auth/invalid-login-credentials": "E-posta ya da şifre hatalı.", "auth/email-already-in-use": "Bu e-posta zaten kayıtlı; giriş yap.",
-    "auth/weak-password": "Şifre en az 6 karakter olmalı.", "auth/invalid-email": "Geçerli bir e-posta yaz.", "auth/too-many-requests": "Çok fazla deneme; biraz bekle.",
-    "auth/popup-blocked": "Açılır pencere engellendi; tarayıcında izin ver.", "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": ""
-  })[c] ?? ("Giriş yapılamadı: " + ((e && e.message) || e));
+  var m = {
+    "auth/invalid-credential": "e_cred", "auth/wrong-password": "e_cred", "auth/user-not-found": "e_cred", "auth/invalid-login-credentials": "e_cred",
+    "auth/email-already-in-use": "e_inuse", "auth/weak-password": "e_weak", "auth/invalid-email": "e_email", "auth/too-many-requests": "e_many",
+    "auth/popup-blocked": "e_popup", "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": ""
+  }[c];
+  return m === "" ? "" : m ? t(m) : t("e_generic", { m: (e && e.message) || e });
 }
 $("g-btn").onclick = function () { $("auth-err").textContent = ""; auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function (e) { $("auth-err").textContent = aerr(e); }); };
-$("e-toggle").onclick = function () { signup = !signup; $("e-btn").textContent = signup ? "Kayıt ol" : "Giriş yap"; this.textContent = signup ? "Hesabın var mı? Giriş yap" : "Hesabın yok mu? Kayıt ol"; $("e-pass").autocomplete = signup ? "new-password" : "current-password"; };
+$("e-toggle").onclick = function () { signup = !signup; applyStatic(); $("e-pass").autocomplete = signup ? "new-password" : "current-password"; };
 $("e-reset").onclick = function () {
-  var m = $("e-mail").value.trim(); if (!m) { $("auth-err").textContent = "Önce e-postanı yaz."; return; }
-  auth.sendPasswordResetEmail(m).then(function () { $("auth-err").style.color = "#7ee0a1"; $("auth-err").textContent = "Şifre sıfırlama bağlantısı gönderildi."; }).catch(function (e) { $("auth-err").textContent = aerr(e); });
+  var m = $("e-mail").value.trim(); if (!m) { $("auth-err").textContent = t("e_need_email"); return; }
+  auth.sendPasswordResetEmail(m).then(function () { $("auth-err").style.color = "#7ee0a1"; $("auth-err").textContent = t("reset_sent"); }).catch(function (e) { $("auth-err").textContent = aerr(e); });
 };
 $("e-form").onsubmit = function (ev) {
   ev.preventDefault(); $("auth-err").style.color = ""; $("auth-err").textContent = "";
@@ -306,6 +324,11 @@ $("e-form").onsubmit = function (ev) {
 };
 $("logout").onclick = function () { auth.signOut(); };
 
+(function () {
+  var sel = $("lang");
+  I.langs.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
+  sel.onchange = function () { setLang(sel.value); };
+})();
 auth.onAuthStateChanged(function (u) {
   if (!u) { closeStory(); show("s-auth"); return; }
   $("who-name").textContent = u.displayName || u.email || "";
@@ -315,14 +338,15 @@ auth.onAuthStateChanged(function (u) {
 // ---------- Form ----------
 (function () {
   var r = $("roles");
-  ROLES.forEach(function (x) {
-    var b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = x[1]; b.dataset.role = x[0]; b.setAttribute("aria-pressed", "false");
-    b.onclick = function () { state.role = x[0]; [].forEach.call(r.children, function (c) { c.setAttribute("aria-pressed", String(c === b)); }); };
+  ROLE_KEYS.forEach(function (x) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.role = x; b.setAttribute("aria-pressed", "false");
+    b.onclick = function () { state.role = x; [].forEach.call(r.children, function (c) { c.setAttribute("aria-pressed", String(c === b)); }); };
     r.appendChild(b);
   });
   var s = $("f-season");
   [2026, 2025, 2024, 2023].forEach(function (y) { var o = document.createElement("option"); o.value = y; o.textContent = String(y); s.appendChild(o); });
   $("f-start").max = new Date().toISOString().slice(0, 7);
+  setLang(pickLang());
 })();
 function loadPrefs() {
   try { state.prefs = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state.prefs = {}; }
@@ -338,7 +362,7 @@ async function api(params) {
   var tok = await auth.currentUser.getIdToken();
   var r = await fetch("/api/wrapped?" + new URLSearchParams(params), { headers: { Authorization: "Bearer " + tok } });
   var j = await r.json().catch(function () { return {}; });
-  if (!r.ok) throw new Error(j.error || ("Sunucu hatası (" + r.status + ")"));
+  if (!r.ok) throw new Error(r.status === 404 ? t("e404", { n: String(params.team) }) : t({ 400: "e400", 401: "e401", 429: "e429", 503: "e503" }[r.status] || "e500"));
   return j;
 }
 var lt = null, teamInfo = null;
@@ -347,7 +371,7 @@ function lookup() {
   var n = $("f-team").value.replace(/\D/g, ""); $("team-hint").textContent = "";
   if (!n) return;
   lt = setTimeout(async function () {
-    $("team-hint").textContent = "Takım aranıyor…";
+    $("team-hint").textContent = t("searching");
     try { var j = await api({ team: n, lite: 1 }); teamInfo = j.team; $("team-hint").textContent = "✓ " + j.team.number + " · " + (j.team.nickname || "") + (j.team.city ? " · " + j.team.city : "") + (j.team.country ? ", " + j.team.country : ""); }
     catch (e) { $("team-hint").textContent = e.message; }
   }, 450);
@@ -357,10 +381,10 @@ $("f-team").addEventListener("input", lookup);
 $("go").onclick = async function () {
   var err = $("setup-err"); err.textContent = "";
   var n = $("f-team").value.replace(/\D/g, "");
-  if (!n) return void (err.textContent = "Takım numaranı yaz.");
-  if (!state.role) return void (err.textContent = "Mevkini seç.");
+  if (!n) return void (err.textContent = t("e_team"));
+  if (!state.role) return void (err.textContent = t("e_role"));
   var start = $("f-start").value;
-  if (!/^\d{4}-\d{2}$/.test(start)) return void (err.textContent = "FRC'ye başladığın ayı seç.");
+  if (!/^\d{4}-\d{2}$/.test(start)) return void (err.textContent = t("e_start"));
   var hours = $("f-hours").value === "" ? null : Math.max(0, Math.min(80, Number($("f-hours").value) || 0));
   var season = Number($("f-season").value);
   state.prefs = { team: n, role: state.role, start: start, hours: hours, season: season, public: $("f-public").checked };
@@ -380,7 +404,7 @@ async function saveProfile() {
   var ref = db.collection("wrapped_profiles").doc(u.uid);
   if (!p.public) return ref.delete().catch(function () {});
   return ref.set({
-    displayName: String(u.displayName || (u.email || "").split("@")[0] || "FRC üyesi").slice(0, 60),
+    displayName: String(u.displayName || (u.email || "").split("@")[0] || t("member")).slice(0, 60),
     team: Number(p.team), teamName: String(d.team.nickname || "").slice(0, 80), role: p.role, style: d.style.key,
     startYear: Number(p.start.slice(0, 4)), city: String(d.team.city || "").slice(0, 80), country: String(d.team.country || "").slice(0, 60),
     updatedAt: Date.now()
@@ -417,7 +441,7 @@ function startMusic() {
 function stopMusic() { clearInterval(loop); loop = null; }
 $("mute").onclick = function () {
   state.muted = !state.muted; if (master) master.gain.value = state.muted ? 0 : 0.12;
-  this.textContent = state.muted ? "🔇" : "🔊"; this.setAttribute("aria-label", state.muted ? "Müziği aç" : "Müziği kapat");
+  this.textContent = state.muted ? "🔇" : "🔊"; this.setAttribute("aria-label", t(state.muted ? "unmute" : "mute"));
 };
 
 // ---------- Kartlar ----------
@@ -430,37 +454,32 @@ function card(th, decos, html, cls, marq) {
   var m = marq ? '<div class="marq" aria-hidden="true"><span>' + (esc(marq) + " ✦ ").repeat(12) + '</span></div>' : "";
   return '<section class="card' + (cls ? " " + cls : "") + '" style="' + vars + '">' + decos.map(function (k) { return DECO[k]; }).join("") + '<div class="body">' + html + '</div>' + m + '<div class="foot">FRC Wrapped · bumpermedia.online · Powered by The Blue Alliance</div></section>';
 }
-function rec(e) { return e.wins + "G " + e.losses + "M" + (e.ties ? " " + e.ties + "B" : ""); }
-function sgn(n) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + fmt(Math.abs(n)); }
+function rec(e) { return t("rec", { w: e.wins, l: e.losses }) + (e.ties ? t("rec_t", { t: e.ties }) : ""); }
+function sgn(n) { return "<bdi dir=\"ltr\">" + (n > 0 ? "+" : n < 0 ? "−" : "±") + fmt(Math.abs(n)) + "</bdi>"; }
 function nemText(e) {
-  var mg = e.avg_margin;
-  var head = e.count > 1 ? e.count + " kez karşı karşıya geldiniz, seri <b>" + rec(e) + "</b>. " : "Tek maçta karşılaştınız. ";
+  var mg = e.avg_margin, head = e.count > 1 ? t("nem_many", { n: e.count, rec: rec(e) }) : t("nem_one");
   if (mg == null) return head;
-  if (mg <= -25) return head + "Ortalama skor farkı <b>" + sgn(mg) + "</b>: bu takım sizin kâbusunuz.";
-  if (mg < 0) return head + "Ortalama <b>" + sgn(mg) + "</b> puanla geride kaldınız. Rövanş zamanı.";
-  if (mg < 15) return head + "Ortalama fark sadece <b>" + sgn(mg) + "</b>. Her maç son saniyeye kadar gitti.";
-  return head + "Ortalama <b>" + sgn(mg) + "</b> puan öndeydiniz. Onlar için ezeli rakip sizsiniz.";
+  return head + t(mg <= -25 ? "nem_1" : mg < 0 ? "nem_2" : mg < 15 ? "nem_3" : "nem_4", { d: sgn(mg) });
 }
 function sideText(e) {
-  var s = e.count > 1 ? "Aynı ittifakta " + e.count + " kez omuz omuza (" + rec(e) + "). " : "Bir maçta aynı ittifaktaydınız. ";
-  return s + "Birlikte ortalama <b>" + fmt(e.avg_points) + "</b> puan, en iyi maçınız <b>" + fmt(e.best_points) + "</b>.";
+  return (e.count > 1 ? t("side_many", { n: e.count, rec: rec(e) }) : t("side_one")) + t("side_tail", { a: fmt(e.avg_points), b: fmt(e.best_points) });
 }
 function dreamText(e, m) {
   var diff = m.avg_points != null && e.avg_points != null ? Math.round((e.avg_points - m.avg_points) * 10) / 10 : null;
-  return (e.count > 1 ? e.count + " maçta" : "Tek maçta") + " birlikte ortalama <b>" + fmt(e.avg_points) + "</b> puan" +
-    (diff != null && diff > 0 ? ", sezon ortalamanızın <b>" + fmt(diff) + "</b> puan üstü. " : diff != null && diff < 0 ? ". Henüz potansiyelinizi göstermediniz. " : ". ");
+  return (e.count > 1 ? t("dream_many", { n: e.count, a: fmt(e.avg_points) }) : t("dream_one", { a: fmt(e.avg_points) })) +
+    (diff != null && diff > 0 ? t("dream_up", { d: fmt(diff) }) : diff != null && diff < 0 ? t("dream_down") : t("dream_eq"));
 }
 function teamLink(x) { return x ? "#" + x.team + (x.nickname ? " " + esc(x.nickname) : "") : "–"; }
 
 function buildCards() {
-  var d = state.data, p = state.prefs, u = auth.currentUser, m = d.matches, t = d.team;
-  var role = p.role, titles = TITLES[role], title = titles[hash(u.uid + p.season) % titles.length];
+  var tr = window.__wrT, d = state.data, p = state.prefs, u = auth.currentUser, m = d.matches, t = d.team;
+  var role = p.role, titles = DICT.titles[role], title = titles[hash(u.uid + p.season) % titles.length];
   var days = daysSince(p.start), seasons = seasonsSince(p.start);
   var weeks = days / 7, workshop = p.hours ? Math.round(weeks * p.hours) : null;
   var evCount = d.events.length, evHours = evCount * 30;
-  var style = STYLE[d.style.key] || STYLE.takim_oyuncusu;
-  var epa = d.epa, pct = epa && epa.world_percentile != null ? epa.world_percentile : null;
-  var name = esc((u.displayName || "").split(" ")[0] || "FRC üyesi");
+  var style = DICT.styles[d.style.key] || DICT.styles.takim_oyuncusu;
+  var epa = d.epa, wp = epa && epa.world_percentile != null ? epa.world_percentile : null;
+  var name = esc((u.displayName || "").split(" ")[0] || tr("member"));
 
   var cards = [], yr = d.season;
   var TH = {
@@ -475,66 +494,66 @@ function buildCards() {
   // 1 Kimlik & Kidem
   cards.push(card(TH.green, ["burst", "rings"],
     '<div class="kicker fx">#' + esc(t.number) + ' · ' + esc(t.nickname || "") + '</div>' +
-    '<div class="mid fx">' + name + ', FRC\'desin</div>' +
-    '<div class="big fx" data-count="' + days + '">0</div><div class="mid fx">gündür.</div>' +
-    '<div class="sub fx">' + seasons + '. sezonun. Unvanın: <b>' + esc(title) + '</b> · ' + esc(ROLE_NAME[role]) + '</div>', "", "FRC WRAPPED " + yr));
+    '<div class="mid fx">' + tr("c1_mid", { name: name }) + '</div>' +
+    '<div class="big fx" data-count="' + days + '">0</div><div class="mid fx">' + tr("c1_days") + '</div>' +
+    '<div class="sub fx">' + tr("c1_sub", { n: seasons, title: esc(title), role: esc(RN(role)) }) + '</div>', "", "FRC WRAPPED " + yr));
   // 2 Zaman
   cards.push(card(TH.purple, ["stripes", "blob"],
-    '<div class="kicker fx">Zaman & Mesai</div>' +
-    (workshop != null ? '<div class="mid fx">Atölyede tahmini</div><div class="big fx" data-count="' + workshop + '">0</div><div class="mid fx">saat.</div>' : '<div class="mid fx">Atölye saatini girmedin. Ama sahada şunlar oldu:</div>') +
+    '<div class="kicker fx">' + tr("c2_k") + '</div>' +
+    (workshop != null ? '<div class="mid fx">' + tr("c2_ws") + '</div><div class="big fx" data-count="' + workshop + '">0</div><div class="mid fx">' + tr("c2_hours") + '</div>' : '<div class="mid fx">' + tr("c2_nows") + '</div>') +
     '<div class="stats">' +
-      '<div class="stat fx"><b data-count="' + evHours + '">0</b><span>saat pit ve tribün<br>' + evCount + ' etkinlik × 30 sa</span></div>' +
-      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_on_field || 0) + '">0</b><span>dakika sahada<br>' + m.played + ' maç</span></div>' +
-      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_auto || 0) + '">0</b><span>dakikası otonom<br>' + m.timing.auto + ' sn / maç</span></div>' +
-      '<div class="stat fx"><b>' + (m.timing.total / 60).toFixed(m.timing.total % 60 ? 1 : 0).replace(".", ",") + ' dk</b><span>bir ' + yr + ' maçının süresi</span></div>' +
-    '</div>', "", "ZAMAN · MESAİ · " + yr));
+      '<div class="stat fx"><b data-count="' + evHours + '">0</b><span>' + tr("s_pit", { n: evCount }) + '</span></div>' +
+      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_on_field || 0) + '">0</b><span>' + tr("s_field", { n: m.played }) + '</span></div>' +
+      '<div class="stat fx"><b data-count="' + Math.round(m.minutes_auto || 0) + '">0</b><span>' + tr("s_auto", { n: m.timing.auto }) + '</span></div>' +
+      '<div class="stat fx"><b>' + tr("s_len_v", { n: fmt(Math.round(m.timing.total / 6) / 10) }) + '</b><span>' + tr("s_len", { y: yr }) + '</span></div>' +
+    '</div>', "", tr("m2", { y: yr })));
   // 3 Puan makinesi
   cards.push(card(TH.red, ["burst", "dots"],
-    '<div class="kicker fx">Puan Makinesi</div>' +
-    '<div class="mid fx">İttifak olarak sahaya bıraktığınız puan</div>' +
+    '<div class="kicker fx">' + tr("c3_k") + '</div>' +
+    '<div class="mid fx">' + tr("c3_mid") + '</div>' +
     '<div class="big fx" data-count="' + (m.total_points || 0) + '">0</div>' +
     '<div class="stats">' +
-      '<div class="stat fx"><b>' + fmt(m.avg_points) + '</b><span>maç başına ortalama</span></div>' +
-      '<div class="stat fx"><b>' + fmt(m.high ? m.high.score : null) + '</b><span>sezon rekoru' + (m.high ? '<br>' + esc(m.high.match) : '') + '</span></div>' +
-      '<div class="stat fx"><b>' + m.wins + '-' + m.losses + '-' + m.ties + '</b><span>G-M-B</span></div>' +
-      '<div class="stat fx"><b>%' + fmt(m.win_rate) + '</b><span>kazanma oranı</span></div>' +
-    '</div>', "", "PUAN MAKİNESİ"));
+      '<div class="stat fx"><b>' + fmt(m.avg_points) + '</b><span>' + tr("s_avg") + '</span></div>' +
+      '<div class="stat fx"><b>' + fmt(m.high ? m.high.score : null) + '</b><span>' + tr("s_high") + (m.high ? '<br>' + esc(m.high.match) : '') + '</span></div>' +
+      '<div class="stat fx"><b>' + m.wins + '-' + m.losses + '-' + m.ties + '</b><span>' + tr("s_wlt") + '</span></div>' +
+      '<div class="stat fx"><b>' + pct(m.win_rate) + '</b><span>' + tr("s_wr") + '</span></div>' +
+    '</div>', "", tr("m3")));
   // 4 Ezeli rakip & kader ortagi
   var nm = d.nemesis, sk = d.sidekick;
   cards.push(card(TH.orange, ["rings"],
-    '<div class="kicker fx">Rakip & Ortak</div>' +
+    '<div class="kicker fx">' + tr("c4_k") + '</div>' +
     '<div class="duo">' +
-      '<div class="tile fx" style="color:#fff"><div class="tag">😈 Ezeli rakip</div>' +
-        (nm ? '<div class="nm">' + teamLink(nm) + '</div><p>' + nemText(nm) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon rakip verisi yok.</p>') + '</div>' +
+      '<div class="tile fx" style="color:#fff"><div class="tag">' + tr("nem_tag") + '</div>' +
+        (nm ? '<div class="nm">' + teamLink(nm) + '</div><p>' + nemText(nm) + '</p>' : '<div class="nm">' + tr("none") + '</div><p>' + tr("no_opp") + '</p>') + '</div>' +
       '<div class="vs fx">&amp;</div>' +
-      '<div class="tile t2 fx"><div class="tag">🤝 Kader ortağı</div>' +
-        (sk ? '<div class="nm">' + teamLink(sk) + '</div><p>' + sideText(sk) + '</p>' : '<div class="nm">Yok</div><p>Bu sezon ittifak verisi yok.</p>') + '</div>' +
-    '</div>', "", "EZELİ RAKİP · KADER ORTAĞI"));
+      '<div class="tile t2 fx"><div class="tag">' + tr("side_tag") + '</div>' +
+        (sk ? '<div class="nm">' + teamLink(sk) + '</div><p>' + sideText(sk) + '</p>' : '<div class="nm">' + tr("none") + '</div><p>' + tr("no_part") + '</p>') + '</div>' +
+    '</div>', "", tr("m4")));
   // 5 Ruya ittifak
   var dp = d.dream_partner;
   cards.push(card(TH.blue, ["blob", "dots"],
-    '<div class="kicker fx">Rüya İttifak</div>' +
+    '<div class="kicker fx">' + tr("c5_k") + '</div>' +
     '<div class="duo">' +
-      '<div class="tile fx"><div class="tag">💫 Rüya partnerin</div>' +
-        (dp ? '<div class="nm">' + teamLink(dp) + '</div><p>' + dreamText(dp, m) + esc(ROLE_PARTNER[role]) + '</p>' : '<div class="nm">Henüz yok</div><p>Rüya partner için yeterli maç yok.</p>') + '</div>' +
-      '<div class="tile t2 fx" style="margin-top:6px"><div class="tag">🎮 Oyun tarzınız (tahmini)</div><div class="nm">' + esc(style[0]) + '</div><p>' + esc(style[1]) + (d.style.auto_share != null ? ' Otonom payı <b>%' + fmt(d.style.auto_share) + '</b>.' : '') + '</p></div>' +
-    '</div>', "", "RÜYA İTTİFAK"));
+      '<div class="tile fx"><div class="tag">' + tr("dream_tag") + '</div>' +
+        (dp ? '<div class="nm">' + teamLink(dp) + '</div><p>' + dreamText(dp, m) + esc(DICT.partner[role]) + '</p>' : '<div class="nm">' + tr("dream_none_t") + '</div><p>' + tr("dream_none") + '</p>') + '</div>' +
+      '<div class="tile t2 fx" style="margin-top:6px"><div class="tag">' + tr("style_tag") + '</div><div class="nm">' + esc(style[0]) + '</div><p>' + esc(style[1]) + (d.style.auto_share != null ? tr("auto_share", { p: pct(d.style.auto_share) }) : '') + '</p></div>' +
+    '</div>', "", tr("m5")));
   // 6 REBUILT & BIOCORE
-  var top = pct != null ? Math.max(0.1, Math.round((100 - pct) * 10) / 10) : null;
+  var top = wp != null ? Math.max(0.1, Math.round((100 - wp) * 10) / 10) : null;
   cards.push(card(TH.gold, ["burst", "stripes"],
     '<div class="kicker fx">' + yr + ' · REBUILT</div>' +
-    (top != null ? '<div class="mid fx">Dünyada en iyi</div><div class="big fx">%' + fmt(top) + '</div>' +
-      '<div class="sub fx">Statbotics EPA <b>' + fmt(epa.epa) + '</b> · dünya ' + fmt(epa.world_rank) + '. / ' + fmt(epa.world_team_count) + (epa.country_rank ? ' · ülkede <b>' + fmt(epa.country_rank) + '.</b>' : '') + '</div>' +
-      '<div class="meter fx"><i style="--w:' + Math.min(100, Math.max(2, pct)) + '%"></i></div>'
-      : '<div class="mid fx">FUEL topla, engelleri aş, tırman.</div><div class="sub fx" style="opacity:.85">EPA sıralaması şu an alınamadı (Statbotics yanıt vermiyor).</div>') +
-    '<div class="sub fx" style="font-size:14px;opacity:.85">REBUILT presented by Haas · 20 sn otonom + 2:20 teleop.</div>' +
-    '<div class="kicker fx" style="margin-top:20px;background:#0b0b12;color:var(--gold)">2027 BIOCORE\'a kalan</div>' +
+    (top != null ? '<div class="mid fx">' + tr("c6_top") + '</div><div class="big fx">' + pct(top) + '</div>' +
+      '<div class="sub fx">' + tr("epa_line", { e: fmt(epa.epa), r: fmt(epa.world_rank), c: fmt(epa.world_team_count) }) + (epa.country_rank ? tr("epa_country", { r: fmt(epa.country_rank) }) : '') + '</div>' +
+      '<div class="meter fx"><i style="--w:' + Math.min(100, Math.max(2, wp)) + '%"></i></div>'
+      : '<div class="mid fx">' + tr("c6_noepa_mid") + '</div><div class="sub fx" style="opacity:.85">' + tr("c6_noepa") + '</div>') +
+    '<div class="sub fx" style="font-size:14px;opacity:.85">' + tr("c6_game") + '</div>' +
+    '<div class="kicker fx" style="margin-top:20px;background:#0b0b12;color:var(--gold)">' + tr("c6_cd") + '</div>' +
     '<div class="count fx" id="cd"></div>', "", "REBUILT → BIOCORE"));
   // 7 Afis
   cards.push(card(TH.dark, ["dots"],
-    '<div class="kicker fx" style="align-self:center">Senin Wrapped\'in</div>' +
-    '<img class="poster fx" id="poster" alt="FRC Wrapped özet afişi">' +
-    '<div class="cta fx"><button class="btn gold" id="dl">PNG olarak indir</button><button class="btn ghost" id="share">Paylaş</button><button class="btn" id="to-match">En uyumlu FRC üyeni gör 💛</button></div>', "final"));
+    '<div class="kicker fx" style="align-self:center">' + tr("c7_k") + '</div>' +
+    '<img class="poster fx" id="poster" alt="' + esc(tr("poster_alt")) + '">' +
+    '<div class="cta fx"><button class="btn gold" id="dl">' + tr("dl") + '</button><button class="btn ghost" id="share">' + tr("share") + '</button><button class="btn" id="to-match">' + tr("to_match") + '</button></div>', "final"));
   $("cards").innerHTML = cards.join("");
   $("bars").innerHTML = cards.map(function () { return "<div><i></i></div>"; }).join("");
   $("dl").onclick = function (e) { e.stopPropagation(); download(); };
@@ -545,8 +564,8 @@ function buildCards() {
 
 // ---------- Hikaye gezintisi ----------
 var DUR = 7000, cdTimer = null;
-function openStory() { buildCards(); $("story").classList.add("on"); go(0); }
-function closeStory() { $("story").classList.remove("on"); clearTimeout(state.timer); clearInterval(cdTimer); }
+function openStory() { buildCards(); $("story").classList.add("on"); document.body.classList.add("story"); go(0); }
+function closeStory() { $("story").classList.remove("on"); document.body.classList.remove("story"); clearTimeout(state.timer); clearInterval(cdTimer); }
 function go(i) {
   var cards = $("cards").children, n = cards.length; if (!n) return;
   state.idx = Math.max(0, Math.min(n - 1, i));
@@ -563,7 +582,7 @@ function go(i) {
 function countUp(el) {
   [].forEach.call(el.querySelectorAll("[data-count]"), function (x) {
     var to = Number(x.dataset.count) || 0, t0 = performance.now(), d = 1300;
-    (function f(now) { var k = Math.min(1, (now - t0) / d), v = Math.round(to * (1 - Math.pow(1 - k, 3))); x.textContent = v.toLocaleString("tr-TR"); if (k < 1) requestAnimationFrame(f); })(t0);
+    (function f(now) { var k = Math.min(1, (now - t0) / d), v = Math.round(to * (1 - Math.pow(1 - k, 3))); x.textContent = v.toLocaleString(LOC); if (k < 1) requestAnimationFrame(f); })(t0);
   });
 }
 function startCountdown() {
@@ -572,8 +591,8 @@ function startCountdown() {
   function tick() {
     var el = $("cd"); if (!el) return;
     var s = Math.max(0, Math.floor((target - Date.now()) / 1000));
-    var parts = [[Math.floor(s / 86400), "gün"], [Math.floor(s % 86400 / 3600), "saat"], [Math.floor(s % 3600 / 60), "dakika"], [s % 60, "saniye"]];
-    el.innerHTML = parts.map(function (p) { return "<div><b>" + p[0] + "</b><span>" + p[1] + "</span></div>"; }).join("");
+    var parts = [[Math.floor(s / 86400), t("cd_d")], [Math.floor(s % 86400 / 3600), t("cd_h")], [Math.floor(s % 3600 / 60), t("cd_m")], [s % 60, t("cd_s")]];
+    el.innerHTML = parts.map(function (p) { return "<div><b>" + fmt(p[0]) + "</b><span>" + p[1] + "</span></div>"; }).join("");
   }
   tick(); cdTimer = setInterval(tick, 1000);
 }
@@ -603,22 +622,22 @@ async function renderPoster() {
   [["#6d28d9", 980, 140, 420], ["#ff3d57", 60, 1560, 380], ["#1ed760", 1040, 1720, 260]].forEach(function (b) { g.fillStyle = b[0]; g.beginPath(); g.arc(b[1], b[2], b[3], 0, Math.PI * 2); g.fill(); });
   g.save(); g.translate(930, 520); g.fillStyle = "#c6f432"; g.beginPath();
   for (var k = 0; k < 16; k++) { var a = k * Math.PI / 8, r = k % 2 ? 46 : 110; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.restore();
-  g.textBaseline = "top";
+  g.textBaseline = "top"; try { g.direction = document.documentElement.dir === "rtl" ? "rtl" : "ltr"; g.direction = "ltr"; } catch (e) {}
   // ust etiket
   g.fillStyle = "#fff"; rr(g, 80, 100, 430, 70, 35); g.fill();
   g.fillStyle = "#0b0b12"; g.font = "800 30px " + D; g.fillText("FRC WRAPPED " + d.season, 112, 120);
   g.fillStyle = "#fff"; g.font = "900 100px " + D; wrap(g, "#" + d.team.number, 80, 220, 800, 110, 1);
   g.font = "800 60px " + D; wrap(g, d.team.nickname || "", 80, 340, 820, 72, 2);
-  var titles = TITLES[p.role], title = titles[hash(u.uid + p.season) % titles.length];
+  var titles = DICT.titles[p.role], title = titles[hash(u.uid + p.season) % titles.length];
   g.font = "800 40px " + T; var tw = Math.min(900, g.measureText(title).width + 56);
   g.fillStyle = "#c6f432"; rr(g, 80, 500, tw, 72, 36); g.fill();
   g.fillStyle = "#0b0b12"; g.fillText(title, 108, 515);
-  g.fillStyle = "rgba(255,255,255,.8)"; g.font = "600 34px " + T; g.fillText(((u.displayName || "").slice(0, 28) || "FRC üyesi") + " · " + ROLE_NAME[p.role], 80, 600);
+  g.fillStyle = "rgba(255,255,255,.8)"; g.font = "600 34px " + T; g.fillText(((u.displayName || "").slice(0, 28) || t("member")) + " · " + RN(p.role), 80, 600);
   var stats = [
-    [fmt(daysSince(p.start)), "gün FRC'de", "#1ed760"], [fmt(m.played), "maç", "#fff"],
-    [fmt(m.total_points), "toplam puan", "#ffd60a"], [fmt(m.high ? m.high.score : null), "sezon rekoru", "#ff9ff3"],
-    ["%" + fmt(m.win_rate), "kazanma oranı", "#fff"], [(STYLE[d.style.key] || STYLE.takim_oyuncusu)[0], "oyun tarzı", "#ff7a00"],
-    [d.nemesis ? "#" + d.nemesis.team : "–", "ezeli rakip", "#ff3d57"], [d.dream_partner ? "#" + d.dream_partner.team : "–", "rüya ittifak", "#c6f432"]
+    [fmt(daysSince(p.start)), t("p_days"), "#1ed760"], [fmt(m.played), t("p_matches"), "#fff"],
+    [fmt(m.total_points), t("p_total"), "#ffd60a"], [fmt(m.high ? m.high.score : null), t("s_high"), "#ff9ff3"],
+    [pct(m.win_rate), t("s_wr"), "#fff"], [(DICT.styles[d.style.key] || DICT.styles.takim_oyuncusu)[0], t("p_style"), "#ff7a00"],
+    [d.nemesis ? "#" + d.nemesis.team : "–", t("p_nem"), "#ff3d57"], [d.dream_partner ? "#" + d.dream_partner.team : "–", t("p_dream"), "#c6f432"]
   ];
   stats.forEach(function (s, i) {
     var x = 80 + (i % 2) * 470, y = 700 + Math.floor(i / 2) * 250;
@@ -673,18 +692,18 @@ function compat(me, o) {
   var tm = me.team !== o.team ? 1 : 0.5;
   var score = Math.round(35 * rf + 25 * sf + 15 * ex + 15 * loc + 10 * tm);
   var why = [];
-  if (rf >= 0.9) why.push(ROLE_NAME[me.role] + " ve " + ROLE_NAME[o.role] + ": atölyede birbirini tamamlayan iki mevki");
-  else if (me.role === o.role) why.push("İkiniz de " + ROLE_NAME[o.role] + ": aynı dertleri biliyorsunuz");
-  if (sf >= 0.9) why.push("Takımlarınızın oyun tarzları birbirini dengeliyor (" + (STYLE[me.style] || [""])[0] + " + " + (STYLE[o.style] || [""])[0] + ")");
-  if (dy <= 1) why.push("FRC'ye neredeyse aynı yıl başladınız");
-  if (loc === 1) why.push("Aynı şehirdesiniz: " + o.city);
-  else if (loc === 0.6) why.push("Aynı ülkedesiniz");
-  if (tm === 1) why.push("Farklı takımlardan: yeni bir ittifak dostluğu");
+  if (rf >= 0.9) why.push(t("r_roles", { a: RN(me.role), b: RN(o.role) }));
+  else if (me.role === o.role) why.push(t("r_same", { a: RN(o.role) }));
+  if (sf >= 0.9) why.push(t("r_style", { a: (DICT.styles[me.style] || [""])[0], b: (DICT.styles[o.style] || [""])[0] }));
+  if (dy <= 1) why.push(t("r_year"));
+  if (loc === 1) why.push(t("r_city", { c: o.city }));
+  else if (loc === 0.6) why.push(t("r_country"));
+  if (tm === 1) why.push(t("r_team"));
   return { score: Math.min(99, score), why: why.slice(0, 4) };
 }
 async function openMatch() {
   show("s-match");
-  var body = $("match-body"); body.innerHTML = '<div class="loader"><div class="eq"><span></span><span></span><span></span><span></span><span></span></div><p>Eşleşmeler hesaplanıyor…</p></div>';
+  var body = $("match-body"); body.innerHTML = '<div class="loader"><div class="eq"><span></span><span></span><span></span><span></span><span></span></div><p>' + t("m_loading") + '</p></div>';
   var u = auth.currentUser, p = state.prefs, d = state.data;
   var me = { role: p.role, style: d.style.key, startYear: Number(p.start.slice(0, 4)), city: d.team.city, country: d.team.country, team: Number(p.team) };
   try {
@@ -693,26 +712,26 @@ async function openMatch() {
     snap.forEach(function (doc) { if (doc.id !== u.uid) { var o = doc.data(); var c = compat(me, o); list.push(Object.assign({ id: doc.id }, o, c)); } });
     list.sort(function (a, b) { return b.score - a.score; });
     if (!list.length) {
-      body.innerHTML = '<div class="match-hero"><h1 id="match-h">En uyumlu FRC üyen</h1><p>Henüz eşleşecek kimse yok. Linki takım arkadaşlarınla ve diğer takımlarla paylaş: <b>bumpermedia.online/wrapped</b></p>' + (p.public ? "" : '<p>Sen de eşleşmelerde görünmüyorsun; "Bilgilerimi düzenle"den açabilirsin.</p>') + '</div>';
+      body.innerHTML = '<div class="match-hero"><h1 id="match-h">' + t("m_h") + '</h1><p>' + t("m_empty") + '</p>' + (p.public ? "" : '<p>' + t("m_hidden") + '</p>') + '</div>';
       return;
     }
     var top = list[0];
     var ringBg = "conic-gradient(from -90deg,#c6f432,#ffc81e " + top.score * 1.8 + "deg,#ff5ac8 " + top.score * 3.6 + "deg,rgba(255,255,255,.1) 0)";
     var AVC = ["#c6f432", "#ff5ac8", "#ffc81e", "#1ed760", "#ff7a00", "#9ec5ff"];
     var av = function (nm, id, big) { var t = String(nm || "?").trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toLocaleUpperCase("tr"); return '<span class="av" style="background:' + AVC[hash(String(id)) % AVC.length] + '">' + esc(t) + '</span>'; };
-    var meName = u.displayName || (u.email || "").split("@")[0] || "Sen";
+    var meName = u.displayName || (u.email || "").split("@")[0] || t("me");
     body.innerHTML =
-      '<div class="match-hero"><div class="step">FRC Wrapped · Eşleşme</div><h1 id="match-h">En uyumlu <em>FRC üyen</em></h1>' +
+      '<div class="match-hero"><div class="step">' + t("m_kicker") + '</div><h1 id="match-h">' + t("m_h") + '</h1>' +
       '<div class="pair">' + av(meName, u.uid) + '<span class="heart" aria-hidden="true">💛</span>' + av(top.displayName, top.id) + '</div>' +
-      '<div class="ring" style="background:' + ringBg + '"><div>%' + top.score + '<small>uyum</small></div></div>' +
-      '<h2>' + esc(top.displayName) + '</h2><p>' + esc(ROLE_NAME[top.role] || "") + ' · #' + esc(top.team) + (top.teamName ? " " + esc(top.teamName) : "") + (top.city ? " · " + esc(top.city) : "") + '</p></div>' +
+      '<div class="ring" style="background:' + ringBg + '"><div>' + pct(top.score) + '<small>' + t("m_compat") + '</small></div></div>' +
+      '<h2>' + esc(top.displayName) + '</h2><p>' + esc(RN(top.role) || "") + ' · #' + esc(top.team) + (top.teamName ? " " + esc(top.teamName) : "") + (top.city ? " · " + esc(top.city) : "") + '</p></div>' +
       '<ul class="reasons">' + top.why.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + '</ul>' +
-      (list.length > 1 ? '<h2 style="margin-top:24px">Diğer uyumlu üyeler</h2>' + list.slice(1, 4).map(function (o) {
-        return '<div class="mcard">' + av(o.displayName, o.id) + '<div class="info"><b>' + esc(o.displayName) + '</b><div class="meta">' + esc(ROLE_NAME[o.role] || "") + ' · #' + esc(o.team) + (o.teamName ? " " + esc(o.teamName) : "") + (o.city ? " · " + esc(o.city) : "") + '</div></div><span class="pct">%' + o.score + '</span></div>';
+      (list.length > 1 ? '<h2 style="margin-top:24px">' + t("m_others") + '</h2>' + list.slice(1, 4).map(function (o) {
+        return '<div class="mcard">' + av(o.displayName, o.id) + '<div class="info"><b>' + esc(o.displayName) + '</b><div class="meta">' + esc(RN(o.role) || "") + ' · #' + esc(o.team) + (o.teamName ? " " + esc(o.teamName) : "") + (o.city ? " · " + esc(o.city) : "") + '</div></div><span class="pct">' + pct(o.score) + '</span></div>';
       }).join("") : "") +
-      '<p class="small">Uyum; mevkilerin, takımlarınızın oyun tarzı, FRC deneyimi, konum ve farklı takımdan olma üzerinden hesaplanır. Sadece eşleşmelerde görünmeyi açan kullanıcılar listelenir.</p>';
+      '<p class="small">' + t("m_note") + '</p>';
   } catch (e) {
-    body.innerHTML = '<h1 id="match-h">En uyumlu FRC üyen</h1><p class="err">Eşleşmeler yüklenemedi: ' + esc(e.message || e) + '</p>';
+    body.innerHTML = '<h1 id="match-h">' + t("m_h") + '</h1><p class="err">' + t("m_err", { e: esc(e.message || e) }) + '</p>';
   }
 }
 $("m-back").onclick = function () { if (state.data) { startMusic(); openStory(); go(6); } else show("s-setup"); };
