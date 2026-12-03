@@ -25,7 +25,7 @@ const TBA = {
   "/event/2026tuis/oprs": { oprs: { frc6429: 60, frc1: 20, frc2: 30, frc254: 40 }, dprs: { frc6429: 10, frc1: 20, frc2: 30, frc254: 40 } },
   "/event/2026tuis2/oprs": { oprs: { frc6429: 70, frc12: 20, frc13: 25 }, dprs: { frc6429: 15, frc12: 20, frc13: 25 } },
 };
-let SB_DOWN = false;
+let SB_DOWN = false; const SB_URLS = [];
 global.fetch = async (url, opt) => {
   url = String(url);
   if (url.startsWith("https://www.thebluealliance.com/api/v3")) {
@@ -34,7 +34,13 @@ global.fetch = async (url, opt) => {
   }
   if (url.startsWith("https://api.statbotics.io")) {
     if (SB_DOWN) return new Response("{}", { status: 500 });
-    return new Response(JSON.stringify({ team: 6429, epa: { total_points: { mean: 55.5 }, ranks: { total: { rank: 120, team_count: 3700, percentile: 0.968 }, country: { rank: 4 } } } }));
+    const ty = (team, a, t, e, country, name) => ({ team, name, country, epa: { breakdown: { auto_points: a, teleop_points: t, endgame_points: e, total_points: a + t + e }, ranks: { total: { rank: 120, team_count: 3700, percentile: 0.968 }, country: { rank: 4 } } } });
+    if (url.includes("/team_year/")) return new Response(JSON.stringify(ty(6429, 15, 32.5, 8, "Türkiye", "Test Bots")));
+    if (url.includes("/team_years?")) {
+      SB_URLS.push(url);
+      return new Response(JSON.stringify([ty(6429, 15, 32.5, 8, "Türkiye"), ty(111, 30, 20, 5, "USA", "Far"), ty(222, 14, 33, 8, "USA", "Twin"), ty(333, 16, 30, 10, "Turkey", "Ikiz TR"), { team: 444, name: "NoData", epa: {} }]));
+    }
+    return new Response("{}", { status: 404 });
   }
   throw new Error("beklenmeyen istek " + url);
 };
@@ -68,10 +74,14 @@ t("rüya partner: kader ortağından farklı, 2+ maç, en yüksek ortalama puan 
 t("oyun tarzı otonom (payı %41.9)", d.style.key === "otonom" && d.style.auto_share === 41.9, d.style);
 t("etkinlikler + sıralama", d.events.length === 2 && d.events[0].rank === 3 && d.events[0].playoff === "won");
 t("EPA dünya yüzdeliği ve ülke sırası", d.epa.world_percentile === 96.8 && d.epa.country_rank === 4, d.epa);
+t("EPA toplamı yeni şemadan (breakdown.total_points)", d.epa.epa === 55.5, d.epa);
+t("benzer takım: dünyada 222 (kendisi hariç)", d.similar && d.similar.world.team === 222 && d.similar.world.nickname === "Twin" && d.similar.world.similarity > 95, d.similar);
+t("benzer takım: ülkede 333 (Türkiye = Turkey)", d.similar && d.similar.country.team === 333, d.similar && d.similar.country);
+t("benzer takım: sıralama penceresi isteği", SB_URLS.some((u) => /offset=0/.test(u) && /metric=epa/.test(u) && /year=2026/.test(u)), SB_URLS);
 t("atıf", /Powered by The Blue Alliance/.test(d.attribution));
 SB_DOWN = true;
 r = await call({ team: "6429", year: "2025" });
-t("Statbotics çökükse EPA null ama veri döner", r.status === 200 && r.body.epa === null && r.body.matches.played === 0 && r.body.matches.timing.total === 150, r.body);
+t("Statbotics çökükse EPA ve benzer takım null ama veri döner", r.status === 200 && r.body.epa === null && r.body.similar === null && r.body.matches.played === 0 && r.body.matches.timing.total === 150, r.body);
 r = await call({ team: "6429" }, "GOOD", "POST");
 t("POST 405", r.status === 405);
 let last; for (let i = 0; i < 25; i++) last = await call({ team: "6429", lite: "1" });

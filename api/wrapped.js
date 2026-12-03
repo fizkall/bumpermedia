@@ -82,6 +82,8 @@ async function build(n, year) {
   const dream = pool.sort((a, b) => b.pts / b.count - a.pts / a.count || b.count - a.count)[0] || sidekick;
   const fin = (e) => e && Object.assign(e, { win_rate: rate(e), avg_points: r1(e.pts / e.count), avg_margin: r1(e.margin / e.count), best_points: e.best });
 
+  // Benzer takim (Statbotics) OPR'larla paralel
+  const simP = settle(SB.similarTeams(n, year));
   // ---- OPR ve oyun tarzi (tahmini) ----
   const oprRows = [];
   await Promise.all(events.slice(0, 8).map(async (e) => {
@@ -132,6 +134,7 @@ async function build(n, year) {
     sidekick: fin(sidekick),
     dream_partner: dream && fin(Object.assign({}, dream)),
     style: { key: style, auto_share: autoShare != null ? Math.round(autoShare * 1000) / 10 : null, opr_avg: r1(oprAvg), event_opr_median: r1(oprMed), estimated: true },
+    similar: await simP.then((r) => (r.ok ? r.v : null)),
     epa: sy ? { epa: sy.epa, world_rank: sy.world_rank, world_team_count: sy.world_team_count, world_percentile: sy.world_percentile, country_rank: sy.country_rank } : null,
     sources: { tba: "ok", statbotics: sY.ok ? (sy ? "ok" : "no_data") : "error" },
     attribution: "Powered by The Blue Alliance · EPA: Statbotics",

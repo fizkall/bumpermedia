@@ -9,6 +9,7 @@ var LANGS = [
 var L = {};
 
 L.tr = {
+  sim_h: "Robotunun <em>ikizi</em>", sim_world: "Dünyada en benzer takım", sim_country: "{c} içinde en benzer takım", sim_pct: "{p} benzer", sim_a: "Otonom", sim_t: "Teleop", sim_e: "Oyun sonu", sim_you: "Siz", sim_none: "Benzer takım şu an bulunamadı (Statbotics verisi yok).", sim_note: "Statbotics EPA dağılımına göre: otonom, teleop ve oyun sonu puanlarınız en çok bu takımlara benziyor.", sim_members: "En uyumlu üye",
   lang: "Dil",
   peek1: "gündür FRC'de", peek2: "galibiyet oranı", peek3: "ezeli rakibin",
   auth_h: "Sezonun, <em>tek kaydırmada.</em>",
@@ -52,7 +53,7 @@ L.tr = {
   c6_noepa_mid: "FUEL topla, engelleri aş, tırman.", c6_noepa: "EPA sıralaması şu an alınamadı (Statbotics yanıt vermiyor).",
   c6_game: "REBUILT presented by Haas · 20 sn otonom + 2:20 teleop.", c6_cd: "2027 BIOCORE'a kalan",
   cd_d: "gün", cd_h: "saat", cd_m: "dakika", cd_s: "saniye",
-  c7_k: "Senin Wrapped'in", poster_alt: "FRC Wrapped özet afişi", dl: "PNG olarak indir", share: "Paylaş", to_match: "En uyumlu FRC üyeni gör 💛",
+  c7_k: "Senin Wrapped'in", poster_alt: "FRC Wrapped özet afişi", dl: "PNG olarak indir", share: "Paylaş", to_match: "Uyumlu üyen ve robotunun ikizi 💛",
   p_days: "gün FRC'de", p_matches: "maç", p_total: "toplam puan", p_style: "oyun tarzı", p_nem: "ezeli rakip", p_dream: "rüya ittifak",
   m_loading: "Eşleşmeler hesaplanıyor…", m_kicker: "FRC Wrapped · Eşleşme", m_h: "En uyumlu <em>FRC üyen</em>",
   m_empty: "Henüz eşleşecek kimse yok. Linki takım arkadaşlarınla ve diğer takımlarla paylaş: <b>bumpermedia.online/wrapped</b>",
@@ -88,6 +89,7 @@ L.tr = {
 };
 
 L.en = {
+  sim_h: "Your robot's <em>twin</em>", sim_world: "Most similar team in the world", sim_country: "Most similar team in {c}", sim_pct: "{p} similar", sim_a: "Auto", sim_t: "Teleop", sim_e: "Endgame", sim_you: "You", sim_none: "No similar team found right now (no Statbotics data).", sim_note: "Based on Statbotics EPA breakdown: your auto, teleop and endgame points look most like these teams.", sim_members: "Most compatible member",
   lang: "Language",
   peek1: "days in FRC", peek2: "win rate", peek3: "your nemesis",
   auth_h: "Your season, <em>in one swipe.</em>",
@@ -131,7 +133,7 @@ L.en = {
   c6_noepa_mid: "Grab FUEL, clear obstacles, climb.", c6_noepa: "EPA ranking unavailable right now (Statbotics isn't responding).",
   c6_game: "REBUILT presented by Haas · 20 s auto + 2:20 teleop.", c6_cd: "Countdown to 2027 BIOCORE",
   cd_d: "days", cd_h: "hours", cd_m: "minutes", cd_s: "seconds",
-  c7_k: "Your Wrapped", poster_alt: "FRC Wrapped summary poster", dl: "Download PNG", share: "Share", to_match: "See your most compatible FRC member 💛",
+  c7_k: "Your Wrapped", poster_alt: "FRC Wrapped summary poster", dl: "Download PNG", share: "Share", to_match: "Your match & your robot's twin 💛",
   p_days: "days in FRC", p_matches: "matches", p_total: "total points", p_style: "playstyle", p_nem: "nemesis", p_dream: "dream alliance",
   m_loading: "Finding your matches…", m_kicker: "FRC Wrapped · Match", m_h: "Your most compatible <em>FRC member</em>",
   m_empty: "No one to match with yet. Share the link with your teammates and other teams: <b>bumpermedia.online/wrapped</b>",
@@ -168,6 +170,7 @@ L.en = {
 };
 
 L.es = {
+  sim_h: "El <em>gemelo</em> de tu robot", sim_world: "Equipo más parecido del mundo", sim_country: "Equipo más parecido en {c}", sim_pct: "{p} parecido", sim_a: "Autónomo", sim_t: "Teleop", sim_e: "Final", sim_you: "Ustedes", sim_none: "No se encontró un equipo parecido (sin datos de Statbotics).", sim_note: "Según el desglose EPA de Statbotics: sus puntos de autónomo, teleop y final se parecen más a estos equipos.", sim_members: "Miembro más compatible",
   lang: "Idioma",
   peek1: "días en FRC", peek2: "victorias", peek3: "tu némesis",
   auth_h: "Tu temporada, <em>en un deslizar.</em>",
@@ -211,7 +214,7 @@ L.es = {
   c6_noepa_mid: "Junta FUEL, supera obstáculos, escala.", c6_noepa: "El ranking EPA no está disponible ahora (Statbotics no responde).",
   c6_game: "REBUILT presented by Haas · 20 s de autónomo + 2:20 de teleop.", c6_cd: "Cuenta regresiva a BIOCORE 2027",
   cd_d: "días", cd_h: "horas", cd_m: "minutos", cd_s: "segundos",
-  c7_k: "Tu Wrapped", poster_alt: "Póster resumen de FRC Wrapped", dl: "Descargar PNG", share: "Compartir", to_match: "Ver tu miembro de FRC más compatible 💛",
+  c7_k: "Tu Wrapped", poster_alt: "Póster resumen de FRC Wrapped", dl: "Descargar PNG", share: "Compartir", to_match: "Tu match y el gemelo de tu robot 💛",
   p_days: "días en FRC", p_matches: "partidos", p_total: "puntos totales", p_style: "estilo de juego", p_nem: "némesis", p_dream: "alianza soñada",
   m_loading: "Calculando coincidencias…", m_kicker: "FRC Wrapped · Match", m_h: "Tu <em>miembro de FRC</em> más compatible",
   m_empty: "Aún no hay nadie con quien coincidir. Comparte el enlace con tu equipo y otros equipos: <b>bumpermedia.online/wrapped</b>",
@@ -247,6 +250,7 @@ L.es = {
 };
 
 L.pt = {
+  sim_h: "O <em>gêmeo</em> do seu robô", sim_world: "Equipe mais parecida no mundo", sim_country: "Equipe mais parecida em {c}", sim_pct: "{p} parecida", sim_a: "Autônomo", sim_t: "Teleop", sim_e: "Endgame", sim_you: "Vocês", sim_none: "Nenhuma equipe parecida encontrada agora (sem dados do Statbotics).", sim_note: "Pelo EPA detalhado do Statbotics: seus pontos de autônomo, teleop e endgame lembram mais estas equipes.", sim_members: "Membro mais compatível",
   lang: "Idioma",
   peek1: "dias na FRC", peek2: "taxa de vitórias", peek3: "seu arqui-inimigo",
   auth_h: "Sua temporada, <em>em um deslize.</em>",
@@ -290,7 +294,7 @@ L.pt = {
   c6_noepa_mid: "Pegue FUEL, supere obstáculos, escale.", c6_noepa: "Ranking EPA indisponível agora (Statbotics não responde).",
   c6_game: "REBUILT presented by Haas · 20 s de autônomo + 2:20 de teleop.", c6_cd: "Contagem para BIOCORE 2027",
   cd_d: "dias", cd_h: "horas", cd_m: "minutos", cd_s: "segundos",
-  c7_k: "Seu Wrapped", poster_alt: "Pôster resumo do FRC Wrapped", dl: "Baixar PNG", share: "Compartilhar", to_match: "Ver seu membro da FRC mais compatível 💛",
+  c7_k: "Seu Wrapped", poster_alt: "Pôster resumo do FRC Wrapped", dl: "Baixar PNG", share: "Compartilhar", to_match: "Seu match e o gêmeo do seu robô 💛",
   p_days: "dias na FRC", p_matches: "partidas", p_total: "pontos totais", p_style: "estilo de jogo", p_nem: "arqui-inimigo", p_dream: "aliança dos sonhos",
   m_loading: "Calculando combinações…", m_kicker: "FRC Wrapped · Match", m_h: "Seu <em>membro da FRC</em> mais compatível",
   m_empty: "Ainda não há ninguém para combinar. Compartilhe o link com sua equipe e outras equipes: <b>bumpermedia.online/wrapped</b>",
@@ -326,6 +330,7 @@ L.pt = {
 };
 
 L.fr = {
+  sim_h: "Le <em>jumeau</em> de ton robot", sim_world: "Équipe la plus proche au monde", sim_country: "Équipe la plus proche en {c}", sim_pct: "{p} de similarité", sim_a: "Autonome", sim_t: "Téléop", sim_e: "Fin de match", sim_you: "Vous", sim_none: "Aucune équipe proche trouvée pour l'instant (pas de données Statbotics).", sim_note: "D'après la répartition EPA de Statbotics : vos points en autonome, téléop et fin de match ressemblent le plus à ces équipes.", sim_members: "Membre le plus compatible",
   lang: "Langue",
   peek1: "jours en FRC", peek2: "taux de victoire", peek3: "ton ennemi juré",
   auth_h: "Ta saison, <em>en un swipe.</em>",
@@ -369,7 +374,7 @@ L.fr = {
   c6_noepa_mid: "Ramasse du FUEL, franchis les obstacles, grimpe.", c6_noepa: "Classement EPA indisponible pour l'instant (Statbotics ne répond pas).",
   c6_game: "REBUILT presented by Haas · 20 s d'autonome + 2:20 de téléop.", c6_cd: "Compte à rebours BIOCORE 2027",
   cd_d: "jours", cd_h: "heures", cd_m: "minutes", cd_s: "secondes",
-  c7_k: "Ton Wrapped", poster_alt: "Affiche récapitulative FRC Wrapped", dl: "Télécharger le PNG", share: "Partager", to_match: "Voir ton membre FRC le plus compatible 💛",
+  c7_k: "Ton Wrapped", poster_alt: "Affiche récapitulative FRC Wrapped", dl: "Télécharger le PNG", share: "Partager", to_match: "Ton match et le jumeau de ton robot 💛",
   p_days: "jours en FRC", p_matches: "matchs", p_total: "points au total", p_style: "style de jeu", p_nem: "ennemi juré", p_dream: "alliance de rêve",
   m_loading: "Calcul des affinités…", m_kicker: "FRC Wrapped · Match", m_h: "Ton <em>membre FRC</em> le plus compatible",
   m_empty: "Personne avec qui matcher pour l'instant. Partage le lien avec ton équipe et d'autres : <b>bumpermedia.online/wrapped</b>",
@@ -405,6 +410,7 @@ L.fr = {
 };
 
 L.de = {
+  sim_h: "Der <em>Zwilling</em> deines Roboters", sim_world: "Ähnlichstes Team weltweit", sim_country: "Ähnlichstes Team in {c}", sim_pct: "{p} ähnlich", sim_a: "Auto", sim_t: "Teleop", sim_e: "Endgame", sim_you: "Ihr", sim_none: "Gerade kein ähnliches Team gefunden (keine Statbotics-Daten).", sim_note: "Nach der Statbotics-EPA-Aufteilung: eure Auto-, Teleop- und Endgame-Punkte ähneln diesen Teams am meisten.", sim_members: "Kompatibelstes Mitglied",
   lang: "Sprache",
   peek1: "Tage in FRC", peek2: "Siegquote", peek3: "dein Erzrivale",
   auth_h: "Deine Saison, <em>in einem Wisch.</em>",
@@ -448,7 +454,7 @@ L.de = {
   c6_noepa_mid: "FUEL sammeln, Hindernisse meistern, klettern.", c6_noepa: "EPA-Rang gerade nicht verfügbar (Statbotics antwortet nicht).",
   c6_game: "REBUILT presented by Haas · 20 s Auto + 2:20 Teleop.", c6_cd: "Countdown bis BIOCORE 2027",
   cd_d: "Tage", cd_h: "Stunden", cd_m: "Minuten", cd_s: "Sekunden",
-  c7_k: "Dein Wrapped", poster_alt: "FRC-Wrapped-Übersichtsposter", dl: "PNG herunterladen", share: "Teilen", to_match: "Dein kompatibelstes FRC-Mitglied 💛",
+  c7_k: "Dein Wrapped", poster_alt: "FRC-Wrapped-Übersichtsposter", dl: "PNG herunterladen", share: "Teilen", to_match: "Dein Match & der Zwilling deines Roboters 💛",
   p_days: "Tage in FRC", p_matches: "Matches", p_total: "Punkte gesamt", p_style: "Spielstil", p_nem: "Erzrivale", p_dream: "Traumallianz",
   m_loading: "Matches werden berechnet…", m_kicker: "FRC Wrapped · Match", m_h: "Dein kompatibelstes <em>FRC-Mitglied</em>",
   m_empty: "Noch niemand zum Matchen. Teile den Link mit deinem Team und anderen Teams: <b>bumpermedia.online/wrapped</b>",
@@ -484,6 +490,7 @@ L.de = {
 };
 
 L.he = {
+  sim_h: "<em>התאום</em> של הרובוט שלך", sim_world: "הקבוצה הדומה ביותר בעולם", sim_country: "הקבוצה הדומה ביותר ב{c}", sim_pct: "דמיון {p}", sim_a: "אוטונומי", sim_t: "טלאופ", sim_e: "סיום", sim_you: "אתם", sim_none: "לא נמצאה כרגע קבוצה דומה (אין נתוני Statbotics).", sim_note: "לפי פירוק ה-EPA של Statbotics: נקודות האוטונומי, הטלאופ והסיום שלכם הכי דומות לקבוצות האלה.", sim_members: "החבר המתאים ביותר",
   lang: "שפה",
   peek1: "ימים ב-FRC", peek2: "אחוז ניצחונות", peek3: "האויב המושבע",
   auth_h: "העונה שלך, <em>בהחלקה אחת.</em>",
@@ -527,7 +534,7 @@ L.he = {
   c6_noepa_mid: "אספו FUEL, עברו מכשולים, טפסו.", c6_noepa: "דירוג EPA לא זמין כרגע (Statbotics לא מגיב).",
   c6_game: "REBUILT presented by Haas · ‏20 שנ׳ אוטונומי + 2:20 טלאופ.", c6_cd: "ספירה לאחור ל-BIOCORE 2027",
   cd_d: "ימים", cd_h: "שעות", cd_m: "דקות", cd_s: "שניות",
-  c7_k: "ה-Wrapped שלך", poster_alt: "פוסטר סיכום FRC Wrapped", dl: "הורדת PNG", share: "שיתוף", to_match: "לחבר ה-FRC המתאים ביותר 💛",
+  c7_k: "ה-Wrapped שלך", poster_alt: "פוסטר סיכום FRC Wrapped", dl: "הורדת PNG", share: "שיתוף", to_match: "ההתאמה שלך והתאום של הרובוט 💛",
   p_days: "ימים ב-FRC", p_matches: "משחקים", p_total: "סך נקודות", p_style: "סגנון משחק", p_nem: "אויב מושבע", p_dream: "ברית חלומות",
   m_loading: "מחשבים התאמות…", m_kicker: "FRC Wrapped · התאמה", m_h: "<em>חבר ה-FRC</em> המתאים לך ביותר",
   m_empty: "אין עדיין עם מי להתאים. שתפו את הקישור עם הקבוצה ועם קבוצות אחרות: <b>bumpermedia.online/wrapped</b>",
@@ -563,6 +570,7 @@ L.he = {
 };
 
 L.zh = {
+  sim_h: "你的机器人的<em>双胞胎</em>", sim_world: "全球最相似的队伍", sim_country: "{c}最相似的队伍", sim_pct: "相似度 {p}", sim_a: "自动", sim_t: "手动", sim_e: "终局", sim_you: "你们", sim_none: "暂时找不到相似队伍（没有 Statbotics 数据）。", sim_note: "根据 Statbotics EPA 拆分：你们在自动、手动和终局阶段的得分最像这些队伍。", sim_members: "最契合的成员",
   lang: "语言",
   peek1: "天加入 FRC", peek2: "胜率", peek3: "你的宿敌",
   auth_h: "你的赛季，<em>一划看完。</em>",
@@ -606,7 +614,7 @@ L.zh = {
   c6_noepa_mid: "收集 FUEL，跨越障碍，攀爬。", c6_noepa: "暂时无法获取 EPA 排名（Statbotics 无响应）。",
   c6_game: "REBUILT presented by Haas · 20 秒自动 + 2:20 手动。", c6_cd: "距离 2027 BIOCORE",
   cd_d: "天", cd_h: "小时", cd_m: "分钟", cd_s: "秒",
-  c7_k: "你的 Wrapped", poster_alt: "FRC Wrapped 总结海报", dl: "下载 PNG", share: "分享", to_match: "查看最契合的 FRC 成员 💛",
+  c7_k: "你的 Wrapped", poster_alt: "FRC Wrapped 总结海报", dl: "下载 PNG", share: "分享", to_match: "你的契合成员和机器人双胞胎 💛",
   p_days: "天在 FRC", p_matches: "场比赛", p_total: "总得分", p_style: "打法", p_nem: "宿敌", p_dream: "梦想联盟",
   m_loading: "正在计算配对…", m_kicker: "FRC Wrapped · 配对", m_h: "与你最契合的<em>FRC 成员</em>",
   m_empty: "还没有可配对的人。把链接分享给队友和其他队伍：<b>bumpermedia.online/wrapped</b>",

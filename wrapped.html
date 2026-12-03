@@ -161,6 +161,22 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
 .reasons li{background:rgba(198,244,50,.1);border:1px solid rgba(198,244,50,.25);border-radius:14px;padding:10px 12px 10px 38px;font-size:14px;font-weight:500;position:relative}
 .reasons li:before{content:"✦";position:absolute;left:14px;top:9px;color:var(--lime)}
 .pct{font:900 18px var(--D);color:var(--lime);flex:none}
+.sim{margin-top:28px;padding-top:22px;border-top:1px dashed var(--br)}
+.sim h2{font-size:22px;letter-spacing:-.02em}
+.tw{border:2px solid #0b0b12;box-shadow:4px 4px 0 #0b0b12;border-radius:20px;padding:14px;margin-top:14px;background:#fff;color:#0b0b12}
+.tw.c2{background:var(--lime)}
+.tw .tag{font:800 11px var(--D);letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+.tw .row1{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px}
+.tw .row1 b{font:900 20px/1.15 var(--D);letter-spacing:-.02em;flex:1;min-width:0;overflow-wrap:anywhere}
+.tw .row1 span{font:900 15px var(--D);flex:none}
+.tw .meta{font-size:12.5px;font-weight:600;opacity:.7}
+.bars3{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-top:10px;font-size:12px;font-weight:700}
+.bars3 .bb{display:flex;flex-direction:column;gap:3px}
+.bars3 i{display:block;height:8px;border-radius:9px;background:#0b0b12;min-width:3px}
+.bars3 i.me{background:rgba(11,11,18,.3)}
+.lg{display:flex;gap:12px;font-size:11px;font-weight:700;margin-top:8px;opacity:.75}
+.lg em{font-style:normal;display:inline-block;width:10px;height:8px;border-radius:4px;background:#0b0b12;margin-inline-end:4px}
+.lg em.me{background:rgba(11,11,18,.3)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -722,6 +738,23 @@ function compat(me, o) {
   if (tm === 1) why.push(t("r_team"));
   return { score: Math.min(99, score), why: why.slice(0, 4) };
 }
+function twinCard(x, mine, tag, cls) {
+  var mx = Math.max(1, mine.auto, mine.teleop, mine.endgame, x.breakdown.auto, x.breakdown.teleop, x.breakdown.endgame);
+  var row = function (lbl, a, b) { return '<span>' + lbl + '</span><div class="bb"><i class="me" style="width:' + (a / mx * 100) + '%"></i><i style="width:' + (b / mx * 100) + '%"></i></div>'; };
+  return '<div class="tw ' + (cls || "") + '"><div class="tag">' + esc(tag) + '</div>' +
+    '<div class="row1"><b>#' + esc(x.team) + (x.nickname ? " " + esc(x.nickname) : "") + '</b><span>' + esc(t("sim_pct", { p: pct(x.similarity) })) + '</span></div>' +
+    '<div class="meta">EPA ' + fmt(x.epa) + ' · ' + esc(t("sim_you")) + ' ' + fmt(mine.epa) + (x.state || x.country ? ' · ' + esc([x.state, x.country].filter(Boolean).join(", ")) : '') + '</div>' +
+    '<div class="bars3">' + row(esc(t("sim_a")), mine.auto, x.breakdown.auto) + row(esc(t("sim_t")), mine.teleop, x.breakdown.teleop) + row(esc(t("sim_e")), mine.endgame, x.breakdown.endgame) + '</div>' +
+    '<div class="lg"><span><em class="me"></em>' + esc(t("sim_you")) + '</span><span><em></em>#' + esc(x.team) + '</span></div></div>';
+}
+function simHTML() {
+  var sm = state.data && state.data.similar;
+  var h = '<div class="sim"><div class="step">FRC Wrapped · EPA</div><h2>' + t("sim_h") + '</h2>';
+  if (!sm || (!sm.world && !sm.country)) return h + '<p>' + esc(t("sim_none")) + '</p></div>';
+  if (sm.world) h += twinCard(sm.world, sm.mine, t("sim_world"), "");
+  if (sm.country && (!sm.world || sm.country.team !== sm.world.team)) h += twinCard(sm.country, sm.mine, t("sim_country", { c: sm.country_name || sm.country.country || "" }), "c2");
+  return h + '<p class="small">' + esc(t("sim_note")) + ' <a href="https://www.statbotics.io" target="_blank" rel="noopener">Statbotics</a></p></div>';
+}
 async function openMatch() {
   show("s-match");
   var body = $("match-body"); body.innerHTML = '<div class="loader"><div class="eq"><span></span><span></span><span></span><span></span><span></span></div><p>' + t("m_loading") + '</p></div>';
@@ -733,7 +766,7 @@ async function openMatch() {
     snap.forEach(function (doc) { if (doc.id !== u.uid) { var o = doc.data(); var c = compat(me, o); list.push(Object.assign({ id: doc.id }, o, c)); } });
     list.sort(function (a, b) { return b.score - a.score; });
     if (!list.length) {
-      body.innerHTML = '<div class="match-hero"><h1 id="match-h">' + t("m_h") + '</h1><p>' + t("m_empty") + '</p>' + (p.public ? "" : '<p>' + t("m_hidden") + '</p>') + '</div>';
+      body.innerHTML = '<div class="match-hero"><h1 id="match-h">' + t("m_h") + '</h1><p>' + t("m_empty") + '</p>' + (p.public ? "" : '<p>' + t("m_hidden") + '</p>') + '</div>' + simHTML();
       return;
     }
     var top = list[0];
@@ -750,9 +783,9 @@ async function openMatch() {
       (list.length > 1 ? '<h2 style="margin-top:24px">' + t("m_others") + '</h2>' + list.slice(1, 4).map(function (o) {
         return '<div class="mcard">' + av(o.displayName, o.id) + '<div class="info"><b>' + esc(o.displayName) + '</b><div class="meta">' + esc(RN(o.role) || "") + ' · #' + esc(o.team) + (o.teamName ? " " + esc(o.teamName) : "") + (o.city ? " · " + esc(o.city) : "") + '</div></div><span class="pct">' + pct(o.score) + '</span></div>';
       }).join("") : "") +
-      '<p class="small">' + t("m_note") + '</p>';
+      '<p class="small">' + t("m_note") + '</p>' + simHTML();
   } catch (e) {
-    body.innerHTML = '<h1 id="match-h">' + t("m_h") + '</h1><p class="err">' + t("m_err", { e: esc(e.message || e) }) + '</p>';
+    body.innerHTML = '<h1 id="match-h">' + t("m_h") + '</h1><p class="err">' + t("m_err", { e: esc(e.message || e) }) + '</p>' + simHTML();
   }
 }
 $("m-back").onclick = function () { if (state.data) { startMusic(); openStory(); go(6); } else show("s-setup"); };
