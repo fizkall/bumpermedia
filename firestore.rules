@@ -504,6 +504,22 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // FRC Wrapped eslesme profili: sadece kullanicinin kendisi yazar (istege bagli, "eslesmelerde gorun" acikken).
+    // Diger giris yapmis kullanicilar okur; "en uyumlu FRC uyesi" hesabi icin.
+    match /wrapped_profiles/{uid} {
+      allow read: if signedIn();
+      allow delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && data().keys().hasOnly(['displayName', 'team', 'teamName', 'role', 'style', 'startYear', 'city', 'country', 'updatedAt'])
+        && data().displayName is string && data().displayName.size() <= 60
+        && data().team is int && data().team > 0 && data().team < 100000
+        && optStr('teamName', 80) && optStr('city', 80) && optStr('country', 60)
+        && data().role in ['yazilim', 'mekanik', 'elektronik', 'pr', 'drive', 'kaptan']
+        && data().style in ['skorer', 'savunma', 'otonom', 'takim_oyuncusu']
+        && data().startYear is int && data().startYear >= 1992 && data().startYear <= 2100
+        && data().updatedAt is int;
+    }
+
     match /teamEdit/{teamNo} {
       allow read: if true;
       allow write: if isAdmin();
