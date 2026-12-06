@@ -216,9 +216,11 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime);outl
     <label id="role-l" data-i="role_l"></label>
     <div class="chips" role="group" aria-labelledby="role-l" id="roles"></div>
     <div class="row">
-      <div><label for="f-start" data-i="start_l"></label><input id="f-start" type="month" min="1992-01"></div>
-      <div><label for="f-season" data-i="season_l"></label><select id="f-season"></select></div>
+      <div><label for="f-sy" data-i="start_l"></label><select id="f-sy"></select></div>
+      <div><label for="f-sm" data-i="month_l"></label><select id="f-sm"></select></div>
     </div>
+    <label for="f-season" data-i="season_l"></label>
+    <select id="f-season"></select>
     <label for="f-hours" data-i="hours_l"></label>
     <input id="f-hours" type="number" inputmode="numeric" min="0" max="80" data-ip="hours_ph">
     <label class="check"><input type="checkbox" id="f-public" checked><span data-i="public_l"></span></label>
@@ -355,9 +357,19 @@ function setLang(k, manual) {
   document.documentElement.lang = LANG; document.documentElement.dir = row[3];
   $("lang").value = LANG;
   if (manual) try { localStorage.setItem("frcw-lang", LANG); } catch (e) {}
-  applyStatic();
+  applyStatic(); monthOpts();
   if (state.data && $("story").classList.contains("on")) { var i = state.idx; buildCards(); go(i); }
   if ($("s-match").classList.contains("on") && state.data) openMatch();
+}
+// Ay secimi istege bagli; ay adlari secili dilde (tarayicinin "month" kutusu bazi tarayicilarda duz metin oluyordu)
+function monthOpts() {
+  var sm = $("f-sm"), cur = sm.value; sm.innerHTML = "";
+  sm.appendChild(new Option(t("month_unk"), ""));
+  for (var m = 1; m <= 12; m++) {
+    var nm; try { nm = new Intl.DateTimeFormat(LOC, { month: "long" }).format(new Date(2000, m - 1, 15)); } catch (e) { nm = String(m); }
+    sm.appendChild(new Option(nm, (m < 10 ? "0" : "") + m));
+  }
+  sm.value = cur;
 }
 function show(id) { ["s-auth", "s-setup", "s-load", "s-match"].forEach(function (x) { $(x).classList.toggle("on", x === id); }); }
 function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
@@ -418,7 +430,9 @@ auth.onAuthStateChanged(function (u) {
   });
   var s = $("f-season");
   [2026, 2025, 2024, 2023].forEach(function (y) { var o = document.createElement("option"); o.value = y; o.textContent = String(y); s.appendChild(o); });
-  $("f-start").max = new Date().toISOString().slice(0, 7);
+  var sy = $("f-sy"), now = new Date().getFullYear();
+  sy.appendChild(new Option("—", ""));
+  for (var y = now; y >= 1992; y--) sy.appendChild(new Option(String(y), String(y)));
   setLang(pickLang());
   geoRefine();
 })();
@@ -426,7 +440,7 @@ function loadPrefs() {
   try { state.prefs = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state.prefs = {}; }
   var p = state.prefs;
   if (p.team) { $("f-team").value = p.team; lookup(); }
-  if (p.start) $("f-start").value = p.start;
+  if (p.start) { $("f-sy").value = p.start.slice(0, 4); $("f-sm").value = p.startMonth === false ? "" : p.start.slice(5, 7); }
   if (p.hours != null) $("f-hours").value = p.hours;
   if (p.season) $("f-season").value = p.season;
   if (p.public === false) $("f-public").checked = false;
@@ -457,11 +471,14 @@ $("go").onclick = async function () {
   var n = $("f-team").value.replace(/\D/g, "");
   if (!n) return void (err.textContent = t("e_team"));
   if (!state.role) return void (err.textContent = t("e_role"));
-  var start = $("f-start").value;
-  if (!/^\d{4}-\d{2}$/.test(start)) return void (err.textContent = t("e_start"));
+  var sy = $("f-sy").value, sm = $("f-sm").value;
+  if (!/^\d{4}$/.test(sy)) return void (err.textContent = t("e_start"));
+  // Ay bilinmiyorsa Eylul varsayilir (cogu uye okul doneminin basinda katilir); gelecek bir ay secilirse bugune cekilir.
+  var start = sy + "-" + (sm || "09"), today = new Date().toISOString().slice(0, 7);
+  if (start > today) start = sm ? today : sy + "-01";
   var hours = $("f-hours").value === "" ? null : Math.max(0, Math.min(80, Number($("f-hours").value) || 0));
   var season = Number($("f-season").value);
-  state.prefs = { team: n, role: state.role, start: start, hours: hours, season: season, public: $("f-public").checked };
+  state.prefs = { team: n, role: state.role, start: start, startMonth: !!sm, hours: hours, season: season, public: $("f-public").checked };
   try { localStorage.setItem(KEY, JSON.stringify(state.prefs)); } catch (e) {}
   startMusic();
   show("s-load");
