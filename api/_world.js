@@ -40,6 +40,7 @@ let CACHE = null;
 function merge(tbaTeams, tbaSocial) {
   const by = new Map();
   for (const x of (tbaTeams && tbaTeams.teams) || []) {
+    if (!(x.n > 0)) continue; // TBA'daki "frc0" yer tutucusu; liste 1'den baslar
     by.set(x.n, {
       number: x.n, name: x.nk || x.nm || "Team " + x.n, fullName: x.nm || "", school: x.sc || "",
       city: x.c || "", state: x.s || "", country: x.co || "", postalCode: x.pc || "", rookieYear: x.r || null,
