@@ -48,7 +48,13 @@ const SEED = require("../api/_data/world-seed.json");
 // 1) Blob bosken: otomatik doldurma kapaliysa sadece OSINT tohumu
 { W.AUTO_FILL = false;
   const d = await W.data({ fresh: true });
-  ok(d.teams.length === SEED.teams.length && d.teams.length > 300, "tohum yuklenmedi " + d.teams.length);
+  const TRT = require("../api/_data/osint-teams.json").teams;
+  const uni = new Set(SEED.teams.map((t) => t.number).concat(TRT.map((t) => t.number)));
+  ok(d.teams.length === uni.size && d.teams.length > 400, "tohum+TR yuklenmedi " + d.teams.length + "/" + uni.size);
+  const tr = d.byNumber.get(11358); ok(tr && tr.tr && tr.country === "Türkiye" && /diablorobotics/.test(tr.social.instagram || "") && tr.sources.includes("tr"), "TR takimi (11358) dunya kaydina islenmedi");
+  const t29 = d.byNumber.get(2905); ok(t29 && t29.tr && t29.state && t29.about, "2905 TR bilgisi yok");
+  ok(!d.teams.some((t) => /^turkey$/i.test(t.country)), "Turkey/Türkiye ayri kaldi");
+  ok(W.query(d, { has: "tr", limit: 1 }).total === new Set(TRT.map((t) => t.number)).size, "has=tr sayisi");
   const t4 = d.byNumber.get(4); ok(t4 && t4.social.instagram && t4.about, "takim 4 tohum bilgisi yok");
   W.AUTO_FILL = true; }
 

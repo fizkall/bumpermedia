@@ -9,6 +9,10 @@
 
 const T = require("./_tba");
 const SEED = require("./_data/world-seed.json");
+// Bumper OSINT Turkiye takimlari (index.html'deki veriden uretilir: scripts/build-osint-api-data.cjs)
+let TR = null;
+const trData = () => TR || (TR = (() => { try { return require("./_data/osint-teams.json").teams || []; } catch (e) { return []; } })());
+const COUNTRY = { turkey: "Türkiye", "türkiye": "Türkiye", turkiye: "Türkiye" };
 let SITE = null; // ham site metni buyuk; sadece istenince yuklenir
 const siteData = () => SITE || (SITE = require("./_data/world-site.json"));
 
@@ -60,6 +64,27 @@ function merge(tbaTeams, tbaSocial) {
     t.sources = t.sources.concat("osint");
     by.set(s.number, t);
   }
+  // Turkiye OSINT katmani: TR takimlari ayri liste degil, ayni kayda islenir
+  for (const r of trData()) {
+    if (!(r.number > 0)) continue;
+    const t = by.get(r.number) || { number: r.number, social: {}, sources: [] };
+    if (!t.name || /^Team \d+$/.test(t.name)) t.name = r.name || t.name || "Team " + r.number;
+    if (r.city) t.city = r.city;
+    if (r.province) t.state = r.province;
+    t.country = "Türkiye";
+    for (const k of ["school", "website", "rookieYear"]) if (!t[k] && r[k]) t[k] = r[k];
+    if (!t.about && r.summary) t.about = r.summary;
+    if ((!t.sponsors || !t.sponsors.length) && r.sponsors && r.sponsors.length) t.sponsors = r.sponsors;
+    if (r.email && r.email.length) t.email = [...new Set([].concat(t.email || [], r.email))];
+    if (r.achievements && r.achievements.length) t.achievements = r.achievements;
+    for (const k of ["needs", "offers"]) if (r[k] && (r[k].length || typeof r[k] === "string")) t[k] = r[k];
+    if (r.location && r.location.lat) t.location = r.location;
+    t.social = Object.assign({}, t.social, r.social || {});
+    t.tr = true; t.hasLogo = !!r.hasLogo;
+    if (!t.sources.includes("tr")) t.sources = t.sources.concat("tr");
+    by.set(r.number, t);
+  }
+  for (const t of by.values()) { const c = COUNTRY[String(t.country || "").toLowerCase()]; if (c) t.country = c; }
   const teams = [...by.values()].sort((a, b) => a.number - b.number);
   for (const t of teams) t._h = fold([t.number, t.name, t.fullName, t.school, t.city, t.state, t.country].join(" "));
   return {
@@ -95,7 +120,7 @@ const HAS = {
   facebook: (t) => !!t.social.facebook, x: (t) => !!t.social.x, github: (t) => !!t.social.github, tiktok: (t) => !!t.social.tiktok,
   linkedin: (t) => !!t.social.linkedin, email: (t) => !!(t.email && t.email.length), about: (t) => !!t.about,
   sponsors: (t) => !!(t.sponsors && t.sponsors.length), awards: (t) => !!t.awardsText, social: (t) => Object.keys(t.social).length > 0,
-  osint: (t) => t.sources.includes("osint"), site: (t) => !!siteData()[t.number],
+  osint: (t) => t.sources.includes("osint") || !!t.tr, tr: (t) => !!t.tr, site: (t) => !!siteData()[t.number],
 };
 const SORT = {
   number: (a, b) => a.number - b.number,
@@ -103,7 +128,7 @@ const SORT = {
   rookie: (a, b) => (a.rookieYear || 9999) - (b.rookieYear || 9999) || a.number - b.number,
   country: (a, b) => String(a.country).localeCompare(String(b.country)) || a.number - b.number,
 };
-const SIMPLE = ["number", "name", "city", "state", "country", "rookieYear", "website"];
+const SIMPLE = ["number", "name", "city", "state", "country", "rookieYear", "website", "tr"];
 function shape(t, fields, full) {
   const o = {};
   if (fields && fields.length) { for (const f of fields) if (f in t && f[0] !== "_") o[f] = t[f]; return o; }
