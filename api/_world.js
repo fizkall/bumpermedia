@@ -197,6 +197,8 @@ function status(d) {
     tbaTeams: d.teams.filter((t) => t.sources.includes("tba")).length,
     withWebsite: d.teams.filter(HAS.website).length,
     withSocial: d.teams.filter(HAS.social).length,
+    countries: new Set(d.teams.map((t) => t.country).filter(Boolean)).size,
+    trTeams: d.teams.filter((t) => t.tr).length,
     tbaUpdatedAt: d.tbaUpdatedAt, socialUpdatedAt: d.socialUpdatedAt, socialChecked: d.socialDone,
     seedGeneratedAt: SEED.generatedAt,
   };
