@@ -37,10 +37,10 @@ function clean(j) {
 
 async function generate(t, x, h) {
   const LLM = require("./_llm");
-  const r = await LLM.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: "Takım verileri (JSON):\n" + JSON.stringify(x) }], temperature: 0.1, max_tokens: 1800, response_format: { type: "json_object" } }, { budgetMs: 40000 });
+  const r = await LLM.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: "Takım verileri (JSON):\n" + JSON.stringify(x) }], temperature: 0.1, max_tokens: 1800 }, { budgetMs: 40000 });
   if (r.status !== 200) throw new Error((r.json && r.json.error && (r.json.error.message || r.json.error)) || "Yapay zekâ HTTP " + r.status);
   let j;
-  try { j = JSON.parse(String(r.json.choices[0].message.content).replace(/^```(json)?|```$/g, "").trim()); } catch (e) { throw new Error("Yapay zekâ cevabı okunamadı"); }
+  try { const c = String(r.json.choices[0].message.content); j = JSON.parse(c.slice(c.indexOf("{"), c.lastIndexOf("}") + 1)); } catch (e) { throw new Error("Yapay zekâ cevabı okunamadı"); }
   return Object.assign({ number: t.number, v: VERSION, hash: h, at: new Date().toISOString(), provider: r.json.provider || null, ai: true }, clean(j));
 }
 

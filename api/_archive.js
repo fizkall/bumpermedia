@@ -237,11 +237,11 @@ async function search(q) {
 async function aiRead(n, name, text) {
   const LLM = require("./_llm");
   const sys = "FRC takım web sitesinden alınmış metni oku. Sadece metinde açıkça yazanları kullan, uydurma. Yalnızca JSON döndür: {\"about\":\"Türkçe 2-4 cümle takım tanıtımı\",\"sponsors\":[\"...\"],\"awards\":[\"yıl ödül\"],\"contact\":\"adres/telefon gibi iletişim bilgisi\",\"email\":[\"...\"],\"isTeamSite\":true/false}. Metin bu takıma ait değilse isTeamSite false ve diğer alanlar boş olsun.";
-  const r = await LLM.chat({ messages: [{ role: "system", content: sys }, { role: "user", content: "Takım: #" + n + " " + (name || "") + "\n\n" + text.slice(0, 12000) }], temperature: 0.1, max_tokens: 900, response_format: { type: "json_object" } }, { budgetMs: 25000 });
+  const r = await LLM.chat({ messages: [{ role: "system", content: sys }, { role: "user", content: "Takım: #" + n + " " + (name || "") + "\n\n" + text.slice(0, 12000) }], temperature: 0.1, max_tokens: 900 }, { budgetMs: 25000 });
   if (r.status !== 200) return { error: (r.json && r.json.error && (r.json.error.message || r.json.error)) || "HTTP " + r.status };
   try {
     const c = r.json.choices[0].message.content;
-    const j = JSON.parse(String(c).replace(/^```(json)?|```$/g, "").trim());
+    const t = String(c), j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
     return { data: j, provider: r.json.provider };
   } catch (e) { return { error: "Yapay zeka cevabı okunamadı" }; }
 }
