@@ -45,10 +45,19 @@ global.fetch = async (url, opt) => {
 const W = require("../api/_world.js");
 const SEED = require("../api/_data/world-seed.json");
 
-// 1) Blob bosken sadece OSINT tohumu
-{ const d = await W.data({ fresh: true });
+// 1) Blob bosken: otomatik doldurma kapaliysa sadece OSINT tohumu
+{ W.AUTO_FILL = false;
+  const d = await W.data({ fresh: true });
   ok(d.teams.length === SEED.teams.length && d.teams.length > 300, "tohum yuklenmedi " + d.teams.length);
-  const t4 = d.byNumber.get(4); ok(t4 && t4.social.instagram && t4.about, "takim 4 tohum bilgisi yok"); }
+  const t4 = d.byNumber.get(4); ok(t4 && t4.social.instagram && t4.about, "takim 4 tohum bilgisi yok");
+  W.AUTO_FILL = true; }
+
+// 1b) Blob bosken ilk istek TBA listesini kendisi ceker ve 1'den sona sirali verir
+{ const d = await W.data({ fresh: true });
+  ok(STORE[W.BLOB_TEAMS] && STORE[W.BLOB_TEAMS].teams.length === 2000, "otomatik doldurma blob'a yazmadi");
+  ok(d.teams.length > 2000 && d.teams[0].number === 1, "otomatik doldurma liste " + d.teams.length + " ilk " + d.teams[0].number);
+  const q = W.query(d, { limit: 5 }); ok(q.teams[0].number === 1 && q.total === d.teams.length, "sorgu 1'den baslamiyor");
+  const n = TBAREQ.length; await W.data({ fresh: true }); ok(TBAREQ.length === n, "taze liste varken TBA tekrar cagrildi"); }
 
 // 2) Senkron: TBA tum sayfalar + sosyal parti -> Blob
 { const out = await W.sync({ budgetMs: 8000 });

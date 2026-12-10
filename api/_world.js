@@ -68,9 +68,20 @@ function merge(tbaTeams, tbaSocial) {
     socialDone: (tbaSocial && tbaSocial.done) || 0,
   };
 }
+// TBA listesi hic yoksa ya da 26 saatten eskiyse ilk istek onu TBA'den doldurur (cron/yonetici beklenmez).
+// Basarisiz olursa 10 dk tekrar denenmez; ayni anda tek senkron calisir.
+let FILL = null, FILL_FAIL = 0;
+async function ensureTeams(a) {
+  const age = a && a.updatedAt ? Date.now() - Date.parse(a.updatedAt) : Infinity;
+  if (age < 26 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 600000) return a;
+  if (!FILL) FILL = syncTeams().then((teams) => ({ updatedAt: new Date().toISOString(), count: teams.length, teams }))
+    .catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
+  return (await FILL) || a;
+}
 async function data(opts) {
   if (CACHE && Date.now() - CACHE.t < 600000 && !(opts && opts.fresh)) return CACHE.v;
-  const [a, b] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL)]);
+  let [a, b] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL)]);
+  a = await ensureTeams(a);
   const v = merge(a, b);
   CACHE = { t: Date.now(), v };
   return v;
