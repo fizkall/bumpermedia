@@ -121,6 +121,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/takim/:n(\\d{1,5})", "destination": "/api/takim?n=:n" },
     {
       "source": "/wrapped",
       "destination": "/wrapped.html"
@@ -209,6 +210,12 @@
       "maxDuration": 60
     },
     "api/world-archive.js": {
+      "maxDuration": 60
+    },
+    "api/world.js": {
+      "maxDuration": 60
+    },
+    "api/takim.js": {
       "maxDuration": 60
     }
   }

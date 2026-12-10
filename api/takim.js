@@ -1,0 +1,132 @@
+// Ayri takim wiki sayfasi: /takim/{n}
+// Sunucuda uretilir. Takimin tum verisi + yapay zekanin duzeltip ayikladigi metinler (ilk acilista uretilir,
+// Blob'a kaydedilir) + Wayback Machine'den sitenin eski halleri ve anlik veri cekme.
+"use strict";
+const W = require("./_world");
+const WK = require("./_wiki");
+
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safe = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || ""));
+const para = (s) => esc(s).split(/\n{2,}/).map((p) => "<p>" + p.replace(/\n/g, "<br>") + "</p>").join("");
+const SOC = { instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", x: "X (Twitter)", github: "GitHub", tiktok: "TikTok", linkedin: "LinkedIn" };
+const lk = (u, x) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (x || esc(String(u).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 50))) + "</a>";
+
+const hits = new Map();
+function limited(k, max) {
+  const now = Date.now();
+  if (hits.size > 10000) hits.clear();
+  const h = hits.get(k);
+  if (!h || now - h.t > 60000) { hits.set(k, { t: now, c: 1 }); return false; }
+  return ++h.c > max;
+}
+
+function page(t, w) {
+  const n = t.number, nm = esc(t.name || "Team " + n), L = [t.city, t.state].filter(Boolean).join(", "), Lc = [L, t.country].filter(Boolean).join(", ");
+  const A = t.awards || [], Y = t.yearsParticipated || [], S = t.social || {}, ai = w && w.ai;
+  const photos = (t.photos || []).filter((u) => /^\/team-media\//.test(u) || safe(u));
+  const sponsors = ai && w.sponsors.length ? w.sponsors : t.sponsors || [];
+  const R = [["Takım numarası", "<b>" + n + "</b>"]];
+  t.school && R.push(["Okul / kurum", esc(t.school)]);
+  L && R.push(["Şehir", esc(L)]);
+  t.country && R.push(["Ülke", esc(t.country)]);
+  t.rookieYear && R.push(["İlk sezon", t.rookieYear]);
+  Y.length && R.push(["Sezon sayısı", Y.length + " (" + Math.min(...Y) + "–" + Math.max(...Y) + ")"]);
+  A.length && R.push(["TBA ödülü", A.length]);
+  safe(t.website) && R.push(["Web sitesi", lk(t.website)]);
+  const so = Object.keys(SOC).filter((k) => safe(S[k]));
+  so.length && R.push(["Sosyal medya", so.map((k) => lk(S[k], SOC[k])).join("<br>")]);
+  (t.email || []).length && R.push(["E-posta", t.email.map((e) => '<a href="mailto:' + esc(e) + '">' + esc(e) + "</a>").join("<br>")]);
+
+  let lead = ai && w.lead ? "<p>" + esc(w.lead) + "</p>" : "";
+  if (!lead) {
+    let p = "<b>" + n + " " + nm + "</b>, " + (Lc ? esc(Lc) + " merkezli" : "") + (t.school ? (Lc ? ", " : "") + esc(t.school) + " ile bağlantılı" : "") + " bir FIRST Robotics Competition (FRC) takımıdır.";
+    t.rookieYear && (p += " İlk sezonu " + t.rookieYear + " yılıdır.");
+    Y.length && (p += " The Blue Alliance kayıtlarına göre " + Y.length + " sezon yarıştı.");
+    A.length && (p += " Toplam " + A.length + " ödül kazandı.");
+    lead = "<p>" + p + "</p>";
+  }
+  const sec = [];
+  const about = ai ? w.about : t.about;
+  about && sec.push(["Hakkında", para(about)]);
+  if (A.length) {
+    const g = {};
+    A.forEach((a) => (g[a.year] = g[a.year] || []).push(a));
+    sec.push(["Ödüller (" + A.length + ")", Object.keys(g).sort((a, b) => b - a).map((y) => "<h3>" + y + "</h3><ul>" + g[y].map((a) => "<li>" + esc(a.name) + (a.event ? ' <span class="mu">· ' + esc(a.event) + "</span>" : "") + "</li>").join("") + "</ul>").join("")]);
+  }
+  const ach = ai ? w.achievements : (t.achievements || []).concat(t.awardsText ? [t.awardsText] : []);
+  ach.length && sec.push(["Başarılar", "<ul>" + ach.map((x) => "<li>" + esc(x).replace(/\n/g, "<br>") + "</li>").join("") + "</ul>"]);
+  photos.length && sec.push(["Fotoğraflar", '<div class="ph">' + photos.slice(0, 24).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>').join("") + "</div>"]);
+  sponsors.length && sec.push(["Sponsorlar (" + sponsors.length + ")", '<ul class="cols">' + sponsors.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>"]);
+  Y.length && sec.push(["Sezonlar", "<p>" + Y.slice().sort((a, b) => a - b).join(", ") + "</p>"]);
+  const contact = ai ? w.contact : t.contactText;
+  contact && sec.push(["İletişim", para(contact)]);
+  const notes = ai ? w.notes : [t.notes, t.accountNotes].filter(Boolean).join("\n\n");
+  notes && sec.push(["Notlar", para(notes)]);
+  safe(t.website) && sec.push(["Sitenin eski halleri (Wayback Machine)", '<p class="mu">Takımın web sitesinin Internet Archive kayıtları. Bir tarihe basınca o günkü sayfadan veri anlık çekilir.</p><div class="qa"><button class="qb" id="wbl">Arşiv kayıtlarını getir</button><button class="qb" id="wblive">Sitenin şu anki halinden veri çek</button></div><div id="wbo"></div><div id="wbd" aria-live="polite"></div>']);
+  sec.push(["Kaynaklar", "<ul><li>" + lk("https://www.thebluealliance.com/team/" + n, "The Blue Alliance") + "</li><li>" + lk("https://www.statbotics.io/team/" + n, "Statbotics") + "</li><li>" + lk("https://frc-events.firstinspires.org/team/" + n, "FRC Events") + "</li>" + (safe(t.website) ? "<li>" + lk(t.website, "Takımın web sitesi") + "</li>" : "") + '<li><a href="/api/world/team/' + n + '">Ham veri (JSON)</a> · <a href="/api/world/team/' + n + '/wiki">Düzenlenmiş veri (JSON)</a></li></ul><p class="mu">Veri kaynakları: ' + esc((t.sources || []).join(", ")) + (ai ? " · Metinler yapay zekâ ile düzeltilip ayıklandı (" + esc(String(w.at).slice(0, 10)) + ")" : "") + " · Powered by The Blue Alliance</p>"]);
+
+  const toc = sec.map((s, i) => '<li><a href="#s' + i + '">' + esc(s[0]) + "</a></li>").join("");
+  const desc = esc((ai && w.lead) || (t.name || "") + " – FRC takım " + n + (Lc ? ", " + Lc : "")).slice(0, 300);
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${n} ${nm} – Bumper OSINT</title><meta name="description" content="${desc}"><link rel="canonical" href="https://bumpermedia.online/takim/${n}">
+<meta property="og:title" content="${n} ${nm}"><meta property="og:description" content="${desc}"><meta property="og:image" content="https://bumpermedia.online/api/world/team/${n}/logo"><link rel="icon" href="/favicon.ico">
+<style>:root{--bg:#fff;--surf:#f8f9fa;--ink:#202122;--mute:#54595d;--line:#a2a9b1;--soft:#eaecf0;--acc:#3366cc;--ibh:#cedff2;--ser:"Linux Libertine","Georgia","Times",serif}
+@media (prefers-color-scheme:dark){:root{--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:var(--acc)}
+header{border-bottom:1px solid var(--soft);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header b{font-size:1.05rem}header a{text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:16px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px}
+nav.toc{position:sticky;top:12px;align-self:start;font-size:.88rem}nav.toc h4{margin:0 0 6px}nav.toc ol{margin:0;padding-left:18px}nav.toc a{text-decoration:none}
+h1{font:400 2rem/1.25 var(--ser);margin:0;border-bottom:1px solid var(--line);padding-bottom:4px}h2{font:400 1.5rem/1.3 var(--ser);border-bottom:1px solid var(--line);margin:28px 0 8px;padding-bottom:3px}h3{font-size:1rem;margin:14px 0 4px}
+.sub{color:var(--mute);font-size:.88rem;margin:4px 0 12px}.mu{color:var(--mute);font-size:.88rem}
+.ib{float:right;width:300px;margin:0 0 16px 24px;border:1px solid var(--line);background:var(--surf);font-size:.88rem;padding:4px}
+.ibh{background:var(--ibh);text-align:center;font-weight:700;font-size:1.05rem;padding:8px;margin:-4px -4px 6px}.ibl{text-align:center;padding:8px 0}.ibl img{width:110px;height:110px;object-fit:contain;background:#fff;border-radius:4px}
+.ibi{display:block;width:100%;max-height:240px;object-fit:cover;margin-bottom:6px}
+.ib table{width:100%;border-collapse:collapse}.ib th,.ib td{text-align:left;vertical-align:top;padding:5px 6px;border-top:1px solid var(--soft)}.ib th{width:40%}
+.qa{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}.qb{display:inline-block;border:1px solid var(--line);background:var(--surf);color:var(--acc);padding:4px 10px;font-size:.86rem;text-decoration:none;cursor:pointer;border-radius:2px;font-family:inherit}.qb.on{background:var(--acc);color:#fff}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:3px}
+ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#wbd{margin-top:10px}.bg{border:1px solid var(--line);border-radius:2px;padding:0 6px;font-size:.8rem}
+.ai{border-left:3px solid var(--acc);padding:2px 10px;font-size:.84rem;color:var(--mute);margin:8px 0}
+@media (max-width:820px){.wrap{grid-template-columns:1fr;gap:0}nav.toc{position:static;border:1px solid var(--soft);padding:10px 14px;margin-bottom:16px;background:var(--surf)}.ib{float:none;width:100%;margin:0 0 16px}}</style></head>
+<body><header><a href="/"><b>Bumper Media</b></a><a href="/#/osint/${n}">‹ Bumper OSINT'te aç</a><span class="mu">FRC takım ansiklopedisi</span></header>
+<div class="wrap"><nav class="toc" aria-label="İçindekiler"><h4>İçindekiler</h4><ol>${toc}</ol></nav>
+<main><h1>${nm}</h1><div class="sub">FRC takım ${n}${Lc ? " · " + esc(Lc) : ""}</div>
+<div class="qa">${[safe(t.website) ? lk(t.website, "Web sitesi") : "", ...so.map((k) => lk(S[k], SOC[k])), lk("https://www.thebluealliance.com/team/" + n, "TBA"), lk("https://www.statbotics.io/team/" + n, "Statbotics")].filter(Boolean).map((x) => x.replace("<a ", '<a class="qb" ')).join("")}</div>
+<aside class="ib"><div class="ibh">${nm}</div>${photos[0] ? '<img class="ibi" src="' + esc(photos[0]) + '" alt="' + nm + ' takım fotoğrafı" onerror="this.remove()">' : ""}<div class="ibl"><img src="${t.logo && /^(\/team-media\/|https:)/.test(t.logo) ? esc(t.logo) : "/api/world/team/" + n + "/logo"}" alt="${nm} logosu" onerror="this.parentNode.remove()"></div><table>${R.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>").join("")}</table></aside>
+${lead}${ai ? '<p class="ai">Bu sayfadaki metinler farklı kaynaklardan toplanıp yapay zekâ ile düzeltildi ve ayıklandı.</p>' : ""}
+${sec.map((s, i) => '<section><h2 id="s' + i + '">' + esc(s[0]) + "</h2>" + s[1] + "</section>").join("")}
+</main></div>
+<script>(()=>{const N=${n},A="/api/world/team/"+N,$=i=>document.getElementById(i),e=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),ok=u=>/^https?:\\/\\/[^\\s"'<>]+$/i.test(u||""),M=["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"],D=t=>t.slice(6,8)+" "+M[+t.slice(4,6)-1]+" "+t.slice(0,4),L=u=>'<a target="_blank" rel="noopener" href="'+e(u)+'">'+e(u.replace(/^https?:\\/\\/(www\\.)?/,"").slice(0,70))+"</a>";
+async function get(p){const r=await fetch(A+p);const j=await r.json().catch(()=>({}));if(!r.ok&&!j.error)throw new Error("HTTP "+r.status);return j}
+function data(x){if(!x.ok)return'<p class="mu">Veri çekilemedi: '+e(x.error||"bilinmeyen hata")+"</p>";const S=x.social||{},so=Object.keys(S).filter(k=>ok(S[k])),h=[];
+h.push("<p><b>"+(x.source==="live"?"Sitenin şu anki hali":D(x.ts)+" arşiv kaydı")+"</b> · "+(x.source==="live"?L(x.url):'<a target="_blank" rel="noopener" href="'+e(x.view)+'">Arşivde aç</a>')+(x.mentionsTeam?' · <span class="bg">sayfada takım numarası geçiyor</span>':"")+"</p>");
+x.title&&h.push("<p><b>Başlık:</b> "+e(x.title)+"</p>");x.description&&h.push("<p><b>Açıklama:</b> "+e(x.description)+"</p>");
+(x.logo||(x.photos||[]).length)&&h.push('<div class="ph">'+[x.logo,...(x.photos||[])].filter(Boolean).slice(0,13).map(u=>'<a target="_blank" rel="noopener" href="'+e(u)+'"><img src="'+e(u)+'" alt="" loading="lazy" style="object-fit:contain;background:#fff" onerror="this.parentNode.remove()"></a>').join("")+"</div>");
+so.length&&h.push("<p><b>Sosyal hesaplar:</b> "+so.map(k=>L(S[k])).join(" · ")+"</p>");(x.email||[]).length&&h.push("<p><b>E-posta:</b> "+x.email.map(m=>'<a href="mailto:'+e(m)+'">'+e(m)+"</a>").join(", ")+"</p>");
+x.footer&&h.push("<details><summary>Alt bilgi</summary><p>"+e(x.footer).replace(/\\n/g,"<br>")+"</p></details>");x.text&&h.push("<details><summary>Sayfa metni</summary><p>"+e(x.text).replace(/\\n+/g,"<br>")+"</p></details>");(x.links||[]).length&&h.push("<details><summary>"+x.links.length+" bağlantı</summary><ul>"+x.links.filter(ok).map(u=>"<li>"+L(u)+"</li>").join("")+"</ul></details>");
+h.push('<p class="mu"><a href="'+A+"/"+(x.source==="live"?"live":"wayback?ts="+x.ts)+'">Bu veriyi JSON olarak al</a></p>');return h.join("")}
+async function load(p,b){const d=$("wbd");document.querySelectorAll(".qb.on").forEach(x=>x.classList.remove("on"));b.classList.add("on");d.innerHTML='<p class="mu">Çekiliyor…</p>';let x;try{x=await get(p)}catch(a){x={ok:!1,error:a.message}}d.innerHTML=data(x);d.scrollIntoView({block:"nearest"})}
+$("wbl")&&($("wbl").onclick=async ev=>{const b=ev.target;b.disabled=!0;b.textContent="Getiriliyor…";try{const x=await get("/wayback"),o=$("wbo");if(!x.snapshots||!x.snapshots.length){o.innerHTML='<p class="mu">'+e(x.error||"Bu site için Wayback Machine'de kayıt yok.")+"</p>";return}const g={};x.snapshots.forEach(s=>(g[s.ts.slice(0,4)]=g[s.ts.slice(0,4)]||[]).push(s));
+o.innerHTML='<p class="mu">'+e(x.host)+" · "+x.count+" kayıt ("+D(x.first)+" – "+D(x.last)+') · <a target="_blank" rel="noopener" href="https://web.archive.org/web/*/'+e(x.host)+'">Wayback Machine</a></p>'+Object.keys(g).sort((a,b)=>b-a).map((y,i)=>"<details class=wby"+(i?"":" open")+"><summary>"+y+" ("+g[y].length+" kayıt)</summary><div>"+g[y].map(s=>'<button class="qb" data-ts="'+s.ts+'">'+D(s.ts)+"</button>").join("")+"</div></details>").join("");
+o.onclick=v=>{const t=v.target.closest("[data-ts]");t&&load("/wayback?ts="+t.dataset.ts,t)};b.textContent="Arşiv kayıtları"}catch(a){b.textContent="Hata: "+a.message}finally{b.disabled=!1}});
+$("wblive")&&($("wblive").onclick=ev=>load("/live",ev.target));})();</script></body></html>`;
+}
+
+module.exports = async function handler(req, res) {
+  const n = parseInt(String((req.query || {}).n || ""), 10);
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  if (!(n > 0 && n < 100000)) return res.status(404).send("<!doctype html><meta charset=utf-8><title>Bulunamadı</title><p>Takım bulunamadı. <a href=\"/\">Bumper Media</a></p>");
+  try {
+    const d = await W.data();
+    const t = await W.team(d, n, { site: true });
+    if (!t) return res.status(404).send("<!doctype html><meta charset=utf-8><title>Bulunamadı</title><p>" + n + " numaralı takım bulunamadı. <a href=\"/\">Bumper Media</a></p>");
+    const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
+    let w = null;
+    try { w = await WK.wikiFor(t, { generate: !limited(ip, 20) }); } catch (e) { w = await WK.wikiFor(t, { generate: false }).catch(() => null); }
+    res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
+    return res.status(200).send(page(t, w));
+  } catch (e) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");
+  }
+};
+module.exports.page = page;

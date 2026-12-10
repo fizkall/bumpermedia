@@ -5,9 +5,16 @@
 //   GET /api/world/teams?q=&country=&state=&city=&rookie=&since=&from=&to=&has=website,instagram&sort=number|name|rookie|country&order=desc&fields=a,b&view=simple|full&limit=&offset=
 //   GET /api/world/team/{n}              takimin tum bilgileri (+TBA canli: sosyal, yillar, oduller)
 //   GET /api/world/team/{n}/site         takimin sitesinden toplanan metin ve linkler (OSINT)
+//   GET /api/world/team/{n}/logo         takim logosu (arsiv logosu, TBA FIRST avatari ya da site ikonu; yoksa 404)
+//   GET /api/world/team/{n}/wayback      sitenin Wayback Machine kayitlari (ayda bir)
+//   GET /api/world/team/{n}/wayback?ts=YYYYMMDDhhmmss  o kayittan anlik cekilen veri
+//   GET /api/world/team/{n}/live         sitenin su anki halinden anlik cekilen veri
+//   GET /api/world/team/{n}/wiki         yapay zekanin duzelttigi/ayikladigi takim metinleri (ilk acilista uretilir, kaydedilir)
 //   GET /api/world/countries             ulkeler ve takim sayilari
 "use strict";
 const W = require("./_world");
+const WB = require("./_wayback");
+const WK = require("./_wiki");
 
 const hits = new Map();
 function limited(k, max) {
@@ -39,6 +46,20 @@ async function route(parts, q, opts) {
       if (c === "site") return [200, { number: n, siteContent: t.siteContent || null, website: t.website || null }];
       return [200, Object.assign(t, { attribution: ATTR })];
     }
+    if (c === "wiki") {
+      const t = await W.team(d, n, { site: true });
+      if (!t) return [404, { error: "Takım bulunamadı", number: n }];
+      let w;
+      try { w = await WK.wikiFor(t, { generate: opts.canGenerate !== false }); } catch (e) { w = Object.assign({ number: n, ai: false, error: e.message }, await WK.wikiFor(t, { generate: false }).catch(() => ({}))); }
+      return [200, w, w.ai && !w.stale ? "public, max-age=300, s-maxage=3600" : "no-store"];
+    }
+    if (c === "wayback" || c === "live") {
+      const t = d.byNumber.get(n);
+      if (!t) return [404, { error: "Takım bulunamadı", number: n }];
+      if (c === "live") return [200, Object.assign({ number: n, website: t.website || null }, await WB.live(t.website, n)), "no-store"];
+      if (q.ts) { const x = await WB.snapshot(t.website, String(q.ts), n); return [x.ok ? 200 : 502, Object.assign({ number: n, website: t.website || null }, x), x.ok ? "public, max-age=86400, s-maxage=2592000" : "no-store"]; }
+      return [200, Object.assign({ number: n, website: t.website || null }, await WB.snapshots(t.website)), "public, max-age=3600, s-maxage=43200"];
+    }
   }
   return [404, { error: "Bilinmeyen uç nokta" }];
 }
@@ -47,12 +68,22 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") { res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS"); return res.status(204).end(); }
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Sadece GET" }, "no-store");
   const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
-  if (limited(ip, 120)) { res.setHeader("Retry-After", "60"); return send(res, 429, { error: "Çok fazla istek; daha fazlası için /api/v1 anahtarı kullan" }, "no-store"); }
+  const isLogo = /^team\/\d+\/logo/.test(String((req.query || {}).p || ""));
+  if (isLogo ? limited(ip + "|logo", 1500) : limited(ip, 120)) { res.setHeader("Retry-After", "60"); return send(res, 429, { error: "Çok fazla istek; daha fazlası için /api/v1 anahtarı kullan" }, "no-store"); }
   const q = req.query || {};
   const parts = String(q.p || "").split("/").filter(Boolean).slice(0, 3);
   try {
-    const [code, body] = await route(parts, q, { maxLimit: 500 });
-    return send(res, code, body, code === 200 && q.fresh !== "1" ? undefined : "no-store");
+    if (parts[0] === "team" && /^\d{1,5}$/.test(parts[1] || "") && parts[2] === "logo") {
+      const d = await W.data();
+      const u = await WB.logoFor(d.byNumber.get(Number(parts[1])));
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      if (!u) { res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400"); return res.status(404).end(); }
+      res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000");
+      return res.redirect(302, u);
+    }
+    const gen = parts[2] === "wiki" ? !limited(ip + "|wiki", 20) : true;
+    const [code, body, cache] = await route(parts, q, { maxLimit: 500, canGenerate: gen });
+    return send(res, code, body, cache || (code === 200 && q.fresh !== "1" ? undefined : "no-store"));
   } catch (e) {
     return send(res, 500, { error: "Sunucu hatası" }, "no-store");
   }
