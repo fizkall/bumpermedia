@@ -16,9 +16,25 @@
 //   GET /api/v1/province/{il}/teams             bir ildeki takimlar (plaka kodu, orn. 34)
 //   GET /api/v1/awards?year=2026&q=             tum odul kayitlari
 //   GET /api/v1/rookies/{yil}                   o yil kurulan takimlar
+//   GET /api/v1/teams?fields=a,b&has=website,instagram,email&sort=number|name|rookie&order=desc&limit<=1000
+//   GET /api/v1/teams/full                      Turkiye takimlarinin tum kayitlari (tek istekte)
+//
+// Dunya (TBA'daki tum FRC takimlari + OSINT verisi):
+//   GET /api/v1/world/status | /world/countries
+//   GET /api/v1/world/teams?q=&country=&state=&city=&rookie=&since=&from=&to=&has=&sort=&order=&fields=&view=simple|full&limit<=1000&offset=
+//   GET /api/v1/world/team/{n}                  tum bilgiler (+TBA canli: sosyal, yillar, oduller)
+//   GET /api/v1/world/team/{n}/site             sitesinden toplanan metin ve linkler
+//   GET /api/v1/world/export?view=simple|full&country=   filtreye uyan tum takimlar, sayfalamasiz
+//
+// Ham kaynaklar (salt okunur, onbellekli):
+//   GET /api/v1/tba/{TBA v3 yolu}               orn. /api/v1/tba/event/2026tuis/matches
+//   GET /api/v1/statbotics/{Statbotics v3 yolu} orn. /api/v1/statbotics/team_year/254/2026
 "use strict";
 
 const O = require("./_osint");
+const WR = require("./world");
+const TBA = require("./_tba");
+const SB = require("./_statbotics");
 const { verifyKey } = require("./_apikeys");
 
 const VERSION = "1.0.0";
@@ -120,9 +136,15 @@ function topic(t, k) {
     case "location": return { city: t.city, province: t.province, provinceCode: t.provinceCode, country: t.country, coordinates: t.location };
   }
 }
-function paginate(req, list) {
+const TRHAS = {
+  website: (t) => !!t.website, email: (t) => !!(t.email && t.email.length), logo: (t) => !!t.hasLogo,
+  instagram: (t) => !!(t.social && t.social.instagram), social: (t) => !!(t.social && Object.keys(t.social).length),
+  awards: (t) => !!(t.awards && t.awards.length), sponsors: (t) => !!(t.sponsors && t.sponsors.length), location: (t) => !!t.location,
+};
+const pick = (o, fields) => { const r = {}; for (const f of fields) if (f in o) r[f] = o[f]; return r; };
+function paginate(req, list, max) {
   const q = req.query || {};
-  const limit = Math.min(500, Math.max(1, parseInt(q.limit, 10) || 100));
+  const limit = Math.min(max || 500, Math.max(1, parseInt(q.limit, 10) || 100));
   const offset = Math.max(0, parseInt(q.offset, 10) || 0);
   return { total: list.length, offset, limit, items: list.slice(offset, offset + limit) };
 }
@@ -138,7 +160,8 @@ module.exports = async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return err(res, 405, "Sadece GET");
 
   const q = req.query || {};
-  const parts = String(q.p || "").split("/").filter(Boolean).slice(0, 4);
+  const all = String(q.p || "").split("/").filter(Boolean);
+  const parts = all.slice(0, 4);
   const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
 
   try {
@@ -169,8 +192,17 @@ module.exports = async function handler(req, res) {
           "/api/v1/teams?q=&il=&province=&limit=&offset=", "/api/v1/teams/simple",
           "/api/v1/team/{numara}", "/api/v1/team/{numara}/simple",
           ...TOPICS.map((t) => "/api/v1/team/{numara}/" + t), "/api/v1/team/{numara}/photos", "/api/v1/team/{numara}/logo", "/api/v1/team/{numara}/photo", "/api/v1/media/{id}",
-          "/api/v1/provinces", "/api/v1/province/{il}/teams", "/api/v1/awards?year=&q=", "/api/v1/rookies/{yil}",
+          "/api/v1/provinces", "/api/v1/province/{il}/teams", "/api/v1/awards?year=&q=", "/api/v1/rookies/{yil}", "/api/v1/teams/full",
+          "/api/v1/world/status", "/api/v1/world/countries", "/api/v1/world/teams?q=&country=&state=&city=&rookie=&has=&sort=&fields=&view=&limit=&offset=",
+          "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/export?view=simple|full",
+          "/api/v1/tba/{TBA v3 yolu}", "/api/v1/statbotics/{Statbotics v3 yolu}",
         ],
+        query: {
+          fields: "Sadece istenen alanlar: ?fields=number,name,website",
+          has: "Alanı dolu olanlar: website, instagram, youtube, facebook, x, github, email, about, sponsors, social",
+          sort: "number | name | rookie | country (+ order=desc)",
+          limit: "En fazla 1000 (export uçlarında sınırsız)",
+        },
       }, "public, max-age=60");
     }
 
@@ -194,10 +226,46 @@ module.exports = async function handler(req, res) {
       if (prov) list = list.filter((t) => O.fold(t.province) === prov);
       const words = O.fold(O.S(String(q.q || "")).replace(/^#/, "")).split(/\s+/).filter(Boolean).slice(0, 8);
       if (words.length) list = list.filter((t) => { const h = O.fold([t.number, t.name, t.school, t.city, t.province, t.organization].join(" ")); return words.every((w) => h.includes(w)); });
-      const p = paginate(req, list);
-      return send(res, 200, { total: p.total, offset: p.offset, limit: p.limit, teams: p.items.map((t) => O.pub(t, false)) });
+      for (const h of String(q.has || "").split(",").map((x) => x.trim()).filter(Boolean)) {
+        const f = TRHAS[h]; if (f) list = list.filter(f);
+      }
+      if (q.rookie) list = list.filter((t) => t.rookieYear === parseInt(q.rookie, 10));
+      if (q.sort === "name") list = list.slice().sort((x, y) => String(x.name).localeCompare(String(y.name)));
+      else if (q.sort === "rookie") list = list.slice().sort((x, y) => (x.rookieYear || 9999) - (y.rookieYear || 9999));
+      if (String(q.order) === "desc") list = list.slice().reverse();
+      const p = paginate(req, list, 1000);
+      const fields = String(q.fields || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const view = fields.length ? (t) => pick(O.pub(t, true), fields) : (t) => O.pub(t, q.view === "full");
+      return send(res, 200, { total: p.total, offset: p.offset, limit: p.limit, teams: p.items.map(view) });
     }
     if (a === "teams" && b === "simple" && !c) return send(res, 200, T.map(simple));
+    if (a === "teams" && b === "full" && !c) return send(res, 200, T.map((t) => O.pub(t, true)));
+
+    // ----- Dunya -----
+    if (a === "world") {
+      if (b === "export" && !c) {
+        const d = await require("./_world").data();
+        const r = require("./_world").query(d, Object.assign({}, q, { limit: 1e6, maxLimit: 1e6, offset: 0, view: q.view || "simple" }));
+        return send(res, 200, { total: r.total, teams: r.teams });
+      }
+      const [code, body] = await WR.route(all.slice(1, 4), q, { maxLimit: 1000 });
+      return code === 200 ? send(res, 200, body) : err(res, code, body.error, body);
+    }
+    // ----- Ham TBA / Statbotics (salt okunur) -----
+    if (a === "tba" || a === "statbotics") {
+      const path = "/" + all.slice(1).join("/");
+      if (all.length < 2 || path.length > 200 || !/^[A-Za-z0-9_\/.-]+$/.test(path) || path.includes("..")) return err(res, 400, "Geçersiz yol");
+      const qs = Object.keys(q).filter((k) => !["p", "key"].includes(k)).map((k) => encodeURIComponent(k) + "=" + encodeURIComponent(String(q[k]))).join("&");
+      const full = path + (qs ? "?" + qs : "");
+      try {
+        const v = a === "tba" ? await TBA.tba(full, 300000) : await SB.sb(full, 300000);
+        if (v == null) return err(res, 404, "Kaynakta bulunamadı", { source: a, path: full });
+        res.setHeader("X-Source", a === "tba" ? "The Blue Alliance" : "Statbotics");
+        return send(res, 200, v);
+      } catch (e) {
+        return err(res, 502, (a === "tba" ? "TBA" : "Statbotics") + ": " + ((e && e.message) || "hata"), { source: a, path: full });
+      }
+    }
 
     if (a === "team") {
       if (!/^\d{1,5}$/.test(b || "")) return err(res, 400, "Geçersiz takım numarası");

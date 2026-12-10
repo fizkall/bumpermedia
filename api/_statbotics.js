@@ -119,4 +119,4 @@ async function similarTeams(team, year) {
   };
 }
 
-module.exports = { teamYear, eventEpas, similarTeams };
+module.exports = { teamYear, eventEpas, similarTeams, sb };

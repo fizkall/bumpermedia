@@ -180,6 +180,25 @@
     {
       "source": "/api/v1/:path(.*)",
       "destination": "/api/v1?p=:path"
+    },
+    {
+      "source": "/api/world",
+      "destination": "/api/world?p=status"
+    },
+    {
+      "source": "/api/world/:path(.*)",
+      "destination": "/api/world?p=:path"
     }
-  ]
+  ],
+  "crons": [
+    {
+      "path": "/api/world-sync",
+      "schedule": "23 4 * * *"
+    }
+  ],
+  "functions": {
+    "api/world-sync.js": {
+      "maxDuration": 60
+    }
+  }
 }

@@ -1,0 +1,243 @@
+// Dunya FRC takimlari veritabani.
+// Kaynaklar (sonraki oncekini tamamlar/ezer):
+//   1) TBA tum takim listesi  -> Vercel Blob: world/tba-teams.json   (gunluk senkron, /api/world-sync)
+//   2) TBA sosyal hesaplari   -> Vercel Blob: world/tba-social.json  (her senkronda bir parti, kaldigi yerden)
+//   3) OSINT CSV tohum verisi -> api/_data/world-seed.json (hakkinda, sponsorlar, oduller, iletisim, notlar)
+//   4) Tek takim detayinda TBA'dan canli: takim, sosyal hesaplar, katildigi yillar, oduller (onbellekli)
+// Site sayfasina gomulmez; /api/world ve /api/v1/world uzerinden sunulur.
+"use strict";
+
+const T = require("./_tba");
+const SEED = require("./_data/world-seed.json");
+let SITE = null; // ham site metni buyuk; sadece istenince yuklenir
+const siteData = () => SITE || (SITE = require("./_data/world-site.json"));
+
+const BLOB_TEAMS = "world/tba-teams.json";
+const BLOB_SOCIAL = "world/tba-social.json";
+const OPTS = { access: "public", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60, contentType: "application/json" };
+
+function storeHost() {
+  const m = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN || "");
+  return m ? m[1].toLowerCase() + ".public.blob.vercel-storage.com" : null;
+}
+async function readBlob(name, fetchImpl) {
+  const host = storeHost();
+  if (!host) return null;
+  try {
+    const r = await (fetchImpl || fetch)("https://" + host + "/" + name + "?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
+async function writeBlob(name, obj) {
+  const { put } = require("@vercel/blob");
+  await put(name, JSON.stringify(obj), OPTS);
+}
+
+// ---------- Birlesik veri (sunucu ornegi basina 10 dk onbellek) ----------
+const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+let CACHE = null;
+function merge(tbaTeams, tbaSocial) {
+  const by = new Map();
+  for (const x of (tbaTeams && tbaTeams.teams) || []) {
+    by.set(x.n, {
+      number: x.n, name: x.nk || x.nm || "Team " + x.n, fullName: x.nm || "", school: x.sc || "",
+      city: x.c || "", state: x.s || "", country: x.co || "", postalCode: x.pc || "", rookieYear: x.r || null,
+      website: x.w || "", social: {}, sources: ["tba"],
+    });
+  }
+  const soc = (tbaSocial && tbaSocial.social) || {};
+  for (const k in soc) { const t = by.get(Number(k)); if (t) t.social = Object.assign({}, soc[k]); }
+  for (const s of SEED.teams) {
+    const t = by.get(s.number) || { number: s.number, social: {}, sources: [] };
+    for (const k of Object.keys(s)) {
+      if (k === "social") t.social = Object.assign({}, t.social, s.social);
+      else if (k === "source") continue;
+      else if (k === "website" || k === "name") { if (!t[k]) t[k] = s[k]; }
+      else if (s[k] != null && s[k] !== "") t[k] = s[k];
+    }
+    t.sources = t.sources.concat("osint");
+    by.set(s.number, t);
+  }
+  const teams = [...by.values()].sort((a, b) => a.number - b.number);
+  for (const t of teams) t._h = fold([t.number, t.name, t.fullName, t.school, t.city, t.state, t.country].join(" "));
+  return {
+    teams, byNumber: new Map(teams.map((t) => [t.number, t])),
+    tbaUpdatedAt: (tbaTeams && tbaTeams.updatedAt) || null,
+    socialUpdatedAt: (tbaSocial && tbaSocial.updatedAt) || null,
+    socialDone: (tbaSocial && tbaSocial.done) || 0,
+  };
+}
+async function data(opts) {
+  if (CACHE && Date.now() - CACHE.t < 600000 && !(opts && opts.fresh)) return CACHE.v;
+  const [a, b] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL)]);
+  const v = merge(a, b);
+  CACHE = { t: Date.now(), v };
+  return v;
+}
+function _reset() { CACHE = null; }
+
+// ---------- Sorgu ----------
+const HAS = {
+  website: (t) => !!t.website, instagram: (t) => !!t.social.instagram, youtube: (t) => !!t.social.youtube,
+  facebook: (t) => !!t.social.facebook, x: (t) => !!t.social.x, github: (t) => !!t.social.github, tiktok: (t) => !!t.social.tiktok,
+  linkedin: (t) => !!t.social.linkedin, email: (t) => !!(t.email && t.email.length), about: (t) => !!t.about,
+  sponsors: (t) => !!(t.sponsors && t.sponsors.length), awards: (t) => !!t.awardsText, social: (t) => Object.keys(t.social).length > 0,
+  osint: (t) => t.sources.includes("osint"), site: (t) => !!siteData()[t.number],
+};
+const SORT = {
+  number: (a, b) => a.number - b.number,
+  name: (a, b) => String(a.name).localeCompare(String(b.name)),
+  rookie: (a, b) => (a.rookieYear || 9999) - (b.rookieYear || 9999) || a.number - b.number,
+  country: (a, b) => String(a.country).localeCompare(String(b.country)) || a.number - b.number,
+};
+const SIMPLE = ["number", "name", "city", "state", "country", "rookieYear", "website"];
+function shape(t, fields, full) {
+  const o = {};
+  if (fields && fields.length) { for (const f of fields) if (f in t && f[0] !== "_") o[f] = t[f]; return o; }
+  for (const k of Object.keys(t)) if (k[0] !== "_" && (full || !["about", "awardsText", "contactText", "notes", "accountNotes", "archive", "sponsors"].includes(k))) o[k] = t[k];
+  if (!full) { o.hasAbout = !!t.about; o.sponsorCount = (t.sponsors || []).length; }
+  return o;
+}
+function query(d, q) {
+  q = q || {};
+  let list = d.teams;
+  const words = fold(String(q.q || "").replace(/^#/, "")).split(/\s+/).filter(Boolean).slice(0, 8);
+  if (words.length) list = list.filter((t) => words.every((w) => t._h.includes(w)));
+  for (const [k, f] of [["country", "country"], ["state", "state"], ["city", "city"]]) {
+    const v = fold(q[k]); if (v) list = list.filter((t) => fold(t[f]) === v);
+  }
+  if (q.rookie) { const y = parseInt(q.rookie, 10); list = list.filter((t) => t.rookieYear === y); }
+  if (q.since) { const y = parseInt(q.since, 10); list = list.filter((t) => (t.rookieYear || 0) >= y); }
+  if (q.from) { const n = parseInt(q.from, 10); list = list.filter((t) => t.number >= n); }
+  if (q.to) { const n = parseInt(q.to, 10); list = list.filter((t) => t.number <= n); }
+  if (q.source) list = list.filter((t) => t.sources.includes(String(q.source)));
+  for (const h of String(q.has || "").split(",").map((s) => s.trim()).filter((s) => HAS[s])) list = list.filter(HAS[h]);
+  const sort = SORT[q.sort] || SORT.number, desc = String(q.order) === "desc";
+  // Azalan sirada da bos degerler (yil yok vb.) sona kalir
+  const blank = (t) => q.sort === "rookie" ? !t.rookieYear : q.sort === "country" ? !t.country : false;
+  list = list.slice().sort((a, b) => (blank(a) - blank(b)) || (desc ? -sort(a, b) : sort(a, b)));
+  const limit = Math.min(Number(q.maxLimit) || 1000, Math.max(1, parseInt(q.limit, 10) || 100));
+  const offset = Math.max(0, parseInt(q.offset, 10) || 0);
+  const fields = String(q.fields || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 40);
+  const simple = String(q.view) === "simple";
+  return {
+    total: list.length, offset, limit,
+    teams: list.slice(offset, offset + limit).map((t) => shape(t, simple ? SIMPLE : fields, String(q.view) === "full")),
+  };
+}
+function countries(d) {
+  const m = new Map();
+  for (const t of d.teams) { const k = t.country || "?"; m.set(k, (m.get(k) || 0) + 1); }
+  return [...m.entries()].map(([country, teamCount]) => ({ country, teamCount })).sort((a, b) => b.teamCount - a.teamCount);
+}
+function status(d) {
+  return {
+    teamCount: d.teams.length,
+    osintTeams: SEED.teams.length,
+    tbaTeams: d.teams.filter((t) => t.sources.includes("tba")).length,
+    withWebsite: d.teams.filter(HAS.website).length,
+    withSocial: d.teams.filter(HAS.social).length,
+    tbaUpdatedAt: d.tbaUpdatedAt, socialUpdatedAt: d.socialUpdatedAt, socialChecked: d.socialDone,
+    seedGeneratedAt: SEED.generatedAt,
+  };
+}
+
+// Tek takim: birlesik kayit + istenirse TBA'dan canli ek veri + sitelerden toplanan metin
+const LIVE = new Map();
+async function team(d, n, opts) {
+  opts = opts || {};
+  let t = d.byNumber.get(n);
+  const out = t ? shape(t, null, true) : null;
+  let live = null;
+  if (opts.live !== false) {
+    const c = LIVE.get(n);
+    if (c && Date.now() - c.t < 3600000) live = c.v;
+    else {
+      try {
+        const [tm, so, yrs, aw] = await Promise.all([
+          T.tba("/team/frc" + n, 6 * 3600000), T.tba("/team/frc" + n + "/social_media", 6 * 3600000).catch(() => null),
+          T.tba("/team/frc" + n + "/years_participated", 6 * 3600000).catch(() => null), T.tba("/team/frc" + n + "/awards", 6 * 3600000).catch(() => null),
+        ]);
+        live = tm ? {
+          team: tm, social: T.social(so), years: Array.isArray(yrs) ? yrs : [],
+          awards: Array.isArray(aw) ? aw.map((a) => ({ year: a.year, event: a.event_key, name: a.name })).sort((x, y) => y.year - x.year) : [],
+        } : null;
+        if (LIVE.size > 2000) LIVE.clear();
+        LIVE.set(n, { t: Date.now(), v: live });
+      } catch (e) { live = null; }
+    }
+  }
+  if (!out && !live) return null;
+  const r = out || { number: n, social: {}, sources: [] };
+  if (live) {
+    const tm = live.team;
+    if (!r.name) r.name = tm.nickname || tm.name || "Team " + n;
+    if (!r.fullName && tm.name) r.fullName = tm.name;
+    if (!r.school && tm.school_name) r.school = tm.school_name;
+    for (const [k, v] of [["city", tm.city], ["state", tm.state_prov], ["country", tm.country], ["postalCode", tm.postal_code]]) if (!r[k] && v) r[k] = v;
+    if (!r.rookieYear && tm.rookie_year) r.rookieYear = tm.rookie_year;
+    if (!r.website && tm.website) r.website = tm.website;
+    r.social = Object.assign({}, live.social, r.social);
+    r.yearsParticipated = live.years;
+    r.awards = live.awards;
+    if (!r.sources.includes("tba")) r.sources = r.sources.concat("tba-live");
+  }
+  if (opts.site) { const s = siteData()[n]; if (s) r.siteContent = s; }
+  r.links = { tba: "https://www.thebluealliance.com/team/" + n, statbotics: "https://www.statbotics.io/team/" + n, frcEvents: "https://frc-events.firstinspires.org/team/" + n };
+  return r;
+}
+
+// ---------- TBA senkronu ----------
+function compact(x) {
+  const o = { n: x.team_number, nk: x.nickname || "", nm: x.name || "", sc: x.school_name || "", c: x.city || "", s: x.state_prov || "", co: x.country || "", pc: x.postal_code || "", r: x.rookie_year || null, w: x.website || "" };
+  if (o.nm === o.nk) o.nm = "";
+  if (o.nm.length > 300) o.nm = o.nm.slice(0, 300);
+  for (const k in o) if (o[k] === "" || o[k] == null) delete o[k];
+  o.n = x.team_number;
+  return o;
+}
+async function syncTeams(log) {
+  const all = [];
+  for (let p = 0; p < 80; p += 6) {
+    const pages = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => T.tba("/teams/" + (p + i), 3600000).catch((e) => { throw e; })));
+    let empty = false;
+    for (const pg of pages) { if (!pg || !pg.length) { empty = true; continue; } for (const x of pg) all.push(compact(x)); }
+    if (empty) break;
+  }
+  if (all.length < 1000) throw new Error("TBA takım listesi eksik geldi (" + all.length + ")");
+  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: all.length, teams: all });
+  log && log("TBA: " + all.length + " takım yazıldı");
+  return all;
+}
+async function syncSocial(teams, budgetMs, log) {
+  const st = (await readBlob(BLOB_SOCIAL)) || { cursor: 0, done: 0, social: {} };
+  // Siteli takimlar once; liste sabit sirali, imlec kaldigi yerden devam eder, sona gelince basa doner.
+  const order = teams.map((x) => x.n).sort((a, b) => a - b);
+  const end = Date.now() + budgetMs;
+  let i = st.cursor % Math.max(1, order.length), checked = 0;
+  while (Date.now() < end - 3000 && checked < order.length) {
+    const batch = [];
+    for (let k = 0; k < 10 && checked < order.length; k++, checked++) { batch.push(order[i]); i = (i + 1) % order.length; }
+    const res = await Promise.all(batch.map((n) => T.tba("/team/frc" + n + "/social_media", 86400000).then((s) => [n, T.social(s)]).catch(() => [n, null])));
+    for (const [n, s] of res) { if (s && Object.keys(s).length) st.social[n] = s; else if (s) delete st.social[n]; }
+  }
+  st.cursor = i; st.done = Math.min(order.length, (st.done || 0) + checked); st.updatedAt = new Date().toISOString(); st.total = order.length;
+  await writeBlob(BLOB_SOCIAL, st);
+  log && log("Sosyal: " + checked + " takım kontrol edildi, imleç " + i + "/" + order.length);
+  return { checked, cursor: i, total: order.length, withSocial: Object.keys(st.social).length };
+}
+async function sync(opts) {
+  opts = opts || {};
+  const t0 = Date.now(), budget = opts.budgetMs || 50000, logs = [];
+  const log = (m) => logs.push(m);
+  let cur = await readBlob(BLOB_TEAMS);
+  const age = cur && cur.updatedAt ? Date.now() - Date.parse(cur.updatedAt) : Infinity;
+  let teams = cur && cur.teams;
+  if (opts.force || !teams || age > 20 * 3600000) teams = await syncTeams(log);
+  const social = await syncSocial(teams, Math.max(5000, budget - (Date.now() - t0)), log);
+  _reset();
+  return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
+}
+
+module.exports = { data, query, team, countries, status, sync, merge, fold, HAS, _reset, BLOB_TEAMS, BLOB_SOCIAL };
