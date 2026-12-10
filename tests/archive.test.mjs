@@ -18,7 +18,7 @@ Module._load = function (req) {
 process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_TESTSTORE_xyz";
 process.env.TBA_AUTH_KEY = "k";
 process.env.CRON_SECRET = "cron-s";
-process.env.ARCHIVE_KEY = "arsiv-anahtar";
+process.env.ARCHIVE_KEY = "arsiv-anahtar-test-0123456789abcdef";
 process.env.GROQ_API_KEY = "g";
 delete process.env.BRAVE_SEARCH_API_KEY;
 
@@ -113,13 +113,13 @@ const H2 = require("../api/world-archive.js");
 const call = async (method, p, auth, body) => { let code = 0, out = null; const res = { setHeader() {}, status(c) { code = c; return this; }, send(b) { out = JSON.parse(b); } }; await H2({ method, query: { p }, headers: auth ? { authorization: "Bearer " + auth } : {}, body }, res); return [code, out]; };
 { ok((await call("GET", "", null))[0] === 401, "yetkisiz 401");
   ok((await call("POST", "import", "yanlis", { takimlar: [] }))[0] === 401, "yanlis anahtar 401");
-  const [c1, o1] = await call("POST", "import", "arsiv-anahtar", { takimlar: [{ no: 99002, isim: "Anahtarla" }] });
+  const [c1, o1] = await call("POST", "import", "arsiv-anahtar-test-0123456789abcdef", { takimlar: [{ no: 99002, isim: "Anahtarla" }] });
   ok(c1 === 200 && o1.ok === 1, "anahtarla aktarim " + JSON.stringify(o1));
-  ok((await call("POST", "import", "arsiv-anahtar", { yok: 1 }))[0] === 400, "bos govde 400");
+  ok((await call("POST", "import", "arsiv-anahtar-test-0123456789abcdef", { yok: 1 }))[0] === 400, "bos govde 400");
   ok((await call("POST", "team/99002", "cron-s", { name: "x" }))[0] === 403, "cron duzenleyemez");
-  const [c2, o2] = await call("POST", "team/99002", "arsiv-anahtar", { name: "Düzeltildi" });
+  const [c2, o2] = await call("POST", "team/99002", "arsiv-anahtar-test-0123456789abcdef", { name: "Düzeltildi" });
   ok(c2 === 200 && o2.team.name === "Düzeltildi", "uc noktadan duzenleme");
-  const [c3, o3] = await call("GET", "", "arsiv-anahtar"); ok(c3 === 200 && o3.teams >= 4 && o3.searched >= 2, "durum " + JSON.stringify(o3));
+  const [c3, o3] = await call("GET", "", "arsiv-anahtar-test-0123456789abcdef"); ok(c3 === 200 && o3.teams >= 4 && o3.searched >= 2, "durum " + JSON.stringify(o3));
   const n0 = LLMCALLS; const [c4, o4] = await call("GET", "scan", "cron-s"); ok(c4 === 200 && typeof o4.scanned === "number" && typeof o4.remaining === "number", "cron tarama " + JSON.stringify(o4 && { s: o4.scanned, r: o4.remaining })); }
 
 console.log(pass + " geçti, " + fail + " kaldı");

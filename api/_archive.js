@@ -104,7 +104,7 @@ function mergeRec(old, add) {
 
 async function importTeams(list, opts) {
   opts = opts || {};
-  const out = { ok: 0, skipped: 0, images: 0, sites: 0 };
+  const out = { ok: 0, skipped: 0, images: 0, sites: 0, numbers: [] };
   const prepared = [];
   for (const r of (Array.isArray(list) ? list : []).slice(0, 400)) {
     const n = parseInt(r && r.no, 10);
@@ -129,6 +129,7 @@ async function importTeams(list, opts) {
       const k = String(rec.number);
       a.teams[k] = Object.assign(mergeRec(a.teams[k], rec), { importedAt: new Date().toISOString(), by: opts.by || "import" });
       out.ok++;
+      out.numbers.push(rec.number);
     }
     if (prepared.length) await writeArchive(a);
   });
