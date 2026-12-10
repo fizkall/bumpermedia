@@ -26,7 +26,7 @@ function send(res, code, body, cache) {
 const ATTR = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" };
 
 async function route(parts, q, opts) {
-  const d = await W.data();
+  const d = await W.data({ fresh: q.fresh === "1" });
   const [a, b, c] = parts;
   if (!a || a === "status") return [200, Object.assign({ name: "Bumper OSINT Dünya", attribution: ATTR }, W.status(d))];
   if (a === "teams" && !b) return [200, Object.assign(W.query(d, Object.assign({}, q, { maxLimit: opts.maxLimit })), { attribution: ATTR })];
@@ -52,7 +52,7 @@ module.exports = async function handler(req, res) {
   const parts = String(q.p || "").split("/").filter(Boolean).slice(0, 3);
   try {
     const [code, body] = await route(parts, q, { maxLimit: 500 });
-    return send(res, code, body, code === 200 ? undefined : "no-store");
+    return send(res, code, body, code === 200 && q.fresh !== "1" ? undefined : "no-store");
   } catch (e) {
     return send(res, 500, { error: "Sunucu hatası" }, "no-store");
   }

@@ -47,7 +47,7 @@ const SEED = require("../api/_data/world-seed.json");
 
 // 1) Blob bosken: otomatik doldurma kapaliysa sadece OSINT tohumu
 { W.AUTO_FILL = false;
-  const d = await W.data({ fresh: true });
+  const d = await (W._reset(), W.data());
   const TRT = require("../api/_data/osint-teams.json").teams;
   const uni = new Set(SEED.teams.map((t) => t.number).concat(TRT.map((t) => t.number)));
   ok(d.teams.length === uni.size && d.teams.length > 400, "tohum+TR yuklenmedi " + d.teams.length + "/" + uni.size);
@@ -59,11 +59,11 @@ const SEED = require("../api/_data/world-seed.json");
   W.AUTO_FILL = true; }
 
 // 1b) Blob bosken ilk istek TBA listesini kendisi ceker ve 1'den sona sirali verir
-{ const d = await W.data({ fresh: true });
+{ const d = await (W._reset(), W.data());
   ok(STORE[W.BLOB_TEAMS] && STORE[W.BLOB_TEAMS].teams.length === 2000, "otomatik doldurma blob'a yazmadi");
   ok(d.teams.length > 2000 && d.teams[0].number === 1, "otomatik doldurma liste " + d.teams.length + " ilk " + d.teams[0].number);
   const q = W.query(d, { limit: 5 }); ok(q.teams[0].number === 1 && q.total === d.teams.length, "sorgu 1'den baslamiyor");
-  const n = TBAREQ.length; await W.data({ fresh: true }); ok(TBAREQ.length === n, "taze liste varken TBA tekrar cagrildi"); }
+  const n = TBAREQ.length; await (W._reset(), W.data()); ok(TBAREQ.length === n, "taze liste varken TBA tekrar cagrildi"); }
 
 // 2) Senkron: TBA tum sayfalar + sosyal parti -> Blob
 { const out = await W.sync({ budgetMs: 8000 });
@@ -78,7 +78,7 @@ const SEED = require("../api/_data/world-seed.json");
   ok(TBAREQ.filter((x) => /^\/teams\//.test(x)).length === pagesBefore, "taze liste varken TBA listesi yeniden cekildi"); }
 
 // 3) Birlesik veri + sorgular
-{ const d = await W.data({ fresh: true });
+{ const d = await (W._reset(), W.data());
   ok(d.teams.length >= 2000, "birlesik sayi " + d.teams.length);
   const t = d.byNumber.get(8); ok(t && t.sources.includes("tba") && t.sources.includes("osint"), "kaynak birlesmedi (takim 8)");
   const r = W.query(d, { country: "turkiye", has: "website", limit: "5", fields: "number,name,website" });

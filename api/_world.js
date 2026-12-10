@@ -18,6 +18,7 @@ const siteData = () => SITE || (SITE = require("./_data/world-site.json"));
 
 const BLOB_TEAMS = "world/tba-teams.json";
 const BLOB_SOCIAL = "world/tba-social.json";
+const BLOB_ARCHIVE = "world/archive.json";
 const OPTS = { access: "public", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60, contentType: "application/json" };
 
 function storeHost() {
@@ -41,7 +42,7 @@ async function writeBlob(name, obj) {
 // ---------- Birlesik veri (sunucu ornegi basina 10 dk onbellek) ----------
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
 let CACHE = null;
-function merge(tbaTeams, tbaSocial) {
+function merge(tbaTeams, tbaSocial, archive) {
   const by = new Map();
   for (const x of (tbaTeams && tbaTeams.teams) || []) {
     if (!(x.n > 0)) continue; // TBA'daki "frc0" yer tutucusu; liste 1'den baslar
@@ -84,6 +85,19 @@ function merge(tbaTeams, tbaSocial) {
     if (!t.sources.includes("tr")) t.sources = t.sources.concat("tr");
     by.set(r.number, t);
   }
+  // Arsiv (APK'dan aktarilan + yonetici duzenlemesi + sunucu botu) en son: en guncel veri
+  for (const [k, r] of Object.entries((archive && archive.teams) || {})) {
+    const n = Number(k); if (!(n > 0)) continue;
+    const t = by.get(n) || { number: n, name: "Team " + n, social: {}, sources: [] };
+    for (const [f, v] of Object.entries(r)) {
+      if (f === "number" || f === "cleared" || v == null || v === "") continue;
+      if (f === "social") t.social = Object.assign({}, t.social, v);
+      else t[f] = v;
+    }
+    for (const f of r.cleared || []) { if (f.startsWith("social.")) delete t.social[f.slice(7)]; else delete t[f]; }
+    if (!t.sources.includes("arsiv")) t.sources = t.sources.concat("arsiv");
+    by.set(n, t);
+  }
   for (const t of by.values()) { const c = COUNTRY[String(t.country || "").toLowerCase()]; if (c) t.country = c; }
   const teams = [...by.values()].sort((a, b) => a.number - b.number);
   for (const t of teams) t._h = fold([t.number, t.name, t.fullName, t.school, t.city, t.state, t.country].join(" "));
@@ -105,10 +119,11 @@ async function ensureTeams(a) {
   return (await FILL) || a;
 }
 async function data(opts) {
-  if (CACHE && Date.now() - CACHE.t < 600000 && !(opts && opts.fresh)) return CACHE.v;
-  let [a, b] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL)]);
+  // fresh: yonetici duzenlemesinden hemen sonra; yine de 5 sn'de birden sik Blob okunmaz
+  if (CACHE && Date.now() - CACHE.t < (opts && opts.fresh ? 5000 : 120000)) return CACHE.v;
+  let [a, b, c] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL), readBlob(BLOB_ARCHIVE)]);
   a = await ensureTeams(a);
-  const v = merge(a, b);
+  const v = merge(a, b, c);
   CACHE = { t: Date.now(), v };
   return v;
 }
@@ -121,6 +136,8 @@ const HAS = {
   linkedin: (t) => !!t.social.linkedin, email: (t) => !!(t.email && t.email.length), about: (t) => !!t.about,
   sponsors: (t) => !!(t.sponsors && t.sponsors.length), awards: (t) => !!t.awardsText, social: (t) => Object.keys(t.social).length > 0,
   logo: (t) => !!t.logo || !!t.hasLogo, photos: (t) => !!(t.photos && t.photos.length),
+  searched: (t) => !!t.searchedAt, sitedown: (t) => !!t.siteDown, aipending: (t) => !!t.aiPending, edited: (t) => !!t.editedAt,
+  nodata: (t) => !t.website && !Object.keys(t.social || {}).length && !t.about && !(t.email && t.email.length),
   osint: (t) => t.sources.includes("osint") || !!t.tr, tr: (t) => !!t.tr, site: (t) => !!siteData()[t.number],
 };
 const SORT = {
@@ -150,7 +167,11 @@ function query(d, q) {
   if (q.from) { const n = parseInt(q.from, 10); list = list.filter((t) => t.number >= n); }
   if (q.to) { const n = parseInt(q.to, 10); list = list.filter((t) => t.number <= n); }
   if (q.source) list = list.filter((t) => t.sources.includes(String(q.source)));
-  for (const h of String(q.has || "").split(",").map((s) => s.trim()).filter((s) => HAS[s])) list = list.filter(HAS[h]);
+  // has=website,instagram  |  has=!logo (logosu olmayanlar)
+  for (const h of String(q.has || "").split(",").map((s) => s.trim())) {
+    const neg = h[0] === "!", f = HAS[neg ? h.slice(1) : h];
+    if (f) list = list.filter(neg ? (t) => !f(t) : f);
+  }
   const sort = SORT[q.sort] || SORT.number, desc = String(q.order) === "desc";
   // Azalan sirada da bos degerler (yil yok vb.) sona kalir
   const blank = (t) => q.sort === "rookie" ? !t.rookieYear : q.sort === "country" ? !t.country : false;
@@ -221,7 +242,11 @@ async function team(d, n, opts) {
     r.awards = live.awards;
     if (!r.sources.includes("tba")) r.sources = r.sources.concat("tba-live");
   }
-  if (opts.site) { const s = siteData()[n]; if (s) r.siteContent = s; }
+  if (opts.site) {
+    // Botun/aktarimin Blob'a yazdigi guncel site metni once, yoksa tohum dosyasi
+    let s = null; try { s = await require("./_archive").siteOf(n); } catch (e) {}
+    s = s || siteData()[n]; if (s) r.siteContent = s;
+  }
   r.links = { tba: "https://www.thebluealliance.com/team/" + n, statbotics: "https://www.statbotics.io/team/" + n, frcEvents: "https://frc-events.firstinspires.org/team/" + n };
   return r;
 }
@@ -278,4 +303,4 @@ async function sync(opts) {
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { data, query, team, countries, status, sync, merge, fold, HAS, _reset, BLOB_TEAMS, BLOB_SOCIAL };
+module.exports = { data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE };

@@ -186,6 +186,10 @@
       "destination": "/api/world?p=status"
     },
     {
+      "source": "/api/world-archive/:path(.*)",
+      "destination": "/api/world-archive?p=:path"
+    },
+    {
       "source": "/api/world/:path(.*)",
       "destination": "/api/world?p=:path"
     }
@@ -194,10 +198,17 @@
     {
       "path": "/api/world-sync",
       "schedule": "23 4 * * *"
+    },
+    {
+      "path": "/api/world-archive/scan",
+      "schedule": "41 5 * * *"
     }
   ],
   "functions": {
     "api/world-sync.js": {
+      "maxDuration": 60
+    },
+    "api/world-archive.js": {
       "maxDuration": 60
     }
   }
