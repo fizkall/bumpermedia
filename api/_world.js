@@ -120,6 +120,7 @@ const HAS = {
   facebook: (t) => !!t.social.facebook, x: (t) => !!t.social.x, github: (t) => !!t.social.github, tiktok: (t) => !!t.social.tiktok,
   linkedin: (t) => !!t.social.linkedin, email: (t) => !!(t.email && t.email.length), about: (t) => !!t.about,
   sponsors: (t) => !!(t.sponsors && t.sponsors.length), awards: (t) => !!t.awardsText, social: (t) => Object.keys(t.social).length > 0,
+  logo: (t) => !!t.logo || !!t.hasLogo, photos: (t) => !!(t.photos && t.photos.length),
   osint: (t) => t.sources.includes("osint") || !!t.tr, tr: (t) => !!t.tr, site: (t) => !!siteData()[t.number],
 };
 const SORT = {
@@ -128,7 +129,7 @@ const SORT = {
   rookie: (a, b) => (a.rookieYear || 9999) - (b.rookieYear || 9999) || a.number - b.number,
   country: (a, b) => String(a.country).localeCompare(String(b.country)) || a.number - b.number,
 };
-const SIMPLE = ["number", "name", "city", "state", "country", "rookieYear", "website", "tr"];
+const SIMPLE = ["number", "name", "city", "state", "country", "rookieYear", "website", "tr", "logo"];
 function shape(t, fields, full) {
   const o = {};
   if (fields && fields.length) { for (const f of fields) if (f in t && f[0] !== "_") o[f] = t[f]; return o; }
