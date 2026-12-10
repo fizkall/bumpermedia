@@ -43,7 +43,7 @@ async function logoFor(t) {
       } catch (e) {}
     }
   }
-  return cset(LCACHE, n, url).v;
+  return cset(LCACHE, n, url);
 }
 
 async function snapshots(site) {
@@ -56,7 +56,7 @@ async function snapshots(site) {
   if (!r.ok) throw new Error("Wayback " + r.status);
   const rows = (await r.json().catch(() => [])).slice(1);
   const list = rows.map((x) => ({ ts: x[0], url: x[1], view: "https://web.archive.org/web/" + x[0] + "/" + x[1] })).filter((x) => /^\d{14}$/.test(x.ts)).reverse();
-  return cset(WCACHE, "l:" + h, { host: h, count: list.length, first: list.length ? list[list.length - 1].ts : null, last: list.length ? list[0].ts : null, snapshots: list }).v;
+  return cset(WCACHE, "l:" + h, { host: h, count: list.length, first: list.length ? list[list.length - 1].ts : null, last: list.length ? list[0].ts : null, snapshots: list });
 }
 
 async function pageData(fetchUrl, base, n, ts) {
@@ -82,9 +82,10 @@ async function snapshot(site, ts, n) {
   const c = cget(WCACHE, k, 7 * 24 * 3600000);
   if (c) return c.v;
   const orig = "http://" + h + "/";
-  const d = await pageData("https://web.archive.org/web/" + ts + "id_/" + orig, orig, n, ts);
+  // Goreli gorsel yollari https ile cozulur (extract yalnizca https gorselleri alir; arsiv im_ adresi ikisini de acar)
+  const d = await pageData("https://web.archive.org/web/" + ts + "id_/" + orig, "https://" + h + "/", n, ts);
   d.ts = ts; d.view = "https://web.archive.org/web/" + ts + "/" + orig; d.source = "wayback";
-  return d.ok ? cset(WCACHE, k, d).v : d;
+  return d.ok ? cset(WCACHE, k, d) : d;
 }
 
 async function live(site, n) {

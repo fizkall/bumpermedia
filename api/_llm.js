@@ -14,7 +14,7 @@
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
 
 const PROVIDERS = {
-  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', models: (asked) => [asked, ...GROQ_MODELS.filter((m) => m !== asked)] },
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', models: (asked) => [asked, ...GROQ_MODELS.filter((m) => m !== asked)].filter(Boolean) },
   cerebras: { url: 'https://api.cerebras.ai/v1/chat/completions', key: 'CEREBRAS_API_KEY', models: () => [process.env.CEREBRAS_MODEL || 'gpt-oss-120b'] },
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: 'GEMINI_API_KEY', models: () => [process.env.GEMINI_MODEL || 'gemini-2.5-flash'] },
   openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', key: 'OPENROUTER_API_KEY', models: () => [process.env.OPENROUTER_MODEL || 'openai/gpt-oss-120b'] },
