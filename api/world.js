@@ -71,6 +71,8 @@ module.exports = async function handler(req, res) {
   const isLogo = /^team\/\d+\/logo/.test(String((req.query || {}).p || ""));
   if (isLogo ? limited(ip + "|logo", 1500) : limited(ip, 120)) { res.setHeader("Retry-After", "60"); return send(res, 429, { error: "Çok fazla istek; daha fazlası için /api/v1 anahtarı kullan" }, "no-store"); }
   const q = req.query || {};
+  // /takim/{n} ayri wiki sayfasi (Hobby planda 12 fonksiyon siniri yuzunden bu fonksiyon icinde)
+  if (/^takim-page\/\d{1,5}$/.test(String(q.p || ""))) { q.n = String(q.p).split("/")[1]; return require("./_takim")(req, res); }
   const parts = String(q.p || "").split("/").filter(Boolean).slice(0, 3);
   try {
     if (parts[0] === "team" && /^\d{1,5}$/.test(parts[1] || "") && parts[2] === "logo") {
