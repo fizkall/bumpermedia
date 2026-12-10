@@ -120,6 +120,10 @@ const call = async (method, p, auth, body) => { let code = 0, out = null; const 
   const [c2, o2] = await call("POST", "team/99002", "arsiv-anahtar-test-0123456789abcdef", { name: "Düzeltildi" });
   ok(c2 === 200 && o2.team.name === "Düzeltildi", "uc noktadan duzenleme");
   const [c3, o3] = await call("GET", "", "arsiv-anahtar-test-0123456789abcdef"); ok(c3 === 200 && o3.teams >= 4 && o3.searched >= 2, "durum " + JSON.stringify(o3));
+  A._list = async ({ prefix }) => ({ blobs: Object.keys(STORE).filter((k) => k.startsWith(prefix)).map((pathname) => ({ pathname })), hasMore: false });
+  const [c5, o5] = await call("GET", "report", "arsiv-anahtar-test-0123456789abcdef");
+  ok(c5 === 200 && o5.archive.teams === o3.teams && o5.levels.full + o5.levels.partial + o5.levels.weak === o5.archive.teams && o5.fields.length === 7 && o5.blobs.site.n >= 2 && o5.recent.length && o5.weakest[0].missing.length && o5.world && o5.world.teamCount > 0 && o5.recent.every((r) => r.who !== "u1"), "rapor " + JSON.stringify(o5 && { l: o5.levels, b: o5.blobs, s: o5.sources }));
+  ok((await call("GET", "report", null))[0] === 401, "rapor yetkisiz 401");
   const n0 = LLMCALLS; const [c4, o4] = await call("GET", "scan", "cron-s"); ok(c4 === 200 && typeof o4.scanned === "number" && typeof o4.remaining === "number", "cron tarama " + JSON.stringify(o4 && { s: o4.scanned, r: o4.remaining })); }
 
 console.log(pass + " geçti, " + fail + " kaldı");

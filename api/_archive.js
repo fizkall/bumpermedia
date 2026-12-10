@@ -361,4 +361,67 @@ async function scanBatch(opts) {
 
 async function siteOf(n) { return W().readBlob(siteBlob(n)); }
 
-module.exports = { fromArsiv, importTeams, update, scan, scanBatch, siteOf, readArchive, extract, mergeRec, BLOB_ARCHIVE, _url: url };
+
+// ---------- Yonetici veri durumu raporu ----------
+// Tamamlanma: 7 alan (site, sosyal, hakkinda, sponsor, logo, foto, iletisim). 6+ tamam, 3-5 kismi, 0-2 zayif.
+const PARTS = [
+  ["website", "Web sitesi", (t) => !!t.website],
+  ["social", "Sosyal hesap", (t) => !!(t.social && Object.keys(t.social).length)],
+  ["about", "Hakkında", (t) => !!t.about],
+  ["sponsors", "Sponsorlar", (t) => !!(t.sponsors && t.sponsors.length)],
+  ["logo", "Logo", (t) => !!t.logo],
+  ["photos", "Fotoğraf", (t) => !!(t.photos && t.photos.length)],
+  ["contact", "İletişim", (t) => !!((t.email && t.email.length) || t.contactText)],
+];
+const whoOf = (b) => (b === "anahtar" ? "APK" : b === "cron" ? "Bot" : b === "import" ? "Dosya" : b ? "Yönetici" : "");
+let COUNTS = null;
+async function blobCount(prefix) {
+  const list = module.exports._list || require("@vercel/blob").list;
+  let n = 0, cursor;
+  for (let i = 0; i < 20; i++) {
+    const r = await list({ prefix, limit: 1000, cursor });
+    n += r.blobs.length;
+    if (!r.hasMore) return { n, more: false };
+    cursor = r.cursor;
+  }
+  return { n, more: true };
+}
+async function counts(fresh) {
+  if (!fresh && COUNTS && Date.now() - COUNTS.t < 600000) return COUNTS.v;
+  const v = {};
+  await Promise.all([["wiki", "world/wiki/"], ["site", "world/site/"], ["media", "team-media/"]].map(async ([k, p]) => { try { v[k] = await blobCount(p); } catch (e) { v[k] = null; } }));
+  COUNTS = { t: Date.now(), v };
+  return v;
+}
+function scoreOf(t) { return PARTS.filter((p) => p[2](t)).length; }
+async function report(opts) {
+  const [ar, cn, d] = await Promise.all([readArchive(), counts(opts && opts.fresh), W().data().catch(() => null)]);
+  const all = Object.values(ar.teams || {});
+  const fields = PARTS.map(([k, label, f]) => ({ key: k, label, count: all.filter(f).length }));
+  const lv = { full: 0, partial: 0, weak: 0 }, hist = new Array(PARTS.length + 1).fill(0);
+  const days = {}, src = {}, countries = {};
+  const day = (s) => (s ? String(s).slice(0, 10) : null);
+  const since = Date.now() - 14 * 86400000;
+  for (const t of all) {
+    const sc = scoreOf(t); hist[sc]++;
+    lv[sc >= 6 ? "full" : sc >= 3 ? "partial" : "weak"]++;
+    const w = whoOf(t.by); if (w) src[w] = (src[w] || 0) + 1;
+    for (const at of [t.importedAt, t.editedAt, t.searchedAt]) { if (at && Date.parse(at) > since) { const k = day(at); days[k] = (days[k] || 0) + 1; } }
+    const c = t.country || "?"; countries[c] = (countries[c] || 0) + 1;
+  }
+  const last = (t) => Math.max(...[t.importedAt, t.editedAt, t.searchedAt].map((x) => Date.parse(x || 0) || 0));
+  const row = (t) => ({ number: t.number, name: t.name || "", score: scoreOf(t), missing: PARTS.filter((p) => !p[2](t)).map((p) => p[1]), at: new Date(last(t) || 0).toISOString(), who: whoOf(t.by), aiPending: !!t.aiPending, searched: !!t.searchedAt });
+  const recent = all.filter((t) => last(t) > 0).sort((a, b) => last(b) - last(a)).slice(0, 25).map(row);
+  const weakest = all.slice().sort((a, b) => scoreOf(a) - scoreOf(b) || a.number - b.number).slice(0, 40).map(row);
+  const st = d ? W().status(d) : null;
+  return {
+    at: new Date().toISOString(), updatedAt: ar.updatedAt || null, parts: PARTS.length,
+    archive: { teams: all.length, searched: all.filter((t) => t.searchedAt).length, edited: all.filter((t) => t.editedAt).length, aiPending: all.filter((t) => t.aiPending).length, noArchive: all.filter((t) => t.noArchive).length },
+    levels: lv, hist, fields, sources: src, days,
+    countries: Object.entries(countries).sort((a, b) => b[1] - a[1]).slice(0, 12),
+    blobs: cn, world: st, recent, weakest,
+    keys: { archiveKey: !!(process.env.ARCHIVE_KEY && process.env.ARCHIVE_KEY.length >= 24), search: !!process.env.BRAVE_SEARCH_API_KEY, tba: !!process.env.TBA_AUTH_KEY, llm: !!(process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY) },
+  };
+}
+
+module.exports = { report, scoreOf, fromArsiv, importTeams, update, scan, scanBatch, siteOf, readArchive, extract, mergeRec, BLOB_ARCHIVE, _url: url };

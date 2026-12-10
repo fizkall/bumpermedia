@@ -1,6 +1,7 @@
 // FRC Takim Arsivi yonetimi (yonetici). Bumper OSINT > Takimlar > Yonetici paneli bunu kullanir.
 //
 //   GET  /api/world-archive                 durum (arsivdeki takim sayilari)
+//   GET  /api/world-archive/report          yonetici veri durumu raporu (tamamlanma, alanlar, son eklenenler, eksikler)
 //   POST /api/world-archive/import          APK "Dosyaya kaydet" JSON'u parca parca: { takimlar: [...] } (en fazla ~4 MB/istek)
 //   POST /api/world-archive/team/{n}        takimi duzenle: { name, website, social:{instagram,...}, about, sponsors, email, ... }
 //   POST /api/world-archive/scan/{n}        sunucu botu bu takimi tarasin (TBA + site/Wayback + arama + yapay zeka)
@@ -46,6 +47,7 @@ module.exports = async function handler(req, res) {
       const t = Object.values(ar.teams || {});
       return send(res, 200, { teams: t.length, searched: t.filter((x) => x.searchedAt).length, edited: t.filter((x) => x.editedAt).length, aiPending: t.filter((x) => x.aiPending).length, updatedAt: ar.updatedAt || null, search: !!process.env.BRAVE_SEARCH_API_KEY });
     }
+    if (a === "report" && req.method === "GET") return send(res, 200, await A.report({ fresh: !!q.fresh }));
     if (a === "import" && req.method === "POST") {
       const list = body && (body.takimlar || body.teams);
       if (!Array.isArray(list)) return send(res, 400, { error: "Beklenen: { takimlar: [...] }" });
