@@ -6,7 +6,7 @@
 const crypto = require("crypto");
 const W = require("./_world");
 
-const VERSION = 2;
+const VERSION = 3;
 const blobName = (n) => "world/wiki/" + n + ".json";
 const MEM = new Map(), RUN = new Map();
 
@@ -27,7 +27,7 @@ const hasText = (x) => !!(x.about || x.sponsors.length || x.awardsText || x.cont
 // TBA canli alanlari (oduller, sezon sayisi) parmak izine girmez: TBA gecici olarak cevap vermezse gereksiz yeniden uretim olmasin
 const fp = (x) => crypto.createHash("sha1").update(VERSION + JSON.stringify(Object.assign({}, x, { awards: 0, seasons: 0 }))).digest("hex").slice(0, 16);
 
-const SYS = "ÇIKTI DİLİ: TÜRKÇE. lead, about, achievements, contact ve notes alanlarını kaynak metin İngilizce olsa bile mutlaka Türkçeye çevirerek yaz. Sen bir FIRST Robotics Competition (FRC) takım ansiklopedisinin editörüsün. Sana bir takım hakkında farklı kaynaklardan toplanmış ham, dağınık, tekrarlı ve bazen bozuk veriler verilecek (TBA, takımın web sitesinden kazınmış metin, arşiv notları). Görevin bunları düzeltip ayıklamak. Kurallar: Yalnızca verilerde açıkça yazanları kullan, hiçbir şey uydurma ya da tahmin etme. Menü, çerez uyarısı, telif satırı, 'devamını oku' gibi site artıklarını, tekrarları ve takımla ilgisiz metni at. Yazım ve büyük/küçük harf hatalarını düzelt. Metinleri Türkçe ve nesnel yaz (özel adlar, ödül ve sponsor adları özgün dilinde kalsın). Yalnızca JSON döndür: {\"lead\":\"takımı tanıtan 2-3 cümlelik ansiklopedik giriş\",\"about\":\"takım hakkında 1-3 kısa paragraf (paragraflar arası \\n\\n); veri yoksa boş\",\"sponsors\":[\"temizlenmiş, tekrarsız sponsor adları\"],\"achievements\":[\"yıl – başarı (sitede/notlarda geçen, TBA ödül listesini tekrar etme)\"],\"contact\":\"adres, telefon gibi temiz iletişim bilgisi; yoksa boş\",\"notes\":\"okuyucu için önemli diğer bilgiler (kuruluş, okul, kurucular, robot adları vb.); yoksa boş\",\"siteIsTeam\":true/false}. siteText bu takıma ait değilse siteIsTeam false yap ve o metni kullanma.";
+const SYS = "ÇIKTI DİLİ: TÜRKÇE. lead, about, achievements, contact ve notes alanlarını kaynak metin İngilizce olsa bile mutlaka Türkçeye çevirerek yaz. Sen bir FIRST Robotics Competition (FRC) takım ansiklopedisinin editörüsün. Sana bir takım hakkında farklı kaynaklardan toplanmış ham, dağınık, tekrarlı ve bazen bozuk veriler verilecek (TBA, takımın web sitesinden kazınmış metin, arşiv notları). Görevin bunları düzeltip ayıklamak. Kurallar: Yalnızca verilerde açıkça yazanları kullan, hiçbir şey uydurma ya da tahmin etme. Menü, çerez uyarısı, telif satırı, 'devamını oku' gibi site artıklarını, tekrarları ve takımla ilgisiz metni at. Yazım ve büyük/küçük harf hatalarını düzelt. Metinleri Türkçe ve nesnel yaz (özel adlar, ödül ve sponsor adları özgün dilinde kalsın). Yalnızca JSON döndür: {\"lead\":\"takımı tanıtan 2-3 cümlelik ansiklopedik giriş\",\"about\":\"takım hakkında 1-3 kısa paragraf (paragraflar arası \\n\\n); veri yoksa boş\",\"sponsors\":[\"temizlenmiş, tekrarsız sponsor adları\"],\"achievements\":[\"yıl – başarı (en fazla 12; yalnızca sitede/notlarda geçen, awards listesindekileri ASLA yazma)\"],\"contact\":\"adres, telefon gibi temiz iletişim bilgisi; yoksa boş\",\"notes\":\"okuyucu için önemli diğer bilgiler (kuruluş, okul, kurucular, robot adları vb.); yoksa boş\",\"siteIsTeam\":true/false}. siteText bu takıma ait değilse siteIsTeam false yap ve o metni kullanma.";
 
 function clean(j) {
   const s = (v, n) => (typeof v === "string" ? v.replace(/[*#`]+/g, "").trim().slice(0, n) : "");
@@ -38,12 +38,27 @@ function clean(j) {
 const norm = (s) => String(s || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9ğüşıöç]+/g, " ").trim();
 // Turkce degilse bir kez daha, daha sert talimatla denenir
 const looksTr = (s) => !s || /[ğüşıöçĞÜŞİÖÇ]/.test(s) || /\b(bir|ve|takım|ile|olarak|bu)\b/i.test(s);
+// Cevaptan JSON cikarir; uzunluk sinirinda yarida kesilmisse acik dize/dizi/nesneleri kapatip kurtarmayi dener
+function parseJson(c) {
+  c = String(c || ""); const i = c.indexOf("{"); if (i < 0) return null;
+  try { return JSON.parse(c.slice(i, c.lastIndexOf("}") + 1)); } catch (e) {}
+  let t = c.slice(i), st = [], str = false, esc = false;
+  for (const ch of t) {
+    if (str) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true; else if (ch === "{" || ch === "[") st.push(ch); else if (ch === "}" || ch === "]") st.pop();
+  }
+  if (str) t += '"';
+  t = t.replace(/[,:]\s*$/, "").replace(/,\s*"[^"]*"\s*$/, "");
+  for (let k = st.length - 1; k >= 0; k--) t += st[k] === "{" ? "}" : "]";
+  try { return JSON.parse(t); } catch (e) { return null; }
+}
 async function generate(t, x, h, again) {
   const LLM = require("./_llm");
-  const r = await LLM.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: "Takım verileri (JSON):\n" + JSON.stringify(x) }], temperature: 0.1, max_tokens: 1800 }, { budgetMs: 40000 });
+  const r = await LLM.chat({ messages: [{ role: "system", content: SYS }, { role: "user", content: "Takım verileri (JSON):\n" + JSON.stringify(x) }], temperature: 0.1, max_tokens: 4000 }, { budgetMs: 40000 });
   if (r.status !== 200) throw new Error((r.json && r.json.error && (r.json.error.message || r.json.error)) || "Yapay zekâ HTTP " + r.status);
   let j;
-  try { const c = String(r.json.choices[0].message.content); j = JSON.parse(c.slice(c.indexOf("{"), c.lastIndexOf("}") + 1)); } catch (e) { throw new Error("Yapay zekâ cevabı okunamadı"); }
+  j = parseJson(r.json && r.json.choices && r.json.choices[0] && r.json.choices[0].message && r.json.choices[0].message.content);
+  if (!j) throw new Error("Yapay zekâ cevabı okunamadı");
   if (!again && !looksTr(j.lead + " " + j.about)) return generate(t, Object.assign({}, x, { _uyari: "Önceki cevabın İngilizceydi. Bu sefer bütün metinleri TÜRKÇE yaz." }), h, true);
   // TBA odul listesinin tekrari olan basarilari at (onlar zaten Oduller bolumunde)
   const tw = new Set((t.awards || []).map((a) => a.year + "|" + norm(a.name)));
