@@ -1,12 +1,13 @@
 // Bumper Media - yapay zeka ve web arama araci.
-// Groq ve Tavily anahtarlari tarayiciya hic gitmez; Vercel ortam degiskenlerinde durur:
-//   GROQ_API_KEY, TAVILY_API_KEY
+// Anahtarlar tarayiciya hic gitmez; Vercel ortam degiskenlerinde durur:
+//   GROQ_API_KEY, TAVILY_API_KEY (+ istege bagli yedek saglayicilar: bkz. _llm.js)
 // Yalnizca giris yapmis kullanicilar: Authorization: Bearer <Firebase ID token>.
 // Istek govdesi:
 //   { kind: "chat",   body: { model, messages, max_tokens, temperature, reasoning_effort, ... } }
 //   { kind: "search", query: "..." }
 
 const { verifyIdToken, bearer } = require('./_auth');
+const LLM = require('./_llm');
 
 const ALLOWED_ORIGINS = [
   /^https:\/\/(www\.)?bumpermedia\.online$/,
@@ -99,8 +100,6 @@ module.exports = async function handler(req, res) {
 
   try {
     if (data.kind === 'chat') {
-      const key = process.env.GROQ_API_KEY;
-      if (!key) return send(res, 500, { error: 'Yapay zeka şu an yapılandırılmamış' });
       const b = data.body || {};
       if (!Array.isArray(b.messages) || !b.messages.length) return send(res, 400, { error: 'Mesaj yok' });
       const size = JSON.stringify(b.messages).length;
@@ -113,13 +112,10 @@ module.exports = async function handler(req, res) {
       if (typeof b.temperature === 'number') body.temperature = Math.max(0, Math.min(2, b.temperature));
       if (['low', 'medium', 'high'].includes(b.reasoning_effort)) body.reasoning_effort = b.reasoning_effort;
       if (b.response_format && b.response_format.type === 'json_object') body.response_format = { type: 'json_object' };
-      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify(body),
-      });
-      const j = await r.json().catch(() => ({}));
-      return send(res, r.status, j);
+      // Groq'un tokeni/hiz siniri biterse diger Groq modellerine ve anahtari girilmis diger saglayicilara gecer.
+      const out = await LLM.chat(body);
+      if (out.json && out.json.provider) res.setHeader('X-AI-Provider', out.json.provider + ' ' + (out.json.model || ''));
+      return send(res, out.status, out.json);
     }
 
     if (data.kind === 'search') {
