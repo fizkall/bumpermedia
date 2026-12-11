@@ -152,6 +152,54 @@
     } catch (e) { box.textContent = "Yüklenemedi: " + e.message; }
   };
 
+
+  // ---- Elle duzenleme formu ----
+  function linesToLinks(t) { return String(t || "").split("\n").map(function (l) { var p = l.split("|"); var u = p[0].trim(); return u ? { url: u, title: (p.slice(1).join("|") || "").trim() || undefined } : null; }).filter(Boolean); }
+  function linksToLines(a) { return (a || []).map(function (l) { return l.url + (l.title ? " | " + l.title : ""); }).join("\n"); }
+  function factsToLines(a) { return (a || []).map(function (f) { return f.k + ": " + f.v; }).join("\n"); }
+  function linesToFacts(t) { return String(t || "").split("\n").map(function (l) { var i = l.indexOf(":"); return i > 0 ? { k: l.slice(0, i).trim(), v: l.slice(i + 1).trim() } : null; }).filter(function (f) { return f && f.k && f.v; }); }
+  function secsToText(a) { return (a || []).map(function (x) { return (x.level === 2 ? "### " : "## ") + x.title + "\n" + (x.text || ""); }).join("\n\n"); }
+  function textToSecs(t) { var out = [], cur = null; String(t || "").split("\n").forEach(function (l) { var m = /^(#{2,3})\s+(.+)$/.exec(l); if (m) { cur = { title: m[2].trim(), level: m[1].length === 3 ? 2 : 1, text: "" }; out.push(cur); } else if (cur) cur.text += (cur.text ? "\n" : "") + l; }); out.forEach(function (x) { x.text = x.text.trim(); }); return out.filter(function (x) { return x.title && x.text; }); }
+  async function editor(key) {
+    var it;
+    try { it = await admin("kb/item?key=" + encodeURIComponent(key)); } catch (e) { toast("Açılamadı: " + e.message); return; }
+    var F = [["title", "Başlık", "in"], ["summary", "Özet", "ta", 4], ["url", "Resmî adres", "in"], ["year", "Yıl", "in"], ["seasons", "Sezonlar (virgülle)", "in"], ["date", "Tarih (YYYY-AA-GG)", "in"], ["endDate", "Bitiş tarihi", "in"], ["city", "Şehir", "in"], ["country", "Ülke", "in"], ["location", "Yer / adres", "in"], ["vendor", "Üretici", "in"], ["partNumber", "Parça no", "in"], ["price", "Fiyat", "in"], ["amount", "Miktar", "in"], ["deadline", "Son başvuru", "in"], ["tags", "Etiketler (virgülle)", "in"], ["teams", "Takım numaraları (virgülle)", "in"], ["logo", "Logo adresi", "in"],
+      ["photos", "Fotoğraflar (her satıra bir adres)", "ta", 3], ["facts", "Bilgi kutusu (her satır: Anahtar: değer)", "ta", 6], ["sections", "Bölümler (## Başlık, altına metin; alt başlık için ###)", "ta", 14], ["body", "Ek metin", "ta", 4], ["links", "Bağlantılar (her satır: adres | başlık)", "ta", 5], ["sources", "Kaynaklar (her satır: adres | başlık)", "ta", 4]];
+    var val = function (k) { var v = it[k]; if (k === "photos") return (v || []).join("\n"); if (k === "facts") return factsToLines(v); if (k === "sections") return secsToText(v); if (k === "links" || k === "sources") return linksToLines(v); if (Array.isArray(v)) return v.join(", "); return v == null ? "" : String(v); };
+    var ov = document.createElement("div");
+    ov.id = "bd-ed";
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);overflow:auto;padding:16px";
+    ov.innerHTML = '<div style="max-width:760px;margin:0 auto;background:var(--bg,#111);color:var(--tx,#eee);border:1px solid var(--br2,#333);border-radius:14px;padding:16px">' +
+      '<div class="bd-row" style="justify-content:space-between;align-items:center"><b style="font-size:18px">✏️ Kaydı düzenle</b><span><a class="bd-b" target="_blank" href="/kaynaklar/' + h(key) + '">Sayfayı aç</a> <button class="bd-b" id="bd-edx">Kapat</button></span></div>' +
+      '<div class="bd-s">Kaydettiğin alanlar korunur: tarayıcı, yapay zekâ ve otomatik birleştirme bu kaydın başlığını, özetini ve bölümlerini bir daha değiştirmez. ' + (it.edited ? "Son elle düzenleme: " + h(String(it.editedAt || "").slice(0, 16).replace("T", " ")) : "") + '</div>' +
+      '<label class="bd-s">Kategori</label><div class="bd-row"><select id="bd-ed-category">' + Object.keys(CATS).map(function (c) { return '<option value="' + c + '"' + (c === it.category ? " selected" : "") + ">" + CATS[c] + "</option>"; }).join("") + "</select></div>" +
+      F.map(function (f) { return '<label class="bd-s" for="bd-ed-' + f[0] + '">' + f[1] + '</label><div class="bd-row">' + (f[2] === "ta" ? '<textarea id="bd-ed-' + f[0] + '" rows="' + f[3] + '" style="flex:1;width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--br2);background:var(--bg2);color:var(--tx);font:inherit">' + h(val(f[0])) + "</textarea>" : '<input id="bd-ed-' + f[0] + '" value="' + h(val(f[0])) + '">') + "</div>"; }).join("") +
+      '<div class="bd-row"><button class="bd-b p" id="bd-eds">💾 Kaydet</button><button class="bd-b" id="bd-edc">İptal</button><span id="bd-edm" class="bd-s"></span></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); };
+    document.getElementById("bd-edx").onclick = close; document.getElementById("bd-edc").onclick = close;
+    document.getElementById("bd-eds").onclick = async function () {
+      var b = this, m = document.getElementById("bd-edm"), patch = {};
+      F.forEach(function (f) {
+        var raw = document.getElementById("bd-ed-" + f[0]).value;
+        if (raw === val(f[0])) return; // degismeyen alan gonderilmez
+        var k = f[0], v;
+        if (k === "photos") v = raw.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+        else if (k === "facts") v = linesToFacts(raw);
+        else if (k === "sections") v = textToSecs(raw);
+        else if (k === "links" || k === "sources") v = linesToLinks(raw);
+        else if (k === "tags" || k === "seasons" || k === "teams") v = raw.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+        else v = raw.trim();
+        patch[k] = v;
+      });
+      var cat = document.getElementById("bd-ed-category").value; if (cat !== it.category) patch.category = cat;
+      if (!Object.keys(patch).length) { m.textContent = "Değişiklik yok."; return; }
+      if (patch.category && !confirm("Kayıt " + CATS[patch.category] + " kategorisine taşınsın mı?")) return;
+      b.disabled = true; m.textContent = "Kaydediliyor…";
+      try { var r = await admin("kb/edit", { key: key, patch: patch }); toast("Kaydedildi"); close(); list(); if (confirm("Kaydedildi. Sayfayı açayım mı?")) window.open(r.page, "_blank"); }
+      catch (e) { m.textContent = "Hata: " + e.message; b.disabled = false; }
+    };
+  }
   async function list() {
     var el = document.getElementById("bd-list"); if (!el) return;
     el.textContent = "Yükleniyor…";
@@ -164,7 +212,7 @@
         var meta = [CATS[it.category], it.vendor, it.year || (it.seasons || []).join(", "), it.date].filter(Boolean).join(" · ");
         return '<div class="bd-it">' + (it.photo ? '<img loading="lazy" src="' + h(it.photo) + '" alt="">' : '<div class="ph">🗂️</div>') +
           '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a>" + (it.aiIrrelevant ? ' <span style="color:#e67e22">⚠ alakasız olabilir</span>' : it.aiAt ? " ✨" : "") + "<div>" + h(meta) + (st.ai && it.aiAt ? " · ✨ " + h(String(it.aiAt).slice(0, 16).replace("T", " ")) : "") + "</div><div>" + h(it.summary || "") + "</div></div>" +
-          '<button class="bd-b" data-ai="' + h(it.category + "/" + it.id) + '" title="Yapay zekâ ile düzenle">✨</button><button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
+          '<button class="bd-b" data-ed="' + h(it.category + "/" + it.id) + '" title="Elle düzenle">✏️</button><button class="bd-b" data-ai="' + h(it.category + "/" + it.id) + '" title="Yapay zekâ ile düzenle">✨</button><button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
       }).join("") + '<div class="bd-row">' + ((st.q || st.cat) ? '<button class="bd-b" id="bd-bulk" style="border-color:#c0392b;color:#e74c3c">Bu listedeki ' + j.total + ' kaydın hepsini sil</button>' : "") + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
       el.querySelectorAll("[data-del]").forEach(function (b) {
         b.onclick = async function () {
@@ -172,6 +220,7 @@
           try { await admin("kb/delete", { ids: [b.getAttribute("data-del")] }); b.closest(".bd-it").remove(); toast("Silindi"); } catch (e) { toast("Hata: " + e.message); }
         };
       });
+      el.querySelectorAll("[data-ed]").forEach(function (b) { b.onclick = function () { editor(b.getAttribute("data-ed")); }; });
       el.querySelectorAll("[data-ai]").forEach(function (b) {
         b.onclick = async function () { b.disabled = true; b.textContent = "…"; try { var j = await admin("kb/ai", { ids: [b.getAttribute("data-ai")] }); toast(j.done ? "Düzenlendi" + (j.moved ? " ve " + CATS[j.changes[0].to] + " kategorisine taşındı" : "") : "Olmadı: " + (j.lastError || "yapay zekâ cevap vermedi")); list(); } catch (e) { toast("Hata: " + e.message); b.disabled = false; b.textContent = "✨"; } };
       });

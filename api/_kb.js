@@ -373,7 +373,7 @@ async function applyCanon(force) {
     const tv = V[c.cat];
     let t = tv.items[c.id];
     const ver = canonVer(c);
-    if (!t || t.canon !== ver) {
+    if (!t || (t.canon !== ver && !t.edited)) {
       const sd = clean(Object.assign({ id: c.id }, c.seed), c.cat), old = t || {};
       if (c.soft && t) { const add = Object.assign({}, sd); delete add.title; if (old.summary) delete add.summary; t = mergeItem(old, add); } else
       t = Object.assign({}, old, sd);
@@ -441,7 +441,8 @@ async function importItems(list, opts) {
       const merged = Object.assign(mergeItem(old, it), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: opts.by || undefined });
       // Yeni icerik geldi: yapay zeka duzenlemesi yeniden yapilsin (Turkce ozet kalir, basliklar tekrar duzenlenir)
       // Sadece ozet/metin gercekten degistiyse yeniden duzenlenir (ayni sayfa tekrar okununca yapay zeka harcanmaz)
-      if (old && old.aiAt) { if (old.title && it.title !== old.title) merged.title = old.title; const ch = (k) => it[k] && String(it[k]).slice(0, 500) !== String(old[k] || "").slice(0, 500); if (ch("summary") || ch("body")) delete merged.aiAt; else merged.aiAt = old.aiAt; }
+      if (old && old.edited) { for (const k of EDITORIAL) { if (old[k] === undefined) delete merged[k]; else merged[k] = old[k]; } merged.edited = true; merged.category = old.category || merged.category; }
+      else if (old && old.aiAt) { if (old.title && it.title !== old.title) merged.title = old.title; const ch = (k) => it[k] && String(it[k]).slice(0, 500) !== String(old[k] || "").slice(0, 500); if (ch("summary") || ch("body")) delete merged.aiAt; else merged.aiAt = old.aiAt; }
       v.items[it.id] = merged;
       out.ok++; out.byCategory[cat] = (out.byCategory[cat] || 0) + 1; out.ids.push(cat + "/" + it.id); out.refs[it._k] = cat + "/" + it.id;
     }
@@ -785,7 +786,7 @@ async function aiBatch(opts) {
   const cats = opts.category && CATS[opts.category] ? [opts.category] : Object.keys(CATS);
   const want = new Set((Array.isArray(opts.ids) ? opts.ids : []).map(String));
   const todo = [];
-  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : (c === "parca" && !opts.category && !famousPart(it)) ? false : opts.force ? true : !it.aiAt) todo.push(key); } }
+  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : it.edited ? false : (c === "parca" && !opts.category && !famousPart(it)) ? false : opts.force ? true : !it.aiAt) todo.push(key); } }
   const out = { done: 0, moved: 0, irrelevant: 0, errors: 0, lastError: null, left: todo.length, changes: [] };
   const queue = todo.slice(0, Math.max(1, Math.min(200, opts.limit || 60)));
   const results = [];
@@ -1027,6 +1028,43 @@ async function trEventsPage() {
   return shell("Türkiye'deki FRC yarışmaları ve off-season'lar – FRC Kaynakları", "Türkiye'de yapılan tüm FIRST Robotics Competition regional yarışmaları ve off-season etkinlikleri, yıl yıl.", "/kaynaklar/turkiye",
     `<h1>Türkiye'deki FRC yarışmaları ve off-season'lar</h1><p class="mu">Fikret Yüksel Vakfı'nın düzenlediği resmî regional yarışmalar ile takımların ve vakfın off-season etkinlikleri. Bkz. <a href="/kaynaklar/kurulus/fikret-yuksel-vakfi">Fikret Yüksel Vakfı</a>.</p>${trEventsHtml(list)}`);
 }
+
+// ---- Elle duzenleme (admin paneli) ----
+// Duzenlenen kayit "edited" isaretlenir: tarayici/yapay zeka/birlestirme basligini, ozetini ve bolumlerini bir daha ezmez.
+const EDIT_KEYS = ["title", "summary", "body", "url", "year", "date", "endDate", "city", "country", "location", "vendor", "partNumber", "price", "amount", "deadline", "tags", "teams", "links", "sources", "facts", "sections", "photos", "seasons", "contact"];
+const EDITORIAL = ["title", "summary", "summaryTr", "body", "sections", "facts", "tags", "article"];
+async function editItem(key, patch, opts) {
+  opts = opts || {};
+  const [cat, id] = String(key || "").split("/");
+  if (!CATS[cat] || !id) throw Object.assign(new Error("Geçersiz kayıt"), { code: 400 });
+  const v = await readCat(cat, true);
+  const old = v.items[id];
+  if (!old) throw Object.assign(new Error("Kayıt bulunamadı"), { code: 404 });
+  patch = patch || {};
+  const merged = Object.assign({}, old);
+  for (const k of EDIT_KEYS) if (k in patch) merged[k] = patch[k];
+  const c = clean(Object.assign({}, merged, { id }), cat);
+  if (!c) throw Object.assign(new Error("Başlık boş olamaz"), { code: 400 });
+  const out = Object.assign({}, old);
+  for (const k of EDIT_KEYS) if (k in patch) { if (c[k] == null) delete out[k]; else out[k] = c[k]; }
+  if ("logo" in patch) { const u = httpUrl(patch.logo); if (u) out.logo = u; else delete out.logo; }
+  if ("summary" in patch) delete out.summaryTr;
+  if ("sections" in patch || "body" in patch) delete out.article;
+  if (out.tags) { out.tags = out.tags.filter((t) => t !== "Alakasız olabilir"); if (!out.tags.length) delete out.tags; }
+  delete out.aiIrrelevant;
+  const now = new Date().toISOString();
+  Object.assign(out, { edited: true, editedAt: now, editedBy: String(opts.by || "admin").slice(0, 80), updatedAt: now, aiAt: old.aiAt || now });
+  let dest = cat;
+  if (patch.category && CATS[patch.category] && patch.category !== cat) {
+    dest = patch.category; out.category = dest;
+    const dv = await readCat(dest, true);
+    if (dv.items[id]) throw Object.assign(new Error("Hedef kategoride aynı adlı kayıt var"), { code: 409 });
+    dv.items[id] = out; delete v.items[id];
+    await writeCat(dest, dv); await writeCat(cat, v);
+  } else { v.items[id] = out; await writeCat(cat, v); }
+  STORE_C = null; DOCS = null; TREV = null;
+  return { ok: true, key: dest + "/" + id, page: "/kaynaklar/" + dest + "/" + encodeURIComponent(id), item: out };
+}
 async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
@@ -1157,4 +1195,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
