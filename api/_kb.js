@@ -129,7 +129,10 @@ async function importItems(list, opts) {
       }
       const old = v.items[it.id];
       if (!old && Object.keys(v.items).length >= MAX_ITEMS) { out.skipped++; continue; }
-      v.items[it.id] = Object.assign(mergeItem(old, it), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: opts.by || undefined });
+      const merged = Object.assign(mergeItem(old, it), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: opts.by || undefined });
+      // Yeni icerik geldi: yapay zeka duzenlemesi yeniden yapilsin (Turkce ozet kalir, basliklar tekrar duzenlenir)
+      if (old && old.aiAt) { if (old.title && it.title !== old.title) merged.title = old.title; delete merged.aiAt; }
+      v.items[it.id] = merged;
       out.ok++; out.byCategory[cat] = (out.byCategory[cat] || 0) + 1; out.ids.push(cat + "/" + it.id); out.refs[it._k] = cat + "/" + it.id;
     }
     await writeCat(cat, v);
@@ -189,7 +192,7 @@ async function tbaEvents(year, opts) {
 
 // ---- Okuma / arama ----
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
-const hay = (it) => fold([it.title, it.summary, it.vendor, it.partNumber, it.city, it.country, (it.tags || []).join(" ")].join(" "));
+const hay = (it) => fold([it.title, it.summary, it.summaryTr, it.vendor, it.partNumber, it.city, it.country, (it.tags || []).join(" ")].join(" "));
 async function all(cats) {
   const out = [];
   for (const c of cats || Object.keys(CATS)) { const v = await readCat(c); for (const it of Object.values(v.items)) out.push(it); }
@@ -198,6 +201,9 @@ async function all(cats) {
 function brief(it) {
   const o = { id: it.id, category: it.category, title: it.title };
   for (const k of ["summary", "year", "seasons", "date", "endDate", "city", "country", "vendor", "partNumber", "price", "amount", "deadline", "url", "tags"]) if (it[k] != null) o[k] = k === "summary" ? String(it[k]).slice(0, 400) : it[k];
+  if (it.summaryTr) o.summary = String(it.summaryTr).slice(0, 400);
+  if (it.aiIrrelevant) o.aiIrrelevant = true;
+  if (it.aiAt) o.aiAt = it.aiAt;
   if (it.photos && it.photos.length) o.photo = it.photos[0];
   return o;
 }
@@ -236,6 +242,84 @@ async function stats() {
   return { total, updatedAt, categories: out };
 }
 
+
+// ---- Yapay zeka ile duzenleme: dogru kategori, temiz baslik, Turkce ozet ve bolum basliklari, bilgi kutusu ----
+const AI_SYS = "Sen bir FRC (FIRST Robotics Competition) ansiklopedisi editörüsün. Sana otomatik toplanmış bir kayıt verilecek. " +
+  "Yalnızca kayıtta yazanları kullan, bilgi uydurma. Yalnızca JSON döndür:\n" +
+  "{\"relevant\":true/false (kayıt FRC, FIRST, robotik eğitimi, FRC parçası/şirketi/takımı/kişisi ile gerçekten ilgili mi),\n" +
+  "\"category\":\"kural|veri|yarisma|offseason|kickoff|parca|proje|hibe|kurulus|sirket|olay\",\n" +
+  "\"title\":\"temiz başlık (site adı, 'Shop', '| Home' gibi ekler olmadan; özel adlar ve ürün adları çevrilmez)\",\n" +
+  "\"summary_tr\":\"Türkçe 2-4 cümlelik ansiklopedik özet\",\n" +
+  "\"section_titles\":[\"verilen her bölüm başlığının sırasıyla Türkçesi\"],\n" +
+  "\"facts\":[{\"k\":\"Türkçe etiket\",\"v\":\"değer\"}] (en fazla 10; kuruluş yılı, ülke, üretici, sezon, kişi rolü gibi kayıtta geçen önemli bilgiler),\n" +
+  "\"seasons\":[metinde FRC sezonu olarak geçen yıllar], \"teams\":[metinde geçen FRC takım numaraları], \"vendor\":\"parça ise üretici\", \"tags\":[\"en fazla 6 kısa Türkçe etiket\"]}\n" +
+  "Kategoriler: kural=oyun kuralları/kılavuz, veri=istatistik siteleri/API/yazılım kütüphaneleri, yarisma=resmî yarışma etkinliği, offseason=sezon dışı etkinlik, kickoff=sezon oyunu/kickoff, parca=satılan robot parçası, proje=açık kaynak kod/CAD projesi, hibe=hibe/burs/destek programı, kurulus=vakıf/dernek/takım/topluluk/kişi, sirket=şirket/sponsor/üretici, olay=haber/duyuru/forum konusu.";
+function aiInput(it) {
+  const o = { title: it.title, category: it.category, url: it.url || "", vendor: it.vendor || "", summary: String(it.summary || "").slice(0, 1500),
+    facts: (it.facts || []).slice(0, 15), sections: (it.sections || []).slice(0, 30).map((x) => ({ title: x.title, text: String(x.text || "").slice(0, 300) })),
+    body: String(it.body || "").slice(0, 1500), tags: it.tags || [], seasons: it.seasons || [] };
+  return JSON.stringify(o).slice(0, 14000);
+}
+async function aiOne(it) {
+  const LLM = require("./_llm");
+  const r = await LLM.chat({ messages: [{ role: "system", content: AI_SYS }, { role: "user", content: aiInput(it) }], temperature: 0.1, max_tokens: 1400 }, { budgetMs: 25000 });
+  if (r.status !== 200) throw new Error((r.json && r.json.error && (r.json.error.message || r.json.error)) || "HTTP " + r.status);
+  const t = String(r.json.choices[0].message.content || "");
+  const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+  return { j, provider: r.json.provider };
+}
+function aiApply(it, j, provider) {
+  const o = Object.assign({}, it);
+  if (j.title && str(j.title, 200)) o.title = str(j.title, 200);
+  if (j.summary_tr) o.summaryTr = str(j.summary_tr, 1500);
+  if (Array.isArray(j.section_titles) && o.sections) o.sections = o.sections.map((x, i) => (j.section_titles[i] && str(j.section_titles[i], 120) ? Object.assign({}, x, { titleTr: str(j.section_titles[i], 120) }) : x));
+  if (Array.isArray(j.facts)) { const have = new Set((o.facts || []).map((f) => f.k.toLowerCase())); const add = j.facts.map((f) => ({ k: str(f && f.k, 60), v: str(f && f.v, 400) })).filter((f) => f.k && f.v && !have.has(f.k.toLowerCase())).slice(0, 10); if (add.length) o.facts = (o.facts || []).concat(add).slice(0, 50); }
+  const ys = years(j.seasons); if (ys.length) o.seasons = [...new Set([...(o.seasons || []), ...ys])].sort();
+  const tm = (Array.isArray(j.teams) ? j.teams : []).map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 100000); if (tm.length) o.teams = [...new Set([...(o.teams || []), ...tm])].slice(0, 200);
+  if (j.vendor && !o.vendor) o.vendor = str(j.vendor, 120);
+  if (Array.isArray(j.tags)) o.tags = [...new Set([...(o.tags || []), ...j.tags.map((x) => str(x, 40)).filter(Boolean).slice(0, 6)])].slice(0, 30);
+  if (j.relevant === false) { o.aiIrrelevant = true; o.tags = [...new Set([...(o.tags || []), "Alakasız olabilir"])]; } else delete o.aiIrrelevant;
+  o.aiAt = new Date().toISOString(); o.aiBy = provider || "";
+  const cat = CATS[j.category] ? j.category : it.category;
+  return { item: o, cat };
+}
+async function aiBatch(opts) {
+  opts = opts || {};
+  const t0 = Date.now(), budget = opts.budgetMs || 45000;
+  const cats = opts.category && CATS[opts.category] ? [opts.category] : Object.keys(CATS);
+  const want = new Set((Array.isArray(opts.ids) ? opts.ids : []).map(String));
+  const todo = [];
+  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : opts.force ? true : !it.aiAt) todo.push(key); } }
+  const out = { done: 0, moved: 0, irrelevant: 0, errors: 0, lastError: null, left: todo.length, changes: [] };
+  const queue = todo.slice(0, Math.max(1, Math.min(200, opts.limit || 60)));
+  const results = [];
+  let qi = 0;
+  async function worker() {
+    while (qi < queue.length && Date.now() - t0 < budget - 27000) {
+      const key = queue[qi++]; const [c, id] = key.split("/");
+      const v = await readCat(c); const it = v.items[id]; if (!it) continue;
+      try { const { j, provider } = await aiOne(it); results.push({ from: c, id, r: aiApply(it, j, provider) }); }
+      catch (e) { out.errors++; out.lastError = String(e.message || e); if (/kota|429|beklemede|yapılandırılmamış/i.test(out.lastError)) { qi = queue.length; } }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  // Yaz: kategori basina bir kez; kategori degisenler tasinir
+  const touched = new Map();
+  const getV = async (c) => { if (!touched.has(c)) touched.set(c, await readCat(c, true)); return touched.get(c); };
+  for (const x of results) {
+    const src = await getV(x.from), it = x.r.item;
+    if (x.r.cat !== x.from) {
+      const dst = await getV(x.r.cat); delete src.items[x.id];
+      it.category = x.r.cat; dst.items[x.id] = dst.items[x.id] ? Object.assign(mergeItem(dst.items[x.id], it), { aiAt: it.aiAt }) : it; out.moved++;
+      out.changes.push({ id: x.id, from: x.from, to: x.r.cat, title: it.title });
+    } else src.items[x.id] = it;
+    if (it.aiIrrelevant) out.irrelevant++;
+    out.done++;
+  }
+  for (const [c, v] of touched) await writeCat(c, v);
+  out.left = Math.max(0, todo.length - out.done);
+  return out;
+}
 // ---- Sayfalar: /kaynaklar, /kaynaklar/<kategori>, /kaynaklar/<kategori>/<id> ----
 const SITE = "https://bumpermedia.online";
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -290,6 +374,8 @@ ${ss.length ? `<p>${ss.map((y) => `<a class="chip" href="/kaynaklar/${cat}?sezon
 ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ? "&q=" + encodeURIComponent(q.q) : ""}">Sonraki sayfa →</a></p>` : ""}`);
   } else {
     const it = CATS[cat] && id ? await get(cat, String(id)) : null;
+    // Kategorisi (yapay zeka ile) degismis kayit: yeni adresine yonlendir
+    if (!it && id) { for (const c of Object.keys(CATS)) { if (c !== cat && (await get(c, String(id)))) { res.setHeader("Location", "/kaynaklar/" + c + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } } }
     if (!it) { code = 404; html = shell("Bulunamadı", "Kayıt bulunamadı", "/kaynaklar", `<h1>Kayıt bulunamadı</h1><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); }
     else {
       const ph = (it.photos || []).map(imgSrc).filter(Boolean);
@@ -300,15 +386,15 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const L = await linker().catch(() => null), self = "/kaynaklar/" + cat + "/" + it.id, used = new Set();
       const paras = (t) => String(t || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 80).map((p) => /^•/.test(p) ? "<ul>" + p.split(/\n+/).map((l) => "<li>" + esc(l.replace(/^•\s*/, "")) + "</li>").join("") + "</ul>" : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
       const body = linkHtml(L, paras(it.body), { self, used });
-      const sum = linkHtml(L, it.summary ? paras(it.summary) : "<p>Henüz açıklama yok.</p>", { self, used });
+      const sum = linkHtml(L, it.summaryTr ? paras(it.summaryTr) + (it.summary ? `<details class="sec"><summary><h3>Orijinal metin</h3></summary>${paras(it.summary)}</details>` : "") : it.summary ? paras(it.summary) : "<p>Henüz açıklama yok.</p>", { self, used });
       let pl = 0; const secs = (it.sections || []).map((x, i) => { const level = Math.min(x.level || 1, pl + 1); pl = level; return { ...x, level, id: "b" + (i + 1) }; });
-      const toc = secs.length >= 3 ? `<nav class="toc"><b>İçindekiler</b><ol>${secs.filter((x) => x.level === 1).map((x) => `<li><a href="#${x.id}">${esc(x.title)}</a></li>`).join("")}</ol></nav>` : "";
-      const one = (x) => { const H = x.level === 1 ? "h2" : "h3"; return `<details class="sec l${x.level}" id="${x.id}"><summary><${H}>${esc(x.title)}</${H}></summary>${linkHtml(L, paras(x.text), { self, used })}`; };
+      const toc = secs.length >= 3 ? `<nav class="toc"><b>İçindekiler</b><ol>${secs.filter((x) => x.level === 1).map((x) => `<li><a href="#${x.id}">${esc(x.titleTr || x.title)}</a></li>`).join("")}</ol></nav>` : "";
+      const one = (x) => { const H = x.level === 1 ? "h2" : "h3"; return `<details class="sec l${x.level}" id="${x.id}"><summary><${H}>${esc(x.titleTr || x.title)}${x.titleTr && x.titleTr !== x.title ? ` <span class="mu" style="font-size:.6em">(${esc(x.title)})</span>` : ""}</${H}></summary>${linkHtml(L, paras(x.text), { self, used })}`; };
       let secHtml = "", depth = 0;
       for (const x of secs) { while (depth >= x.level) { secHtml += "</details>"; depth--; } secHtml += one(x); depth = x.level; }
       while (depth-- > 0) secHtml += "</details>";
-      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", sections: "Bölümler", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen" };
-      const rawVal = (k, v) => k === "sections" ? v.length + " bölüm, " + v.reduce((n, x) => n + x.text.length, 0) + " karakter" : k === "body" ? String(v).length + " karakter" : k === "summary" ? String(v).slice(0, 300) + (String(v).length > 300 ? "…" : "")
+      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", summaryTr: "Türkçe özet (YZ)", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", sections: "Bölümler", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen", aiAt: "YZ düzenlemesi", aiBy: "YZ sağlayıcı" };
+      const rawVal = (k, v) => k === "sections" ? v.length + " bölüm, " + v.reduce((n, x) => n + x.text.length, 0) + " karakter" : k === "body" ? String(v).length + " karakter" : k === "summary" || k === "summaryTr" ? String(v).slice(0, 300) + (String(v).length > 300 ? "…" : "")
         : k === "facts" ? v.length + " satır" : k === "photos" ? v.map((u, i) => `<a rel="nofollow noopener" href="${esc(imgSrc(u) || "#")}">${i + 1}</a>`).join(" ") : k === "links" || k === "sources" ? v.map((l) => `<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>`).join("<br>")
         : k === "url" ? `<a rel="nofollow noopener" href="${esc(v)}">${esc(v)}</a>` : k === "extra" ? Object.entries(v).map(([a, b]) => esc(a) + ": " + esc(b)).join("<br>") : Array.isArray(v) ? esc(v.join(", ")) : k === "by" ? esc(String(v).replace(/^apikey:.*/, "API anahtarı").replace(/^[A-Za-z0-9]{20,}$/, "yönetici")) : esc(v);
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
@@ -321,7 +407,7 @@ ${it.links ? `<details class="sec"><summary><h2>Bağlantılar</h2></summary><ul>
 ${raw}
 <script>(function(){function o(){var h=location.hash.slice(1),e=h&&document.getElementById(h);if(e&&e.tagName==="DETAILS"){for(var p=e;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;e.scrollIntoView()}}addEventListener("hashchange",o);o();if(matchMedia("(min-width:900px)").matches)document.querySelectorAll("details.sec:not(.raw)").forEach(function(d){d.open=true})})()</script>
 ${kaynakca(it)}
-<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}</p>`);
+<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}${it.aiAt ? " · Başlıklar ve özet yapay zekâ ile düzenlendi (" + esc(String(it.aiAt).slice(0, 10)) + "); kaynaklara göre doğrula." : ""}</p>`);
     }
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -373,4 +459,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
