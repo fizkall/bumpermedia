@@ -342,6 +342,52 @@ function compact(x) {
   return o;
 }
 // Aktif sezonlarda yarisan takim numaralari (TBA /teams/{yil}/{sayfa}/keys). Bir yil alinamazsa o yil atlanir.
+// Tum sezonlarin takim listesi (1992-..): world/seasons.json; her istek butce icinde eksik yillari doldurur.
+const BLOB_SEASONS = "world/seasons.json";
+async function yearTeams(y) {
+  const nums = [];
+  for (let p = 0; p < 40; p += 5) {
+    const pages = await Promise.all([0, 1, 2, 3, 4].map((i) => T.tba("/teams/" + y + "/" + (p + i) + "/keys", 6 * 3600000)));
+    let empty = false;
+    for (const pg of pages) { if (!Array.isArray(pg)) throw new Error("tba " + y); if (!pg.length) { empty = true; continue; } for (const k of pg) { const n = parseInt(String(k).replace(/^frc/, ""), 10); if (n > 0) nums.push(n); } }
+    if (empty) break;
+  }
+  return [...new Set(nums)].sort((a, b) => a - b);
+}
+async function allSeasons(budgetMs) {
+  const t0 = Date.now(), last = Math.max(...ACTIVE_YEARS);
+  const o = (await readBlob(BLOB_SEASONS, null, true).catch(() => null)) || { years: {}, at: {} };
+  o.years = o.years || {}; o.at = o.at || {};
+  let changed = false;
+  for (let y = 1992; y <= last; y++) {
+    const stale = y >= last - 2 && (!o.at[y] || Date.now() - Date.parse(o.at[y]) > 24 * 3600000);
+    if (o.years[y] && !stale) continue;
+    if (Date.now() - t0 > budgetMs) break;
+    try { o.years[y] = await yearTeams(y); o.at[y] = new Date().toISOString(); changed = true; } catch (e) { break; }
+  }
+  if (changed && S.enabled()) await writeBlob(BLOB_SEASONS, o).catch(() => {});
+  return o;
+}
+// Kapanan takimlar: son sahaya ciktigi sezon (pasif takimlar). ?country=&group_by=last_year
+async function closures(d, q) {
+  const o = await allSeasons(40000), last = Math.max(...ACTIVE_YEARS);
+  const lastYear = new Map(), firstYear = new Map();
+  for (const y of Object.keys(o.years).map(Number).sort((a, b) => a - b)) for (const n of o.years[y]) { lastYear.set(n, y); if (!firstYear.has(n)) firstYear.set(n, y); }
+  const missing = []; for (let y = 1992; y <= last; y++) if (!o.years[y]) missing.push(y);
+  const cf = q.country ? fold(q.country) : null;
+  const teams = d.teams.filter((t) => !cf || fold(t.country || "") === cf);
+  const by = {}, life = {}; let closed = 0, active = 0, never = 0;
+  for (const t of teams) {
+    const ly = lastYear.get(t.number);
+    if (!ly) { never++; continue; }
+    if (ACTIVE_YEARS.includes(ly) || ly >= last - 1) { active++; continue; }
+    closed++; by[ly] = (by[ly] || 0) + 1;
+    const sp = ly - (firstYear.get(t.number) || t.rookieYear || ly) + 1; const b = sp <= 1 ? "1" : sp <= 3 ? "2-3" : sp <= 5 ? "4-5" : sp <= 10 ? "6-10" : "11+"; life[b] = (life[b] || 0) + 1;
+  }
+  const out = { country: q.country || null, teams: teams.length, active, closed, noSeason: never, byLastSeason: by, seasonsPlayed: life, seasonsLoaded: Object.keys(o.years).length, missingYears: missing, note: "Kapanan = son sezonu " + (last - 2) + " veya önce olan takım; yıl = sahaya çıktığı son sezon" };
+  if (q.list === "1") out.list = teams.filter((t) => { const ly = lastYear.get(t.number); return ly && ly < last - 1; }).map((t) => ({ number: t.number, name: t.name, city: t.city, state: t.state, first: firstYear.get(t.number), last: lastYear.get(t.number) }));
+  return out;
+}
 async function seasonLists() {
   const out = {};
   for (const y of ACTIVE_YEARS) {
@@ -411,4 +457,4 @@ async function sync(opts) {
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };
+module.exports = { closures, allSeasons, coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };
