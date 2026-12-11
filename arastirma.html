@@ -522,6 +522,7 @@ async function modRules() {
 }
 
 // ---------- 9) Kelimeyle arastir ----------
+const foldTr = (t) => String(t || "").toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 async function wikiSearch(lang, q, max) {
   const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&list=search&format=json&formatversion=2&origin=*&srlimit=" + max + "&srsearch=" + encodeURIComponent(q));
   return ((j.query && j.query.search) || []).map((x) => x.title);
@@ -536,12 +537,20 @@ async function modWords(list) {
     let n = 0;
     const tag = (it) => { if (it) { it.tags = [...new Set((it.tags || []).concat(["Arama: " + w]))]; } return it; };
     // Wikipedia: once Turkce, sonra Ingilizce (FRC baglamiyla ve baglamsiz)
+    // Alakasiz sonuclari ele: baslik konunun tum kelimelerini icermeli ya da metin hem kelimeleri hem FRC/robotik baglamini icermeli
+    const qw = foldTr(w).split(/[^a-z0-9]+/).filter((x) => x.length >= 3);
+    const relevant = (it) => { const ti = foldTr(it.title), tx = foldTr(it.title + " " + it.summary + " " + (it.sections || []).map((x) => x.title + " " + x.text).join(" ").slice(0, 20000));
+      if (qw.every((x) => ti.includes(x))) return true;
+      return qw.every((x) => tx.includes(x)) && /\b(frc|first robotics|robotik|robotics|robot|ftc|first lego|stem)\b/.test(tx); };
+    let skipped = 0;
     for (const lang of ["tr", "en"]) {
       let titles = [];
-      try { titles = await wikiSearch(lang, w, max); } catch (e) { log(lang + " Wikipedia araması: " + e.message, "er"); }
+      try { titles = await wikiSearch(lang, w, max * 2); } catch (e) { log(lang + " Wikipedia araması: " + e.message, "er"); }
+      let got = 0;
       for (const t of titles) {
-        if (STOP) break;
-        try { const it = await readWiki(lang + ":" + t, "kurulus"); if (it) { it.category = guessCat(it.url, it.title + " " + it.summary); await add([tag(it)]); n++; } } catch (e) { log(t + ": " + e.message, "er"); }
+        if (STOP || got >= max) break;
+        if (!qw.some((x) => foldTr(t).includes(x)) && qw.length) { skipped++; continue; } // baslikta hic kelime yoksa okumadan atla
+        try { const it = await readWiki(lang + ":" + t, "kurulus"); if (it && relevant(it)) { it.category = guessCat(it.url, it.title + " " + it.summary); await add([tag(it)]); n++; got++; } else if (it) skipped++; } catch (e) { log(t + ": " + e.message, "er"); }
         await sleep(200);
       }
     }
@@ -563,7 +572,7 @@ async function modWords(list) {
           sources: [{ url, title: "Chief Delphi: " + t.title }] }); });
       await add(items); n += items.length;
     } catch (e) { log("Chief Delphi: " + e.message, "er"); }
-    log("“" + w + "”: " + n + " kayıt", "ok");
+    log("“" + w + "”: " + n + " kayıt" + (skipped ? ", " + skipped + " alakasız sonuç atlandı" : ""), "ok");
   }
 }
 // ---------- Calistir ----------

@@ -15,7 +15,7 @@
     if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
     return j;
   }
-  async function pub(path) { var r = await fetch("/api/world/" + path, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
+  async function pub(path) { var r = await fetch("/api/world/" + path + (path.indexOf("?") < 0 ? "?" : "&") + "_=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
   var CSS = "<style>.bd-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0 14px}.bd-c{border:1px solid var(--br2);border-radius:12px;padding:10px;background:var(--bg2);cursor:pointer}.bd-c b{display:block;font-size:20px}.bd-c span{font-size:12px;color:var(--tx2)}.bd-c.on{border-color:var(--gold)}" +
     ".bd-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.bd-row input,.bd-row select{flex:1;min-width:120px;padding:9px 10px;border-radius:10px;border:1px solid var(--br2);background:var(--bg2);color:var(--tx);font:inherit}" +
     ".bd-b{padding:9px 14px;border-radius:10px;border:1px solid var(--br2);background:var(--bg2);color:var(--tx);font:inherit;cursor:pointer;text-decoration:none;display:inline-block}.bd-b.p{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}" +
@@ -71,13 +71,24 @@
         return '<div class="bd-it">' + (it.photo ? '<img loading="lazy" src="' + h(it.photo) + '" alt="">' : '<div class="ph">🗂️</div>') +
           '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a><div>" + h(meta) + "</div><div>" + h(it.summary || "") + "</div></div>" +
           '<button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
-      }).join("") + '<div class="bd-row">' + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
+      }).join("") + '<div class="bd-row">' + ((st.q || st.cat) ? '<button class="bd-b" id="bd-bulk" style="border-color:#c0392b;color:#e74c3c">Bu listedeki ' + j.total + ' kaydın hepsini sil</button>' : "") + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
       el.querySelectorAll("[data-del]").forEach(function (b) {
         b.onclick = async function () {
           if (!confirm("Bu kayıt silinsin mi?")) return;
           try { await admin("kb/delete", { ids: [b.getAttribute("data-del")] }); b.closest(".bd-it").remove(); toast("Silindi"); } catch (e) { toast("Hata: " + e.message); }
         };
       });
+      var bulk = document.getElementById("bd-bulk");
+      if (bulk) bulk.onclick = async function () {
+        if (!confirm(j.total + " kayıt kalıcı olarak silinsin mi?" + (st.q ? "\nArama: " + st.q : "") + (st.cat ? "\nKategori: " + CATS[st.cat] : ""))) return;
+        bulk.disabled = true; bulk.textContent = "Siliniyor…";
+        try {
+          var ids = [], off = 0, page;
+          do { page = await pub("kb/search?limit=200&offset=" + off + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "")); page.items.forEach(function (x) { ids.push(x.category + "/" + x.id); }); off += 200; } while (page.hasMore && off < 5000);
+          var del = 0; for (var i = 0; i < ids.length; i += 400) del += (await admin("kb/delete", { ids: ids.slice(i, i + 400) })).removed || 0;
+          toast(del + " kayıt silindi"); st.offset = 0; renderAdminData();
+        } catch (e) { toast("Hata: " + e.message); bulk.disabled = false; }
+      };
       var pv = document.getElementById("bd-prev"), nx = document.getElementById("bd-next");
       if (pv) pv.onclick = function () { st.offset = Math.max(0, st.offset - 50); list(); };
       if (nx) nx.onclick = function () { st.offset += 50; list(); };
