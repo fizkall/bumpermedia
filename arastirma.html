@@ -27,6 +27,14 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#1b0f08}button:di
 .lk{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--br);font-size:13px}.lk span{flex:1;word-break:break-all}.lk button{padding:4px 10px}
 .pill{display:inline-block;padding:1px 8px;border-radius:20px;background:var(--bg3);border:1px solid var(--br);font-size:12px;margin:2px}
 a{color:var(--acc)}
+#live{display:none;position:sticky;top:0;z-index:5;background:var(--bg);padding-top:6px}#live.on{display:block}
+.now{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--tx2);overflow:hidden;white-space:nowrap}.now b{color:var(--tx);overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:0 0 auto;animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
+.cnt{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.cnt .pill b{color:var(--acc)}
+#feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:52vh;overflow:auto}
+.it{background:var(--bg3);border:1px solid var(--br);border-radius:12px;overflow:hidden;font-size:12.5px;animation:f .4s}@keyframes f{from{opacity:0;transform:translateY(-6px)}}
+.it img{width:100%;height:90px;object-fit:contain;background:#fff;display:block}.it .ph{height:90px;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--bg2)}
+.it div{padding:6px 8px}.it .c{color:var(--acc);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}.it .t{color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.it .s{color:var(--tx2);font-size:11px}
 </style>
 </head>
 <body>
@@ -64,6 +72,13 @@ a{color:var(--acc)}
   <div id="linkList" style="margin-top:8px"></div>
 </div>
 
+<div class="card" id="live">
+  <div class="now"><span class="dot"></span><span id="stage">Hazırlanıyor</span> · <b id="nowUrl"></b></div>
+  <div class="bar"><i id="prog2"></i></div>
+  <div class="cnt" id="cnt"></div>
+  <div id="feed"></div>
+</div>
+
 <div class="card">
   <div class="row"><button class="pri" id="start">Araştırmayı başlat</button><button id="stop" disabled>Durdur</button></div>
   <div class="bar"><i id="prog"></i></div>
@@ -86,6 +101,7 @@ const pend = new Map(); let seq = 0;
 window.__bmNative = (id, status, text, finalUrl) => { const p = pend.get(id); if (p) { pend.delete(id); p({ status, text, url: finalUrl }); } };
 function http(url, o) {
   o = o || {};
+  try { if (!url.startsWith("/")) $("nowUrl").textContent = url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 120); } catch (e) {}
   if (NATIVE && !url.startsWith("/") && !url.startsWith(location.origin)) {
     return new Promise((res, rej) => {
       const id = "r" + (++seq);
@@ -103,7 +119,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------- Kayit ----------
 let STOP = false, total = 0, sent = 0;
 function log(m, c) { const d = document.createElement("div"); if (c) d.className = c; d.textContent = new Date().toLocaleTimeString("tr") + "  " + m; $("log").prepend(d); }
-function prog(x) { $("prog").style.width = Math.round(Math.max(0, Math.min(1, x)) * 100) + "%"; }
+function prog(x) { const w = Math.round(Math.max(0, Math.min(1, x)) * 100) + "%"; $("prog").style.width = w; $("prog2").style.width = w; }
+const STAGE = { seasons: "Sezonlar ve kickoff'lar", events: "Yarışmalar ve off-season'lar", parts: "Parçalar", projects: "Projeler", news: "Olaylar ve haberler", wiki: "Kuruluşlar, şirketler, veriler", links: "Eklediğin linkler" };
 const key = () => ls.get("bmArchiveKey", "");
 async function server(path, body) {
   const r = await fetch(API + "/api/world-archive/kb/" + path, { method: body ? "POST" : "GET", headers: Object.assign({ Authorization: "Bearer " + key() }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
@@ -112,7 +129,24 @@ async function server(path, body) {
   return j;
 }
 let queue = [];
-async function add(items) { queue.push(...items.filter(Boolean)); if (queue.length >= 80) await flush(); }
+const ICON = { kural: "📜", veri: "📊", yarisma: "🏆", offseason: "🎪", kickoff: "🚀", parca: "⚙️", proje: "💻", hibe: "💰", kurulus: "🏛️", sirket: "🏭", olay: "📰" };
+const COUNT = {};
+function show(it) {
+  COUNT[it.category] = (COUNT[it.category] || 0) + 1;
+  $("cnt").innerHTML = Object.entries(COUNT).map(([k, n]) => '<span class="pill">' + (ICON[k] || "") + " " + CATS[k] + " <b>" + n + "</b></span>").join("");
+  const d = document.createElement("div"); d.className = "it";
+  const ph = (it.photos || []).find((u) => /^https:/.test(u));
+  if (ph) { const im = document.createElement("img"); im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.src = ph; im.onerror = () => { im.replaceWith(Object.assign(document.createElement("div"), { className: "ph", textContent: ICON[it.category] || "•" })); }; d.append(im); }
+  else d.append(Object.assign(document.createElement("div"), { className: "ph", textContent: ICON[it.category] || "•" }));
+  const b = document.createElement("div");
+  b.append(Object.assign(document.createElement("div"), { className: "c", textContent: CATS[it.category] || it.category }), Object.assign(document.createElement("div"), { className: "t", textContent: it.title }));
+  const meta = [it.vendor, (it.seasons || []).join(", ") || it.year, it.date].filter(Boolean).join(" · ");
+  if (meta) b.append(Object.assign(document.createElement("div"), { className: "s", textContent: meta }));
+  d.append(b);
+  if (it.url) { d.style.cursor = "pointer"; d.onclick = () => window.open(it.url, "_blank"); }
+  const f = $("feed"); f.prepend(d); while (f.children.length > 60) f.lastChild.remove();
+}
+async function add(items) { items = items.filter(Boolean); items.forEach(show); queue.push(...items); if (queue.length >= 80) await flush(); }
 async function flush() {
   while (queue.length) {
     const part = queue.splice(0, 80);
@@ -177,7 +211,12 @@ async function modSeasons() {
 async function modEvents() {
   const a = +$("yFrom").value || new Date().getFullYear(), b = +$("yTo").value || a;
   for (let y = Math.min(a, b); y <= Math.max(a, b) && !STOP; y++) {
-    try { const r = await server("tba-events", { year: y }); log(y + ": " + r.events + " etkinlik (" + r.offseason + " off-season)", "ok"); sent += r.imported || 0; }
+    try {
+      $("nowUrl").textContent = "thebluealliance.com/events/" + y;
+      const r = await server("tba-events", { year: y }); log(y + ": " + r.events + " etkinlik (" + r.offseason + " off-season)", "ok"); sent += r.imported || 0;
+      COUNT.yarisma = (COUNT.yarisma || 0) + (r.events - r.offseason) - 1; show({ category: "yarisma", title: y + " sezonu: " + (r.events - r.offseason) + " yarışma", year: y });
+      if (r.offseason) { COUNT.offseason = (COUNT.offseason || 0) + r.offseason - 1; show({ category: "offseason", title: y + ": " + r.offseason + " off-season", year: y }); }
+    }
     catch (e) { log(y + " etkinlikleri alınamadı: " + e.message, "er"); }
   }
 }
@@ -372,15 +411,18 @@ async function run() {
   if (!key()) { log("Önce anahtarı gir", "er"); return; }
   STOP = false; total = 0; sent = 0; queue = [];
   $("start").disabled = true; $("stop").disabled = false;
+  for (const k of Object.keys(COUNT)) delete COUNT[k]; $("feed").innerHTML = ""; $("cnt").innerHTML = "";
+  $("live").classList.add("on"); $("live").scrollIntoView({ behavior: "smooth", block: "start" });
   const on = [...document.querySelectorAll("[data-m]")].filter((c) => c.checked).map((c) => c.dataset.m);
   saveForm();
   for (let i = 0; i < on.length && !STOP; i++) {
     prog(i / on.length);
-    log("▶ " + on[i], "ok");
+    log("▶ " + (STAGE[on[i]] || on[i]), "ok"); $("stage").textContent = (i + 1) + "/" + on.length + " · " + (STAGE[on[i]] || on[i]);
     try { await MODS[on[i]](); await flush(); } catch (e) { log(on[i] + " hatası: " + e.message, "er"); }
   }
   try { await flush(); } catch (e) {}
   prog(1);
+  $("stage").textContent = STOP ? "Durduruldu" : "Bitti"; $("nowUrl").textContent = sent + " kayıt siteye eklendi"; document.querySelector("#live .dot").style.animation = "none";
   log((STOP ? "Durduruldu. " : "Bitti. ") + "Siteye eklenen/güncellenen kayıt: " + sent, "ok");
   $("start").disabled = false; $("stop").disabled = true;
   if (window.BMNative && window.BMNative.done) try { window.BMNative.done("FRC araştırması bitti: " + sent + " kayıt"); } catch (e) {}
@@ -430,7 +472,7 @@ $("addLinks").onclick = async () => {
 $("readNow").onclick = async () => {
   const urls = $("newLinks").value.split(/\s+/).filter((s) => /^https?:\/\//.test(s));
   if (!urls.length || !key()) return;
-  STOP = false; sent = 0; queue = [];
+  STOP = false; sent = 0; queue = []; $("live").classList.add("on"); $("stage").textContent = "Linkler okunuyor";
   await modLinks(urls.map((u) => ({ url: u, category: $("newCat").value }))); await flush();
   log("Okundu: " + sent + " kayıt", "ok");
 };
