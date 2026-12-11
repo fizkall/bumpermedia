@@ -77,7 +77,9 @@ a{color:var(--acc)}
     <div class="row" style="margin-top:6px"><textarea id="words" placeholder="Her satıra bir konu: swerve drive&#10;Fikret Yüksel Vakfı&#10;limelight"></textarea></div>
     <div class="row"><span class="mu" style="flex:2">Konu başına en fazla sonuç</span><input type="number" id="maxWord" min="1" max="20" value="5"></div>
     <div class="row"><button id="wordsNow" class="pri" type="button" style="flex:0;white-space:nowrap">Sadece bu kelimeleri araştır</button></div></div></label>
-  <label class="ck"><input type="checkbox" data-m="links" checked><div><b>Eklediğin linkler</b><div class="mu">Aşağıdaki listedeki her sayfa okunur ve uygun kategoriye eklenir</div></div></label>
+  <label class="ck"><input type="checkbox" data-m="links" checked><div><b>Eklediğin linkler</b><div class="mu">Aşağıdaki listedeki her sayfa okunur, içindeki bağlantılara da tek tek girilir (aynı site ve aynı bölüm, ör. /history/ altındaki her şey)</div>
+    <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">Bağlantı derinliği (0 = sadece linkin kendisi)</span><input type="number" id="crawlDepth" min="0" max="4" value="2"></div>
+    <div class="row"><span class="mu" style="flex:2">Link başına en fazla sayfa</span><input type="number" id="crawlMax" min="1" max="2000" value="200"></div></div></label>
 </div>
 
 <div class="card">
@@ -122,8 +124,13 @@ $("env").textContent = NATIVE ? "Uygulama modu: tüm sitelere erişim açık." :
 // ---------- Ag: uygulamada yerel kopru (CORS yok), tarayicida fetch ----------
 const pend = new Map(); let seq = 0;
 window.__bmNative = (id, status, text, finalUrl) => { const p = pend.get(id); if (p) { pend.delete(id); p({ status, text, url: finalUrl }); } };
+const HC = new Map();
 function http(url, o) {
   o = o || {};
+  if (!o.method && !url.startsWith("/")) { const h = HC.get(url); if (h && Date.now() - h.t < 120000) return Promise.resolve(h.r); return http0(url, o).then((r) => { if (r.status < 400 && r.text.length < 3e6) { HC.set(url, { t: Date.now(), r }); if (HC.size > 40) HC.delete(HC.keys().next().value); } return r; }); }
+  return http0(url, o);
+}
+function http0(url, o) {
   try { if (!url.startsWith("/")) $("nowUrl").textContent = url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 120); } catch (e) {}
   if (NATIVE && !url.startsWith("/") && !url.startsWith(location.origin)) {
     return new Promise((res, rej) => {
@@ -641,16 +648,46 @@ async function readPage(url, cat) {
     facts, sections: sections.filter((x) => x.text.trim()).slice(0, 40).map((x) => Object.assign(x, { text: x.text.trim() })),
     sources: [{ url, title: (meta("og:site_name") || host(url)) + ": " + title }] };
 }
+// Linkin icindeki baglantilar: ayni site + ayni bolum (klasor), derinlik ve sayfa siniri ile
+const SKIP_EXT = /\.(pdf|zip|rar|7z|xls|xlsx|doc|docx|ppt|pptx|jpe?g|png|gif|webp|svg|mp4|wmv|mov|avi|mp3|exe|dmg|apk|step|stp|stl|dwg|iges?)(\?|#|$)/i;
+function linksIn(html, base, scope) {
+  const out = new Set();
+  for (const m of String(html).matchAll(/<a\b[^>]*href\s*=\s*["']([^"'#]+)/gi)) {
+    let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), base); } catch (e) { continue; }
+    if (!/^https?:$/.test(u.protocol) || u.host !== scope.host || !u.pathname.startsWith(scope.dir) || SKIP_EXT.test(u.pathname)) continue;
+    if (/\/(login|logout|cart|account|signin|register|wp-admin|feed)\b|[?&](replytocom|share|print)=/i.test(u.pathname + u.search)) continue;
+    u.hash = ""; out.add(u.href);
+  }
+  return [...out];
+}
+async function crawlLink(s, depthMax, max) {
+  let start; try { start = new URL(s.url); } catch (e) { return 0; }
+  const seg = start.pathname.split("/").filter(Boolean); // bolum = ilk klasor (ornek: /history/), kokse tum site
+  const scope = { host: start.host, dir: seg.length > 1 ? "/" + seg[0] + "/" : "/" };
+  const seen = new Set([start.href]), q = [[start.href, 0]];
+  let n = 0, visited = 0;
+  while (q.length && visited < max && !STOP) {
+    const [u, d] = q.shift(); visited++;
+    $("nowUrl").textContent = visited + "/" + Math.min(max, seen.size) + " · " + u.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90);
+    try {
+      if (d < depthMax) {
+        const r = await http(u);
+        if (r.status < 400 && /<a\b/i.test(r.text)) for (const l of linksIn(r.text, r.url || u, scope)) if (!seen.has(l) && seen.size < max * 3) { seen.add(l); q.push([l, d + 1]); }
+      }
+      const it = await readPage(u, s.category);
+      if (it) { if (s.note) it.tags = (it.tags || []).concat([s.note]); await add([it]); n++; log("✓ " + it.title + " → " + CATS[it.category], "ok"); }
+    } catch (e) { log(u + ": " + e.message, "er"); }
+    await sleep(350);
+  }
+  log(start.host + scope.dir + ": " + visited + " sayfa gezildi, " + n + " kayıt" + (q.length ? " (" + q.length + " bağlantı sınır yüzünden kaldı)" : ""), "ok");
+  return n;
+}
 async function modLinks(list) {
   list = list || (await server("sources")).list || [];
-  log(list.length + " eklenen link okunuyor…");
+  const depth = Math.max(0, Math.min(4, +$("crawlDepth").value || 0)), max = Math.max(1, +$("crawlMax").value || 200);
+  log(list.length + " eklenen link okunuyor (derinlik " + depth + ", link başına en fazla " + max + " sayfa)…");
   let n = 0;
-  for (const s of list) {
-    if (STOP) break;
-    try { const it = await readPage(s.url, s.category); if (it) { if (s.note) it.tags = (it.tags || []).concat([s.note]); await add([it]); n++; log("✓ " + it.title + " → " + CATS[it.category], "ok"); } }
-    catch (e) { log(s.url + ": " + e.message, "er"); }
-    await sleep(300);
-  }
+  for (const s of list) { if (STOP) break; n += await crawlLink(s, depth, depth ? max : 1); }
   return n;
 }
 
@@ -894,10 +931,11 @@ async function aiTidy(always) {
 // ---------- Form ----------
 const DEF_STORES = ["https://www.andymark.com", "https://wcproducts.com", "https://www.revrobotics.com", "https://store.ctr-electronics.com", "https://www.thethriftybot.com", "https://www.swervedrivespecialties.com"];
 const DEF_FEEDS = ["https://www.chiefdelphi.com/latest.rss", "https://www.chiefdelphi.com/c/first/announcements/10.rss"];
-function saveForm() { ls.set("bmAiAfter", $("aiAfter").checked ? "1" : "0"); ls.set("bmSeasonDeep", $("seasonDeep").checked ? "1" : "0"); ls.set("bmSkipKnown", $("skipKnown").checked ? "1" : "0"); ls.set("bmRefreshDays", $("refreshDays").value); ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
+function saveForm() { ls.set("bmAiAfter", $("aiAfter").checked ? "1" : "0"); ls.set("bmSeasonDeep", $("seasonDeep").checked ? "1" : "0"); ls.set("bmSkipKnown", $("skipKnown").checked ? "1" : "0"); ls.set("bmRefreshDays", $("refreshDays").value); ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmCrawlDepth", $("crawlDepth").value); ls.set("bmCrawlMax", $("crawlMax").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
 function loadForm() {
   const y = new Date().getFullYear();
   $("stores").value = ls.get("bmStores", DEF_STORES.join("\n"));
+  $("crawlDepth").value = ls.get("bmCrawlDepth", "2"); $("crawlMax").value = ls.get("bmCrawlMax", "200");
   $("feeds").value = ls.get("bmFeeds", DEF_FEEDS.join("\n"));
   $("maxWikiFrc").value = ls.get("bmMaxWikiFrc", "400");
   $("aiAfter").checked = ls.get("bmAiAfter", "1") === "1";
