@@ -132,7 +132,16 @@
             lg.innerHTML = "Düzenlenen: <b>" + tot.done + "</b> · kategorisi değişen: " + tot.moved + " · alakasız olabilir: " + tot.irrelevant + " · kalan: " + left + (j.lastError ? '<br><span style="color:#e74c3c">' + h(j.lastError) + "</span>" : "") +
               (j.changes && j.changes.length ? "<br>" + j.changes.slice(0, 5).map(function (c) { return h(c.title) + ": " + CATS[c.from] + " → " + CATS[c.to]; }).join("<br>") : "");
             if (!left) break;
-            if (!j.done) { if (++same >= 3 || (j.lastError && /kota|429|beklemede/i.test(j.lastError))) { lg.innerHTML += "<br>Yapay zekâ şu an cevap vermiyor; biraz sonra kaldığı yerden devam edebilirsin."; break; } } else same = 0;
+            if (j.lastError && /kota|429|beklemede/i.test(j.lastError)) {
+              // Dakikalik sinir: en kisa bekleme kadar bekle, sonra kaldigi yerden otomatik devam et
+              if (ids && !j.done) ids = body.ids.concat(ids);
+              var secs = (j.lastError.match(/(\d+)sn/g) || []).map(function (x) { return parseInt(x, 10); });
+              var wait = Math.min(Math.max(secs.length ? Math.min.apply(null, secs) : 60, 10), 600);
+              if (!j.done && ++same >= 20) { lg.innerHTML += "<br>Yapay zekâ uzun süredir cevap vermiyor; sonra kaldığı yerden devam edebilirsin."; break; }
+              for (var w = wait; w > 0 && !aiStop; w--) { lg.setAttribute("data-w", w); var wl = document.getElementById("bd-aiwait"); if (!wl) { wl = document.createElement("div"); wl.id = "bd-aiwait"; lg.appendChild(wl); } wl.textContent = "⏳ Sınır doldu, " + w + " sn sonra otomatik devam…"; await new Promise(function (r) { setTimeout(r, 1000); }); }
+              continue;
+            }
+            if (!j.done) { if (++same >= 3) { lg.innerHTML += "<br>Yapay zekâ şu an cevap vermiyor; biraz sonra kaldığı yerden devam edebilirsin."; break; } } else same = 0;
           }
           toast("Yapay zekâ düzenlemesi: " + tot.done + " kayıt"); list();
         } catch (e) { lg.textContent = "Hata: " + e.message; }
