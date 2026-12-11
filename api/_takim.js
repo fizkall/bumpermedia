@@ -23,7 +23,7 @@ function limited(k, max) {
 function page(t, w) {
   const n = t.number, nm = esc(t.name || "Team " + n), L = [t.city, t.state].filter(Boolean).join(", "), Lc = [L, t.country].filter(Boolean).join(", ");
   const A = t.awards || [], Y = t.yearsParticipated || [], S = t.social || {}, ai = w && w.ai;
-  const photos = (t.photos || []).filter((u) => /^\/team-media\//.test(u) || safe(u));
+  const photos = (t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u));
   const sponsors = ai && w.sponsors.length ? w.sponsors : t.sponsors || [];
   const R = [["Takım numarası", "<b>" + n + "</b>"]];
   t.school && R.push(["Okul / kurum", esc(t.school)]);
@@ -97,7 +97,7 @@ ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;g
 <div class="wrap"><nav class="toc" aria-label="İçindekiler"><h4>İçindekiler</h4><ol>${toc}</ol></nav>
 <main><h1>${nm}</h1><div class="sub">FRC takım ${n}${Lc ? " · " + esc(Lc) : ""}</div>
 <div class="qa">${[safe(t.website) ? lk(t.website, "Web sitesi") : "", ...so.map((k) => lk(S[k], SOC[k])), lk("https://www.thebluealliance.com/team/" + n, "TBA"), lk("https://www.statbotics.io/team/" + n, "Statbotics")].filter(Boolean).map((x) => x.replace("<a ", '<a class="qb" ')).join("")}</div>
-<aside class="ib"><div class="ibh">${nm}</div>${photos[0] ? '<img class="ibi" src="' + esc(photos[0]) + '" alt="' + nm + ' takım fotoğrafı" onerror="this.remove()">' : ""}<div class="ibl"><img src="${t.logo && /^(\/team-media\/|https:)/.test(t.logo) ? esc(t.logo) : "/api/world/team/" + n + "/logo"}" alt="${nm} logosu" onerror="this.parentNode.remove()"></div><table>${R.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>").join("")}</table>${hasPlace ? '<div class="ibm"><div id="minimap" class="map mini"></div><div class="mu" id="mmcap" style="text-align:center;padding:4px 0">Konum yükleniyor…</div></div>' : ""}</aside>
+<aside class="ib"><div class="ibh">${nm}</div>${photos[0] ? '<img class="ibi" src="' + esc(photos[0]) + '" alt="' + nm + ' takım fotoğrafı" onerror="this.remove()">' : ""}<div class="ibl"><img src="${t.logo && /^(\/team-media\/|\/m\/|https:)/.test(t.logo) ? esc(t.logo) : "/api/world/team/" + n + "/logo"}" alt="${nm} logosu" onerror="this.parentNode.remove()"></div><table>${R.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>").join("")}</table>${hasPlace ? '<div class="ibm"><div id="minimap" class="map mini"></div><div class="mu" id="mmcap" style="text-align:center;padding:4px 0">Konum yükleniyor…</div></div>' : ""}</aside>
 ${lead}${ai ? '<p class="ai">Bu sayfadaki metinler farklı kaynaklardan toplanıp yapay zekâ ile düzeltildi ve ayıklandı.</p>' : ""}
 ${sec.map((s, i) => '<section><h2 id="s' + i + '">' + esc(s[0]) + "</h2>" + s[1] + "</section>").join("")}
 </main></div>

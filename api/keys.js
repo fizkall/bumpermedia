@@ -45,7 +45,7 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
   if (!["GET", "POST", "DELETE"].includes(req.method)) return send(res, 405, { error: "Desteklenmeyen istek" });
   if (origin && !ALLOWED_ORIGINS.some((re) => re.test(origin))) return send(res, 403, { error: "İzin verilmeyen kaynak" });
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return send(res, 503, { error: "Anahtar deposu yapılandırılmamış" });
+  if (!require("./_store").enabled()) return send(res, 503, { error: "Anahtar deposu yapılandırılmamış" });
 
   let user;
   try { user = await verifyIdToken(bearer(req)); } catch (e) { return send(res, 401, { error: "Giriş yapman gerekiyor" }); }

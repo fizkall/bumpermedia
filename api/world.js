@@ -98,6 +98,19 @@ module.exports = async function handler(req, res) {
   const pg = String((req.query || {}).p || "");
   if (pg === "sitemap") return require("./_seo").sitemap(req, res);
   if (pg === "takimlar") return require("./_seo").index(req, res);
+  // R2'deki takim medyasi: /m/team-media/<no>/<ad>.<uzanti> (CDN'de uzun onbellek; fonksiyon nadiren calisir)
+  if (pg.startsWith("media/")) {
+    const k = pg.slice(6);
+    if (!/^team-media\/\d{1,5}\/[A-Za-z0-9_-]{1,40}\.(webp|png|jpg)$/.test(k)) return res.status(404).end();
+    try {
+      const o = await require("./_store").getRaw(k);
+      if (!o) { res.setHeader("Cache-Control", "public, max-age=300"); return res.status(404).end(); }
+      res.setHeader("Content-Type", /^image\/(webp|png|jpeg)$/.test(o.type) ? o.type : "application/octet-stream");
+      res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.status(200).send(o.body);
+    } catch (e) { return res.status(502).end(); }
+  }
   const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   const isLogo = /^team\/\d+\/logo/.test(String((req.query || {}).p || ""));
   if (isLogo ? limited(ip + "|logo", 1500) : limited(ip, 120)) { res.setHeader("Retry-After", "60"); return send(res, 429, { error: "Çok fazla istek; daha fazlası için /api/v1 anahtarı kullan" }, "no-store"); }

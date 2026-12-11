@@ -9,7 +9,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const blob = () => require("@vercel/blob"); // sadece girisli akista yuklenir
+const S = require("./_store");
 
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const rand = (n) => crypto.randomBytes(n).toString("base64url");
@@ -32,28 +32,9 @@ function open(box) {
   return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
 }
 
-function storeHost() {
-  const m = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN || "");
-  return m ? m[1].toLowerCase() + ".public.blob.vercel-storage.com" : null;
-}
-const OPTS = { access: "public", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60, contentType: "application/json" };
-
-async function putJson(path, obj) { await blob().put(path, JSON.stringify(obj), OPTS); }
-async function getJson(path) {
-  const host = storeHost();
-  if (host) {
-    const r = await fetch("https://" + host + "/" + path + "?v=" + rand(6), { cache: "no-store" });
-    if (r.status === 404) return null;
-    if (!r.ok) throw new Error("depo " + r.status);
-    return r.json();
-  }
-  const l = await blob().list({ prefix: path, limit: 1 });
-  if (!l.blobs[0]) return null;
-  return (await fetch(l.blobs[0].url + "?v=" + rand(6), { cache: "no-store" })).json();
-}
-async function delPath(path) {
-  const host = storeHost();
-  try { await blob().del(host ? "https://" + host + "/" + path : path); } catch (e) {}
-}
+// Depo: R2 ya da Vercel Blob (_store.js). Jeton kayitlari her zaman taze okunur.
+async function putJson(path, obj) { await S.putJson(path, obj); }
+async function getJson(path) { return S.getJson(path, { fresh: true }); }
+async function delPath(path) { try { await S.del(path); } catch (e) {} }
 
 module.exports = { sha, rand, seal, open, putJson, getJson, delPath };

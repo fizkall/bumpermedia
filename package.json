@@ -3,6 +3,7 @@
   "private": true,
   "description": "Bumper Media - tek sayfa uygulama + Vercel fonksiyonlari (api/)",
   "dependencies": {
-    "@vercel/blob": "2.8.2"
+    "@vercel/blob": "2.8.2",
+    "aws4fetch": "1.0.20"
   }
 }

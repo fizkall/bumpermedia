@@ -13,7 +13,7 @@ async function store() {
   return LOADING;
 }
 async function save() {
-  if (!DIRTY || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  if (!DIRTY || !require("./_store").enabled()) return;
   DIRTY = 0;
   try { await W.writeBlob(BLOB, { updatedAt: new Date().toISOString(), q: STORE }); } catch (e) {}
 }

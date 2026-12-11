@@ -151,6 +151,10 @@
   ],
   "rewrites": [
     {
+      "source": "/m/:path*",
+      "destination": "/api/world?p=media/:path*"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/world?p=sitemap"
     },

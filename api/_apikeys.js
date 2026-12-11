@@ -1,4 +1,4 @@
-// Gelistirici API anahtarlari (Vercel Blob'da saklanir; Firestore kurallari gerekmez).
+// Gelistirici API anahtarlari (depo: R2 ya da Vercel Blob, _store.js; Firestore kurallari gerekmez).
 //
 // Anahtar: "bm_" + 32 rastgele bayt (base64url). Anahtarin kendisi hicbir yerde saklanmaz,
 // sadece SHA-256 ozeti tutulur:
@@ -8,29 +8,22 @@
 "use strict";
 
 const crypto = require("crypto");
-const { put, del, list } = require("@vercel/blob");
+const S = require("./_store");
 
 const MAX_KEYS = 5;
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const KEY_RE = /^bm_[A-Za-z0-9_-]{43}$/;
 
-function storeHost() {
-  const t = process.env.BLOB_READ_WRITE_TOKEN || "";
-  const m = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(t);
-  return m ? m[1].toLowerCase() + ".public.blob.vercel-storage.com" : null;
-}
-
-const OPTS = { access: "public", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60, contentType: "application/json" };
 
 async function listKeys(uid) {
   const out = [];
   let cursor;
   do {
-    const r = await list({ prefix: "apikeys/u/" + uid + "/", cursor, limit: 100 });
+    const r = await S.list({ prefix: "apikeys/u/" + uid + "/", cursor, limit: 100 });
     for (const b of r.blobs) {
       try {
-        const j = await (await fetch(b.url + "?v=" + Date.now(), { cache: "no-store" })).json();
-        out.push({ id: j.id, label: j.label, prefix: j.prefix, created: j.created });
+        const j = await S.getJson(b.pathname, { fresh: true });
+        if (j) out.push({ id: j.id, label: j.label, prefix: j.prefix, created: j.created });
       } catch (e) {}
     }
     cursor = r.hasMore ? r.cursor : undefined;
@@ -45,24 +38,19 @@ async function createKey(uid, label) {
   const hash = sha(key);
   const id = crypto.randomBytes(9).toString("base64url");
   const rec = { id, label: String(label || "").trim().slice(0, 60) || "Anahtar", prefix: key.slice(0, 7), created: Date.now(), hash };
-  await put("apikeys/k/" + hash + ".json", JSON.stringify({ uid, id }), OPTS);
-  await put("apikeys/u/" + uid + "/" + id + ".json", JSON.stringify(rec), OPTS);
+  await S.putJson("apikeys/k/" + hash + ".json", { uid, id });
+  await S.putJson("apikeys/u/" + uid + "/" + id + ".json", rec);
   return { key, id, label: rec.label, prefix: rec.prefix, created: rec.created };
 }
 
 async function deleteKey(uid, id) {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(String(id || ""))) throw Object.assign(new Error("Geçersiz anahtar"), { status: 400 });
-  const r = await list({ prefix: "apikeys/u/" + uid + "/" + id + ".json", limit: 1 });
-  const b = r.blobs[0];
-  if (!b) throw Object.assign(new Error("Anahtar bulunamadı"), { status: 404 });
-  const rec = await (await fetch(b.url + "?v=" + Date.now(), { cache: "no-store" })).json();
-  const urls = [b.url];
-  if (/^[a-f0-9]{64}$/.test(rec.hash || "")) {
-    const k = await list({ prefix: "apikeys/k/" + rec.hash + ".json", limit: 1 });
-    if (k.blobs[0]) urls.push(k.blobs[0].url);
-    VCACHE.delete(rec.hash);
-  }
-  await del(urls);
+  const path = "apikeys/u/" + uid + "/" + id + ".json";
+  const rec = await S.getJson(path, { fresh: true });
+  if (!rec) throw Object.assign(new Error("Anahtar bulunamadı"), { status: 404 });
+  const names = [path];
+  if (/^[a-f0-9]{64}$/.test(rec.hash || "")) { names.push("apikeys/k/" + rec.hash + ".json"); VCACHE.delete(rec.hash); }
+  await S.del(names);
 }
 
 // Dogrulama: anahtar ozetinin blob'u var mi? (sunucu ornegi basina 60 sn onbellek)
@@ -74,15 +62,9 @@ async function verifyKey(key) {
   const c = VCACHE.get(hash);
   if (c && now - c.t < (c.v ? 60000 : 15000)) return c.v;
   let v = null;
-  const host = storeHost();
   try {
-    if (host) {
-      const r = await fetch("https://" + host + "/apikeys/k/" + hash + ".json");
-      if (r.ok) { const j = await r.json(); if (j && j.uid) v = { uid: j.uid, id: j.id }; }
-    } else {
-      const r = await list({ prefix: "apikeys/k/" + hash + ".json", limit: 1 });
-      if (r.blobs[0]) { const j = await (await fetch(r.blobs[0].url)).json(); if (j && j.uid) v = { uid: j.uid, id: j.id }; }
-    }
+    const j = await S.getJson("apikeys/k/" + hash + ".json");
+    if (j && j.uid) v = { uid: j.uid, id: j.id };
   } catch (e) {
     if (c) return c.v; // depo gecici olarak yanit vermezse son bilinen durumu kullan
     throw e;

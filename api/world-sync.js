@@ -9,7 +9,7 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (!isCron(req) && !(await isAdmin(req))) return res.status(401).send(JSON.stringify({ error: "Yetki yok" }));
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return res.status(500).send(JSON.stringify({ error: "BLOB_READ_WRITE_TOKEN yok" }));
+  if (!require("./_store").enabled()) return res.status(500).send(JSON.stringify({ error: "Depo yapılandırılmamış (R2 ya da Blob)" }));
   try {
     const q = req.query || {};
     const out = await W.sync({ force: q.force === "1", budgetMs: 50000 });

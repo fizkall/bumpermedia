@@ -23,27 +23,13 @@ const BLOB_TEAMS = "world/tba-teams.json";
 const BLOB_SOCIAL = "world/tba-social.json";
 const BLOB_ARCHIVE = "world/archive.json";
 const BLOB_ACTIVE = "world/active.json";
-const OPTS = { access: "public", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60, contentType: "application/json" };
-
-function storeHost() {
-  const m = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN || "");
-  return m ? m[1].toLowerCase() + ".public.blob.vercel-storage.com" : null;
-}
-// Okumalar CDN onbelleginden gelir (yazarken max-age 60); her okumada ?v= ile onbellegi delmek her okumayi
-// ayri Blob islemi saydirip ucretsiz kotayi bitiriyordu. Sadece oku-degistir-yaz yapan yerler fresh=true verir.
+const S = require("./_store");
+// Depo: Cloudflare R2 ya da Vercel Blob (_store.js). Blob'da okumalar CDN onbelleginden gelir;
+// sadece oku-degistir-yaz yapan yerler fresh=true verir.
 async function readBlob(name, fetchImpl, fresh) {
-  const host = storeHost();
-  if (!host) return null;
-  try {
-    const r = await (fetchImpl || fetch)("https://" + host + "/" + name + (fresh ? "?v=" + Date.now() : ""), fresh ? { cache: "no-store" } : {});
-    if (!r.ok) return null;
-    return await r.json();
-  } catch (e) { return null; }
+  try { return await S.getJson(name, { fetch: fetchImpl, fresh }); } catch (e) { return null; }
 }
-async function writeBlob(name, obj) {
-  const { put } = require("@vercel/blob");
-  await put(name, JSON.stringify(obj), OPTS);
-}
+async function writeBlob(name, obj) { await S.putJson(name, obj); }
 
 // ---------- Birlesik veri (sunucu ornegi basina 10 dk onbellek) ----------
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
@@ -139,7 +125,7 @@ async function ensureActive(v) {
   if (!AFILL) AFILL = seasonLists().then(async (years) => {
     if (!Object.keys(years).length) throw new Error("sezon listesi alinamadi");
     const o = { updatedAt: new Date().toISOString(), rule: ACTIVE_YEARS, years };
-    if (process.env.BLOB_READ_WRITE_TOKEN) await writeBlob(BLOB_ACTIVE, o).catch(() => {});
+    if (S.enabled()) await writeBlob(BLOB_ACTIVE, o).catch(() => {});
     return o;
   }).catch(() => { AFAIL = Date.now(); return null; }).finally(() => { AFILL = null; });
   return (await AFILL) || v;

@@ -19,7 +19,7 @@ function okSite(u) { const h = hostOf(u); return h && h.includes(".") && !PRIV.t
 
 async function logoFor(t) {
   if (!t) return null;
-  if (t.logo && /^(https:\/\/|\/team-media\/)/.test(t.logo) && !/\/api\/world\/team\/\d+\/logo/.test(t.logo)) return t.logo;
+  if (t.logo && /^(https:\/\/|\/team-media\/|\/m\/)/.test(t.logo) && !/\/api\/world\/team\/\d+\/logo/.test(t.logo)) return t.logo;
   const n = t.number;
   const c = cget(LCACHE, n, 24 * 3600000);
   if (c) return c.v;

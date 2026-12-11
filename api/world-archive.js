@@ -36,7 +36,7 @@ module.exports = async function handler(req, res) {
   const cron = isCron(req);
   const who = cron ? "cron" : keyOk(req) ? "anahtar" : ((await adminUser(req)) || {}).sub;
   if (!who) return send(res, 401, { error: "Yetki yok: yönetici olarak giriş yap" });
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return send(res, 500, { error: "BLOB_READ_WRITE_TOKEN yok" });
+  if (!require("./_store").enabled()) return send(res, 500, { error: "Depo yapılandırılmamış (R2 ya da Blob)" });
   const q = req.query || {};
   const [a, b] = String(q.p || "").split("/").filter(Boolean);
   let body = req.body;

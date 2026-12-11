@@ -85,9 +85,7 @@ async function putImage(n, dataUrl, name) {
   const buf = Buffer.from(m[2], "base64");
   if (buf.length < 100 || buf.length > 1500000) return null;
   const ext = m[1] === "jpeg" ? "jpg" : m[1];
-  const { put } = require("@vercel/blob");
-  const r = await put("team-media/" + n + "/" + name + "." + ext, buf, { access: "public", addRandomSuffix: false, allowOverwrite: true, contentType: "image/" + (ext === "jpg" ? "jpeg" : ext), cacheControlMaxAge: 86400 * 30 });
-  return r.url;
+  return require("./_store").putBuffer("team-media/" + n + "/" + name + "." + ext, buf, "image/" + (ext === "jpg" ? "jpeg" : ext), { maxAge: 86400 * 30 });
 }
 
 // Ust uste birlestirme: bos alanlar eskiyi silmez; sosyal hesaplar birlesir; listeler tekillesir
@@ -376,7 +374,7 @@ const PARTS = [
 const whoOf = (b) => (b === "anahtar" ? "APK" : b === "cron" ? "Bot" : b === "import" ? "Dosya" : b ? "Yönetici" : "");
 let COUNTS = null;
 async function blobCount(prefix) {
-  const list = module.exports._list || require("@vercel/blob").list;
+  const list = module.exports._list || require("./_store").list;
   let n = 0, cursor;
   for (let i = 0; i < 20; i++) {
     const r = await list({ prefix, limit: 1000, cursor });
