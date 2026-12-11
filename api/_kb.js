@@ -272,7 +272,8 @@ async function search(q) {
   if (q.tag) { const t = fold(q.tag); list = list.filter((it) => (it.tags || []).some((x) => fold(x) === t)); }
   if (q.team) { const n = parseInt(q.team, 10); list = list.filter((it) => (it.teams || []).includes(n)); }
   if (q.has === "photo") list = list.filter((it) => it.photos && it.photos.length);
-  const sort = q.sort === "title" ? (a, b) => a.title.localeCompare(b.title, "tr") : q.sort === "date" ? (a, b) => String(b.date || b.year || "").localeCompare(String(a.date || a.year || "")) : (a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+  if (q.ai === "1") list = list.filter((it) => it.aiAt); else if (q.ai === "0") list = list.filter((it) => !it.aiAt);
+  const sort = q.sort === "ai" ? (a, b) => String(b.aiAt || "").localeCompare(String(a.aiAt || "")) : q.sort === "title" ? (a, b) => a.title.localeCompare(b.title, "tr") : q.sort === "date" ? (a, b) => String(b.date || b.year || "").localeCompare(String(a.date || a.year || "")) : (a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
   // Parcalarda: unlu parcalar (roboRIO, SystemCore, Kraken, NEO...) once, sonra fotografli olanlar
   if (q.category === "parca" && !q.sort) list.sort((a, b) => (famousPart(b) - famousPart(a)) || ((b.photos && b.photos.length ? 1 : 0) - (a.photos && a.photos.length ? 1 : 0)) || sort(a, b));
   else list.sort(sort);

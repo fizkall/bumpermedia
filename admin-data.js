@@ -40,7 +40,7 @@
       html += '</div><div class="bd-row"><input id="bd-q" placeholder="Ara (başlık, açıklama, üretici…)" value="' + h(st.q) + '"><button class="bd-b p" id="bd-go">Ara</button></div><div id="bd-list" class="bd-s"></div>';
       html += '<div class="bd-h">Yapay zekâ ile düzenle</div><div class="bd-s">Her kaydı okuyup doğru kategoriye taşır, başlığı temizler, Türkçe özet ve bölüm başlıkları yazar, bilgi kutusunu doldurur; FRC ile ilgisi olmayanları "Alakasız olabilir" diye işaretler (silmez). Seçili kategoriye ya da tümüne uygulanır.</div>' +
         '<div class="bd-row"><button class="bd-b p" id="bd-ai">✨ Düzenlenmemişleri düzenle</button><label class="bd-s" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="bd-aiforce"> Hepsini yeniden</label><button class="bd-b" id="bd-aistop" disabled>Durdur</button></div><div id="bd-ailog" class="bd-s"></div>' +
-        '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button></div>';
+        '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button><button class="bd-b" id="bd-aidone">✨ Düzenlenenleri göster</button></div>';
       html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
       html += '<div class="bd-h">Dosya yükle · yapay zekâ sıralasın</div><div class="bd-s">PDF, TXT, MD, CSV, JSON, HTML (Word için önce PDF olarak kaydet). Dosya parçalara bölünür; her parçayı yapay zekâ okuyup doğru kategoriye koyar, Türkçe özet ve makale yazar. Her parça 1 yapay zekâ kullanımıdır.</div>' +
         '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><div id="bd-flog" class="bd-s"></div>';
@@ -115,7 +115,8 @@
       };
       var aiStop = false;
       document.getElementById("bd-aistop").onclick = function () { aiStop = true; this.disabled = true; };
-      document.getElementById("bd-irr").onclick = function () { st.q = "Alakasız olabilir"; st.cat = ""; st.offset = 0; document.getElementById("bd-q").value = st.q; list(); };
+      document.getElementById("bd-aidone").onclick = function () { st.ai = st.ai ? 0 : 1; st.offset = 0; this.textContent = st.ai ? "✕ Tüm kayıtlar" : "✨ Düzenlenenleri göster"; list(); document.getElementById("bd-list").scrollIntoView({ behavior: "smooth" }); };
+      document.getElementById("bd-irr").onclick = function () { st.ai = 0; st.q = "Alakasız olabilir"; st.cat = ""; st.offset = 0; document.getElementById("bd-q").value = st.q; list(); };
       document.getElementById("bd-ai").onclick = async function () {
         var b = this, lg = document.getElementById("bd-ailog"), force = document.getElementById("bd-aiforce").checked;
         if (force && !confirm("Daha önce düzenlenenler de yeniden düzenlensin mi? (" + (st.cat ? CATS[st.cat] : "tüm kategoriler") + ")")) return;
@@ -155,14 +156,14 @@
     var el = document.getElementById("bd-list"); if (!el) return;
     el.textContent = "Yükleniyor…";
     try {
-      var p = "kb/search?limit=50&offset=" + st.offset + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "");
+      var p = "kb/search?limit=50&offset=" + st.offset + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "") + (st.ai ? "&ai=1&sort=ai" : "");
       var j = await pub(p);
       if (!j.items.length) { el.innerHTML = 'Kayıt yok. <a href="/arastirma" target="_blank">Araştırmayı başlat</a> ya da yukarıdan link ekle.'; return; }
-      el.innerHTML = '<div class="bd-s">' + j.total + " kayıt · " + (st.offset + 1) + "–" + (st.offset + j.items.length) + "</div>" + j.items.map(function (it) {
+      el.innerHTML = '<div class="bd-s">' + (st.ai ? "✨ Yapay zekânın düzenledikleri (en yeni önce) · " : "") + j.total + " kayıt · " + (st.offset + 1) + "–" + (st.offset + j.items.length) + "</div>" + j.items.map(function (it) {
         var url = "/kaynaklar/" + it.category + "/" + encodeURIComponent(it.id);
         var meta = [CATS[it.category], it.vendor, it.year || (it.seasons || []).join(", "), it.date].filter(Boolean).join(" · ");
         return '<div class="bd-it">' + (it.photo ? '<img loading="lazy" src="' + h(it.photo) + '" alt="">' : '<div class="ph">🗂️</div>') +
-          '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a>" + (it.aiIrrelevant ? ' <span style="color:#e67e22">⚠ alakasız olabilir</span>' : it.aiAt ? " ✨" : "") + "<div>" + h(meta) + "</div><div>" + h(it.summary || "") + "</div></div>" +
+          '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a>" + (it.aiIrrelevant ? ' <span style="color:#e67e22">⚠ alakasız olabilir</span>' : it.aiAt ? " ✨" : "") + "<div>" + h(meta) + (st.ai && it.aiAt ? " · ✨ " + h(String(it.aiAt).slice(0, 16).replace("T", " ")) : "") + "</div><div>" + h(it.summary || "") + "</div></div>" +
           '<button class="bd-b" data-ai="' + h(it.category + "/" + it.id) + '" title="Yapay zekâ ile düzenle">✨</button><button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
       }).join("") + '<div class="bd-row">' + ((st.q || st.cat) ? '<button class="bd-b" id="bd-bulk" style="border-color:#c0392b;color:#e74c3c">Bu listedeki ' + j.total + ' kaydın hepsini sil</button>' : "") + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
       el.querySelectorAll("[data-del]").forEach(function (b) {
