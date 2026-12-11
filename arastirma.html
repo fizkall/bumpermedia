@@ -52,7 +52,8 @@ a{color:var(--acc)}
 
 <div class="card">
   <h2>Neleri araştırsın?</h2>
-  <label class="ck"><input type="checkbox" data-m="seasons" checked><div><b>Sezonlar ve kickoff'lar</b><div class="mu">1992'den bugüne her sezonun oyunu (Wikipedia)</div></div></label>
+  <label class="ck"><input type="checkbox" data-m="seasons" checked><div><b>Sezonlar ve kickoff'lar</b><div class="mu">1992'den bugüne her sezonun oyunu (Wikipedia)</div>
+    <label style="display:flex;gap:6px;margin-top:6px;font-size:.9em"><input type="checkbox" id="seasonDeep" checked> Ayrıntılı: her sezonun Wikipedia oyun makalesi + Game Manual'dan oyun özeti, saha ve puanlama (2019+)</label></div></label>
   <label class="ck"><input type="checkbox" data-m="events" checked><div><b>Yarışmalar ve off-season'lar</b><div class="mu">The Blue Alliance'tan seçilen yılların tüm etkinlikleri</div>
     <div class="row" style="margin-top:6px"><input type="number" id="yFrom" min="1992" max="2100"><input type="number" id="yTo" min="1992" max="2100"></div></div></label>
   <label class="ck"><input type="checkbox" data-m="parts" checked><div><b>Parçalar (fotoğraflı)</b><div class="mu">Üretici mağazalarından ürünler: fotoğraf, açıklama, parça no, fiyat ve metinde geçen sezonlar</div>
@@ -92,6 +93,7 @@ a{color:var(--acc)}
     <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">Şu kadar günden eskiyse yeniden araştır (0 = hiç)</span><input type="number" id="refreshDays" min="0" max="3650" value="0"></div></div></label>
   <label class="ck" style="border:0;padding:0 0 8px"><input type="checkbox" id="aiAfter" checked><div><b>Bitince yapay zekâ ile düzenle</b><div class="mu">Yeni kayıtları doğru kategoriye taşır, başlıkları temizler, Türkçe özet ve bölüm başlıkları yazar, alakasızları işaretler</div></div></label>
   <div class="row"><button class="pri" id="start">Araştırmayı başlat</button><button id="stop" disabled>Durdur</button></div>
+  <div class="row" style="margin-top:8px"><button id="aiAll">✨ Tüm kayıtları tek tek yapay zekâ ile düzenle</button></div>
   <div class="bar"><i id="prog"></i></div>
   <div class="mu" id="sum"></div>
   <div id="log" style="margin-top:8px"></div>
@@ -238,7 +240,65 @@ async function modSeasons() {
     extra: { game: g }, sources: [{ url: "https://en.wikipedia.org/wiki/FIRST_Robotics_Competition", title: "Wikipedia: FIRST Robotics Competition" }],
     links: [{ url: "https://www.thebluealliance.com/events/" + y, title: y + " etkinlikleri (TBA)" }, { url: "/kaynaklar/yarisma?sezon=" + y, title: y + " yarışmaları" }].filter((l) => /^https?:/.test(l.url)),
   }));
+  for (const it of items) {
+    const y = it.year, g = it.extra.game;
+    it.links = it.links.concat(seasonLinks(y, g));
+    it.facts = [{ k: "Sezon", v: String(y) }, { k: "Oyun", v: g }];
+  }
   await add(items); log(items.length + " sezon eklendi", "ok");
+  if (!$("seasonDeep").checked) return;
+  // Ayrintili: her sezonun Wikipedia oyun makalesi ve (varsa) Game Manual'daki oyun anlatimi
+  const ys = items.map((x) => x.year).sort((a, b) => b - a);
+  let n = 0;
+  for (const y of ys) {
+    if (STOP) break;
+    $("stage").textContent = "Sezon ayrıntısı: " + y;
+    try { const it = await seasonWiki(y, map[y]); if (it) { await add([it]); n++; } } catch (e) { log(y + " Wikipedia: " + e.message, "er"); }
+    if (y >= 2019 && !MANUAL_PROSE[y]) { try { await readManual(y); const si = seasonFromManual(y); if (si) { await add([si]); n++; } } catch (e) { /* eski sezonlarin HTML kilavuzu yok */ } }
+    await sleep(250);
+  }
+  log(n + " sezon ayrıntısı eklendi", "ok");
+}
+const MANUAL_PROSE = {};
+function seasonLinks(y, g) {
+  return [
+    { url: "https://www.thebluealliance.com/insights/" + y, title: y + " istatistikleri (TBA Insights)" },
+    { url: "https://www.firstinspires.org/resource-library/frc/game-and-season-info", title: "FIRST: oyun ve sezon belgeleri" },
+    { url: "https://firstfrc.blob.core.windows.net/frc" + y + "/Manual/HTML/" + y + "GameManual.htm", title: y + " Game Manual (HTML, 2019+)" },
+    { url: "https://www.youtube.com/results?search_query=" + encodeURIComponent("FRC " + y + " " + g + " game animation"), title: "Oyun tanıtım videosu (YouTube)" },
+    { url: "https://www.chiefdelphi.com/search?q=" + encodeURIComponent(g + " " + y), title: "Chief Delphi tartışmaları" },
+    { url: "https://www.statbotics.io/events?year=" + y, title: y + " EPA tablosu (Statbotics)" },
+  ];
+}
+// Sezonun Wikipedia oyun makalesi (ör. "Reefscape", "Crescendo (FIRST Robotics Competition)")
+async function seasonWiki(y, g) {
+  const key = foldTr(g).replace(/^first\s+/, "").replace(/[^a-z0-9 ]/g, "").trim();
+  for (const q of ['"' + g + '" FIRST Robotics Competition ' + y, g + " FRC game"]) {
+    const hits = await wikiSearch("en", q, 6);
+    const t = hits.find((h) => { const f = foldTr(h).replace(/[^a-z0-9 ()]/g, ""); return f.startsWith(key) || f.includes(key + " (first") || (f.includes(String(y)) && f.includes("first robotics competition") && !/^first robotics competition$/.test(f)); });
+    if (!t) continue;
+    const w = await readWikiRaw("en", t);
+    if (!w) continue;
+    return { category: "kickoff", id: "sezon-" + y, title: y + " – " + g, year: y, seasons: [y], summary: w.intro.slice(0, 2000), sections: w.sections, facts: [{ k: "Sezon", v: String(y) }, { k: "Oyun", v: g }].concat(w.facts), photos: w.photo ? [w.photo] : [], teams: teamsIn(w.all).slice(0, 40), tags: ["sezon", "kickoff", g, "Wikipedia"], url: w.url, sources: [{ url: w.url, title: "Wikipedia: " + w.title + " (CC BY-SA)" }] };
+  }
+  return null;
+}
+async function readWikiRaw(lang, title) {
+  const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=extracts|pageimages|info&explaintext=1&exsectionformat=wiki&piprop=original|thumbnail&pithumbsize=800&inprop=url&titles=" + encodeURIComponent(title));
+  const pg = j.query && j.query.pages && j.query.pages[0];
+  if (!pg || pg.missing) return null;
+  const W = wikiSections(pg.extract), facts = await wikiFacts(lang, pg.title).catch(() => []);
+  const ph = pg.original ? pg.original.source : pg.thumbnail ? pg.thumbnail.source : "";
+  return { title: pg.title, url: pg.fullurl, intro: W.intro, sections: W.sections, facts, photo: ph && !BAD_IMG.test(ph) ? ph : "", all: W.intro + "\n" + W.sections.map((x) => x.text).join("\n") };
+}
+// Game Manual'daki oyun anlatimindan (oyun ozeti, saha, puanlama, mac akisi) sezon kaydi
+function seasonFromManual(y) {
+  const m = MANUAL_PROSE[y]; if (!m) return null;
+  const want = /overview|game details|arena|field|scoring|match|game piece|\brobots?\b|tournament|kickoff|introduction|endgame|autonomous|teleop/i;
+  const sections = Object.entries(m.prose).filter(([k, v]) => want.test(k) && v.length).slice(0, 14).map(([k, v]) => ({ title: k, level: 1, text: v.join("\n\n").slice(0, 4000) }));
+  if (!sections.length) return null;
+  const g = SEASONS[y] || "";
+  return { category: "kickoff", id: "sezon-" + y, title: y + " – " + g, year: y, seasons: [y], sections, tags: ["sezon", "Game Manual", g], links: [{ url: m.url, title: y + " Game Manual" }], sources: [{ url: m.url, title: "FIRST Robotics Competition " + y + " Game Manual" }] };
 }
 
 // ---------- 2) Yarismalar ve off-season'lar (sunucu TBA'dan ceker) ----------
@@ -533,9 +593,11 @@ async function readManual(year) {
   const game = SEASONS[year] || "";
   const out = []; let sec = "", cur = null;
   const done = () => { if (cur) out.push(cur); cur = null; };
+  const prose = {}; // kural disi anlatim: oyun ozeti, saha, puanlama...
   for (const el of doc.body.querySelectorAll("h1, h2, h3, h4, p")) {
     const cls = el.className || "";
     if (/^H\d$/.test(el.tagName)) { done(); sec = clean(el).replace(/^[\d.]+\s*/, ""); continue; }
+    if (!cur && el.tagName === "P" && !/^RuleNumber/.test(cls) && sec) { const t = clean(el); if (t.length > 40) { const a = prose[sec] || (prose[sec] = []); if (a.join(" ").length < 3500) a.push(t); } }
     const m = /^RuleNumber-?(\w*)/.exec(cls);
     if (m) {
       const a = [...el.querySelectorAll("a[name]")].map((x) => x.getAttribute("name")).find((n) => /^[A-Z]{1,2}\d{3}$/.test(n));
@@ -557,6 +619,7 @@ async function readManual(year) {
     else done();
   }
   done();
+  MANUAL_PROSE[year] = { url, prose };
   return out.filter((x) => x.text || x.head).map((x) => {
     const link = url + "#" + x.id;
     const body = [x.text, ...x.more.map((t) => "• " + t)].join("\n\n");
@@ -575,7 +638,7 @@ async function modRules() {
   let n = 0;
   for (const y of years) {
     if (STOP) break;
-    try { const list = await readManual(y); for (let i = 0; i < list.length; i += 40) await add(list.slice(i, i + 40)); n += list.length; log(y + " kılavuzu: " + list.length + " kural", "ok"); }
+    try { const list = await readManual(y); for (let i = 0; i < list.length; i += 40) await add(list.slice(i, i + 40)); n += list.length; log(y + " kılavuzu: " + list.length + " kural", "ok"); const si = seasonFromManual(y); if (si) await add([si]); }
     catch (e) { log(y + " kılavuzu: " + e.message, "er"); }
   }
   log(n + " kural", "ok");
@@ -729,8 +792,8 @@ async function run() {
 }
 
 // ---------- Yapay zeka duzenlemesi (sunucuda) ----------
-async function aiTidy() {
-  if (!$("aiAfter").checked || STOP) return;
+async function aiTidy(always) {
+  if ((!always && !$("aiAfter").checked) || STOP) return;
   $("stage").textContent = "Yapay zekâ düzenliyor"; log("✨ Yapay zekâ kayıtları düzenliyor…", "ok");
   let tot = 0, moved = 0, irr = 0, idle = 0;
   while (!STOP) {
@@ -739,7 +802,7 @@ async function aiTidy() {
     $("nowUrl").textContent = "Düzenlenen " + tot + " · kalan " + j.left;
     (j.changes || []).slice(0, 3).forEach((c) => log("✨ " + c.title + ": " + CATS[c.from] + " → " + CATS[c.to]));
     if (!j.left) break;
-    if (!j.done) { if (j.lastError) log("Yapay zekâ: " + j.lastError, "er"); if (++idle >= 3 || /kota|429|beklemede/i.test(j.lastError || "")) { log("Yapay zekâ şimdilik duraklatıldı; kalanlar sonra düzenlenir (admin → Data)", "er"); break; } } else idle = 0;
+    if (!j.done) { if (j.lastError) log("Yapay zekâ: " + j.lastError, "er"); if (always) { if (++idle >= 30) break; log("Yapay zekâ kotası dolu olabilir; 60 sn bekleyip devam ediyor (kalan " + j.left + ")"); for (let w = 0; w < 60 && !STOP; w++) await sleep(1000); continue; } if (++idle >= 3 || /kota|429|beklemede/i.test(j.lastError || "")) { log("Yapay zekâ şimdilik duraklatıldı; kalanlar sonra düzenlenir (admin → Data)", "er"); break; } } else idle = 0;
   }
   log("✨ " + tot + " kayıt düzenlendi, " + moved + " tanesi doğru kategoriye taşındı" + (irr ? ", " + irr + " tanesi alakasız olabilir diye işaretlendi" : ""), "ok");
 }
@@ -747,13 +810,14 @@ async function aiTidy() {
 // ---------- Form ----------
 const DEF_STORES = ["https://www.andymark.com", "https://wcproducts.com", "https://www.revrobotics.com", "https://store.ctr-electronics.com", "https://www.thethriftybot.com", "https://www.swervedrivespecialties.com"];
 const DEF_FEEDS = ["https://www.chiefdelphi.com/latest.rss", "https://www.chiefdelphi.com/c/first/announcements/10.rss"];
-function saveForm() { ls.set("bmAiAfter", $("aiAfter").checked ? "1" : "0"); ls.set("bmSkipKnown", $("skipKnown").checked ? "1" : "0"); ls.set("bmRefreshDays", $("refreshDays").value); ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
+function saveForm() { ls.set("bmAiAfter", $("aiAfter").checked ? "1" : "0"); ls.set("bmSeasonDeep", $("seasonDeep").checked ? "1" : "0"); ls.set("bmSkipKnown", $("skipKnown").checked ? "1" : "0"); ls.set("bmRefreshDays", $("refreshDays").value); ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
 function loadForm() {
   const y = new Date().getFullYear();
   $("stores").value = ls.get("bmStores", DEF_STORES.join("\n"));
   $("feeds").value = ls.get("bmFeeds", DEF_FEEDS.join("\n"));
   $("maxWikiFrc").value = ls.get("bmMaxWikiFrc", "400");
   $("aiAfter").checked = ls.get("bmAiAfter", "1") === "1";
+  $("seasonDeep").checked = ls.get("bmSeasonDeep", "1") === "1";
   $("skipKnown").checked = ls.get("bmSkipKnown", "1") === "1"; $("refreshDays").value = ls.get("bmRefreshDays", "0");
   $("words").value = ls.get("bmWords", ""); $("maxWord").value = ls.get("bmMaxWord", "5");
   $("ruleYears").value = ls.get("bmRuleYears", [y, y - 1, y - 2].join(" "));
@@ -808,6 +872,15 @@ $("wordsNow").onclick = async (e) => {
   await aiTidy();
   $("start").disabled = false; $("stop").disabled = true;
   $("stage").textContent = STOP ? "Durduruldu" : "Bitti"; log("Bitti. Siteye eklenen: " + sent, "ok");
+};
+$("aiAll").onclick = async () => {
+  if (!key()) { log("Önce anahtarı gir", "er"); return; }
+  STOP = false; $("start").disabled = true; $("aiAll").disabled = true; $("stop").disabled = false;
+  $("live").classList.add("on"); $("live").scrollIntoView({ behavior: "smooth", block: "start" });
+  await aiTidy(true);
+  $("start").disabled = false; $("aiAll").disabled = false; $("stop").disabled = true;
+  $("stage").textContent = STOP ? "Durduruldu" : "Bitti";
+  if (window.BMNative && window.BMNative.done) try { window.BMNative.done("Yapay zekâ düzenlemesi bitti"); } catch (e) {}
 };
 $("start").onclick = run;
 $("stop").onclick = () => { STOP = true; log("Durduruluyor…"); };

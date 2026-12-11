@@ -74,6 +74,8 @@ function mergeItem(old, add) {
     else if (["tags", "teams"].includes(k)) o[k] = [...new Set([...(o[k] || []), ...v])];
     else if (["photos"].includes(k)) o[k] = [...new Set([...(o[k] || []), ...v])].slice(0, 30);
     else if (["links", "sources"].includes(k)) { const m = new Map((o[k] || []).map((l) => [l.url, l])); for (const l of v) m.set(l.url, Object.assign({}, m.get(l.url) || {}, l)); o[k] = [...m.values()].slice(0, 40); }
+    else if (k === "sections" && Array.isArray(v) && Array.isArray(o.sections)) { const m = new Map(o.sections.map((x) => [x.title, x])); for (const x of v) m.set(x.title, Object.assign({}, m.get(x.title) || {}, x)); o.sections = [...m.values()].slice(0, 80); }
+    else if (k === "facts" && Array.isArray(v) && Array.isArray(o.facts)) { const m = new Map(o.facts.map((x) => [x.k, x])); for (const x of v) m.set(x.k, x); o.facts = [...m.values()].slice(0, 60); }
     else if (k === "extra") o.extra = Object.assign({}, o.extra || {}, v);
     else if (k === "contact") o.contact = Object.assign({}, o.contact || {}, v, { social: Object.assign({}, (o.contact || {}).social || {}, v.social || {}) });
     else o[k] = v;
