@@ -98,12 +98,16 @@ async function putPhoto(cat, id, i, dataUrl) {
 // { items: [{ category, title, ... }] }  -> kategori basina oku-birlestir-yaz
 async function importItems(list, opts) {
   opts = opts || {};
-  const out = { ok: 0, skipped: 0, photos: 0, byCategory: {}, ids: [] };
+  const out = { ok: 0, skipped: 0, photos: 0, byCategory: {}, ids: [], refs: [] };
   const groups = new Map();
-  for (const r of (Array.isArray(list) ? list : []).slice(0, 500)) {
+  const src = (Array.isArray(list) ? list : []).slice(0, 500);
+  out.refs = src.map(() => null);
+  for (let k = 0; k < src.length; k++) {
+    const r = src[k];
     const cat = CATS[r && r.category] ? r.category : null;
     const c = cat && clean(r, cat);
     if (!c) { out.skipped++; continue; }
+    Object.defineProperty(c, "_k", { value: k, enumerable: false });
     if (!groups.has(cat)) groups.set(cat, []);
     groups.get(cat).push(c);
   }
@@ -124,7 +128,7 @@ async function importItems(list, opts) {
       const old = v.items[it.id];
       if (!old && Object.keys(v.items).length >= MAX_ITEMS) { out.skipped++; continue; }
       v.items[it.id] = Object.assign(mergeItem(old, it), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: opts.by || undefined });
-      out.ok++; out.byCategory[cat] = (out.byCategory[cat] || 0) + 1; out.ids.push(cat + "/" + it.id);
+      out.ok++; out.byCategory[cat] = (out.byCategory[cat] || 0) + 1; out.ids.push(cat + "/" + it.id); out.refs[it._k] = cat + "/" + it.id;
     }
     await writeCat(cat, v);
   }

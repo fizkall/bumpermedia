@@ -34,7 +34,7 @@ a{color:var(--acc)}
 #feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:52vh;overflow:auto}
 .it{background:var(--bg3);border:1px solid var(--br);border-radius:12px;overflow:hidden;font-size:12.5px;animation:f .4s}@keyframes f{from{opacity:0;transform:translateY(-6px)}}
 .it img{width:100%;height:90px;object-fit:contain;background:#fff;display:block}.it .ph{height:90px;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--bg2)}
-.it div{padding:6px 8px}.it .c{color:var(--acc);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}.it .t{color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.it .s{color:var(--tx2);font-size:11px}
+.it div{padding:6px 8px}.it .c{color:var(--acc);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}.it .t{color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.it .s{color:var(--tx2);font-size:11px}.it.live{border-color:#3fb950}.it.live .c::after{content:" ✓ sayfa";color:#3fb950}
 </style>
 </head>
 <body>
@@ -143,6 +143,7 @@ function show(it) {
   const meta = [it.vendor, (it.seasons || []).join(", ") || it.year, it.date].filter(Boolean).join(" · ");
   if (meta) b.append(Object.assign(document.createElement("div"), { className: "s", textContent: meta }));
   d.append(b);
+  Object.defineProperty(it, "_el", { value: d, enumerable: false, configurable: true }); d.title = "Siteye yükleniyor…";
   if (it.url) { d.style.cursor = "pointer"; d.onclick = () => window.open(it.url, "_blank"); }
   const f = $("feed"); f.prepend(d); while (f.children.length > 60) f.lastChild.remove();
 }
@@ -150,7 +151,9 @@ async function add(items) { items = items.filter(Boolean); items.forEach(show); 
 async function flush() {
   while (queue.length) {
     const part = queue.splice(0, 80);
-    try { const r = await server("import", { items: part }); sent += r.ok || 0; total += part.length; $("sum").textContent = "Siteye eklenen: " + sent; }
+    try { const r = await server("import", { items: part }); sent += r.ok || 0;
+      (r.refs || []).forEach((ref, i) => { const el = part[i] && part[i]._el; if (!el || !ref) return; const [c, id] = ref.split("/"); const u = "https://bumpermedia.online/kaynaklar/" + c + "/" + encodeURIComponent(id);
+        el.title = "Bumper Media sayfasını aç"; el.style.cursor = "pointer"; el.onclick = () => window.open(u, "_blank"); el.classList.add("live"); }); total += part.length; $("sum").textContent = "Siteye eklenen: " + sent; }
     catch (e) { log("Yükleme hatası: " + e.message, "er"); if (/Yetki/.test(e.message)) { STOP = true; throw e; } }
   }
 }

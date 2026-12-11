@@ -1,0 +1,102 @@
+/* Admin paneli > Data: FRC Kaynakları ve dünya arşivi verileri.
+   Okuma herkese açık /api/world/kb uçlarından; silme, link ve TBA içe aktarma /api/world-archive (yönetici Firebase oturumu) üzerinden. */
+(function () {
+  "use strict";
+  var CATS = { kural: "Kurallar", veri: "Veri kaynakları", yarisma: "Yarışmalar", offseason: "Off-season", kickoff: "Kickoff", parca: "Parçalar", proje: "Projeler", hibe: "Hibeler", kurulus: "Kuruluşlar", sirket: "Şirketler", olay: "Olaylar" };
+  var st = { cat: "", q: "", offset: 0 };
+  function h(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(m) { try { showToast(m); } catch (e) { alert(m); } }
+  async function admin(path, body) {
+    var u = firebase.auth().currentUser;
+    if (!u) throw new Error("Giriş yapmalısın");
+    var t = await u.getIdToken();
+    var r = await fetch("/api/world-archive/" + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+    return j;
+  }
+  async function pub(path) { var r = await fetch("/api/world/" + path, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
+  var CSS = "<style>.bd-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0 14px}.bd-c{border:1px solid var(--br2);border-radius:12px;padding:10px;background:var(--bg2);cursor:pointer}.bd-c b{display:block;font-size:20px}.bd-c span{font-size:12px;color:var(--tx2)}.bd-c.on{border-color:var(--gold)}" +
+    ".bd-row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.bd-row input,.bd-row select{flex:1;min-width:120px;padding:9px 10px;border-radius:10px;border:1px solid var(--br2);background:var(--bg2);color:var(--tx);font:inherit}" +
+    ".bd-b{padding:9px 14px;border-radius:10px;border:1px solid var(--br2);background:var(--bg2);color:var(--tx);font:inherit;cursor:pointer;text-decoration:none;display:inline-block}.bd-b.p{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}" +
+    ".bd-it{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--br2)}.bd-it img,.bd-it .ph{width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--bg3,#222);flex:none;display:flex;align-items:center;justify-content:center;font-size:20px}" +
+    ".bd-it .t{flex:1;min-width:0}.bd-it .t a{color:var(--tx);font-weight:600;text-decoration:none}.bd-it .t div{font-size:12px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd-s{font-size:12px;color:var(--tx3)}.bd-h{font-size:13px;font-weight:700;margin:16px 0 4px}</style>";
+
+  window.renderAdminData = async function () {
+    setMid(adminBackHeader("Data"), CSS + '<div id="bd" class="bd-s">Yükleniyor…</div>');
+    var box = document.getElementById("bd");
+    try {
+      var r = await Promise.all([pub("kb"), pub("status").catch(function () { return null; })]);
+      var kb = r[0], w = r[1], html = "";
+      if (w) html += '<div class="bd-h">Dünya takım arşivi</div><div class="bd-g">' +
+        '<div class="bd-c" onclick="window.open(\'/api/world/teams?format=csv\')"><b>' + (w.teamCount || 0) + '</b><span>Takım (CSV indir)</span></div>' +
+        '<div class="bd-c"><b>' + (w.activeTeams != null ? w.activeTeams : "–") + '</b><span>Aktif</span></div>' +
+        '<div class="bd-c"><b>' + (w.passiveTeams != null ? w.passiveTeams : "–") + '</b><span>Pasif</span></div>' +
+        '<div class="bd-c"><b>' + h(w.storage || "?") + '</b><span>Depo' + (w.lastError ? " · hata: " + h(w.lastError) : "") + '</span></div></div>';
+      html += '<div class="bd-h">FRC Kaynakları · ' + (kb.total || 0) + ' kayıt</div><div class="bd-s">Son güncelleme: ' + (kb.updatedAt ? new Date(kb.updatedAt).toLocaleString("tr-TR") : "—") + ' · <a href="/kaynaklar" target="_blank">Sitede aç</a></div><div class="bd-g">';
+      html += '<div class="bd-c' + (st.cat ? "" : " on") + '" data-c=""><b>' + (kb.total || 0) + '</b><span>Tümü</span></div>';
+      for (var c in CATS) html += '<div class="bd-c' + (st.cat === c ? " on" : "") + '" data-c="' + c + '"><b>' + ((kb.categories && kb.categories[c] && kb.categories[c].count) || 0) + "</b><span>" + CATS[c] + "</span></div>";
+      html += '</div><div class="bd-row"><input id="bd-q" placeholder="Ara (başlık, açıklama, üretici…)" value="' + h(st.q) + '"><button class="bd-b p" id="bd-go">Ara</button></div><div id="bd-list" class="bd-s"></div>';
+      html += '<div class="bd-h">Veri ekle</div><div class="bd-row"><a class="bd-b p" href="/arastirma" target="_blank">Araştırma ekranını aç</a><a class="bd-b" href="/indir/bumper-arastirma.apk">Uygulamayı indir (APK)</a></div>' +
+        '<div class="bd-row"><input id="bd-year" type="number" placeholder="Sezon (ör. 2025)" value="' + new Date().getFullYear() + '"><button class="bd-b" id="bd-tba">TBA etkinliklerini çek</button></div>' +
+        '<div class="bd-h">Kaynak linkleri</div><div class="bd-s">Araştırma her çalıştığında bu linkler okunur ve sayfaya dönüşür.</div><div class="bd-row"><input id="bd-url" placeholder="https://…"><select id="bd-ucat"><option value="auto">Otomatik</option>' +
+        Object.keys(CATS).map(function (k) { return '<option value="' + k + '">' + CATS[k] + "</option>"; }).join("") + '</select><button class="bd-b p" id="bd-add">Ekle</button></div><div id="bd-src" class="bd-s">Yükleniyor…</div>';
+      box.className = ""; box.innerHTML = html;
+      box.querySelectorAll(".bd-c[data-c]").forEach(function (el) { el.onclick = function () { st.cat = el.getAttribute("data-c"); st.offset = 0; box.querySelectorAll(".bd-c[data-c]").forEach(function (x) { x.classList.toggle("on", x === el); }); list(); }; });
+      document.getElementById("bd-go").onclick = function () { st.q = document.getElementById("bd-q").value.trim(); st.offset = 0; list(); };
+      document.getElementById("bd-q").onkeydown = function (e) { if (e.key === "Enter") document.getElementById("bd-go").click(); };
+      document.getElementById("bd-tba").onclick = async function () {
+        var b = this; b.disabled = true; b.textContent = "Çekiliyor…";
+        try { var j = await admin("kb/tba-events", { year: +document.getElementById("bd-year").value }); toast("TBA: " + (j.events || 0) + " etkinlik (" + (j.offseason || 0) + " off-season) eklendi"); renderAdminData(); }
+        catch (e) { toast("Hata: " + e.message); b.disabled = false; b.textContent = "TBA etkinliklerini çek"; }
+      };
+      document.getElementById("bd-add").onclick = async function () {
+        var u = document.getElementById("bd-url").value.trim(); if (!/^https?:\/\//.test(u)) return toast("Geçerli bir link gir");
+        try { await admin("kb/sources", { add: [{ url: u, category: document.getElementById("bd-ucat").value }] }); document.getElementById("bd-url").value = ""; toast("Link eklendi"); sources(); } catch (e) { toast("Hata: " + e.message); }
+      };
+      list(); sources();
+    } catch (e) { box.textContent = "Yüklenemedi: " + e.message; }
+  };
+
+  async function list() {
+    var el = document.getElementById("bd-list"); if (!el) return;
+    el.textContent = "Yükleniyor…";
+    try {
+      var p = "kb/search?limit=50&offset=" + st.offset + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "");
+      var j = await pub(p);
+      if (!j.items.length) { el.innerHTML = 'Kayıt yok. <a href="/arastirma" target="_blank">Araştırmayı başlat</a> ya da yukarıdan link ekle.'; return; }
+      el.innerHTML = '<div class="bd-s">' + j.total + " kayıt · " + (st.offset + 1) + "–" + (st.offset + j.items.length) + "</div>" + j.items.map(function (it) {
+        var url = "/kaynaklar/" + it.category + "/" + encodeURIComponent(it.id);
+        var meta = [CATS[it.category], it.vendor, it.year || (it.seasons || []).join(", "), it.date].filter(Boolean).join(" · ");
+        return '<div class="bd-it">' + (it.photo ? '<img loading="lazy" src="' + h(it.photo) + '" alt="">' : '<div class="ph">🗂️</div>') +
+          '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a><div>" + h(meta) + "</div><div>" + h(it.summary || "") + "</div></div>" +
+          '<button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
+      }).join("") + '<div class="bd-row">' + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
+      el.querySelectorAll("[data-del]").forEach(function (b) {
+        b.onclick = async function () {
+          if (!confirm("Bu kayıt silinsin mi?")) return;
+          try { await admin("kb/delete", { ids: [b.getAttribute("data-del")] }); b.closest(".bd-it").remove(); toast("Silindi"); } catch (e) { toast("Hata: " + e.message); }
+        };
+      });
+      var pv = document.getElementById("bd-prev"), nx = document.getElementById("bd-next");
+      if (pv) pv.onclick = function () { st.offset = Math.max(0, st.offset - 50); list(); };
+      if (nx) nx.onclick = function () { st.offset += 50; list(); };
+    } catch (e) { el.textContent = "Liste yüklenemedi: " + e.message; }
+  }
+
+  async function sources() {
+    var el = document.getElementById("bd-src"); if (!el) return;
+    try {
+      var j = await admin("kb/sources");
+      var L = j.list || [];
+      if (!L.length) { el.textContent = "Henüz link yok."; return; }
+      el.innerHTML = L.map(function (x) {
+        return '<div class="bd-it" style="padding:6px 0"><div class="t"><a href="' + h(x.url) + '" target="_blank" rel="noopener">' + h(x.url) + "</a><div>" + h(CATS[x.category] || "Otomatik") + "</div></div>" +
+          '<button class="bd-b" data-rm="' + h(x.url) + '">Sil</button></div>';
+      }).join("");
+      el.querySelectorAll("[data-rm]").forEach(function (b) {
+        b.onclick = async function () { try { await admin("kb/sources", { remove: [b.getAttribute("data-rm")] }); sources(); } catch (e) { toast("Hata: " + e.message); } };
+      });
+    } catch (e) { el.textContent = "Linkler alınamadı: " + e.message; }
+  }
+})();
