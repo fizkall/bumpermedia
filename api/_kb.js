@@ -246,12 +246,15 @@ async function all(cats) {
   for (const c of cats || Object.keys(CATS)) { const v = await readCat(c); for (const it of Object.values(v.items)) out.push(it); }
   return out;
 }
+const FAMOUS_RE = /^(?:(?:REV|CTRE|WCP|AndyMark|NI|Limelight)\s+)?(roboRIO|SystemCore|Kraken X\d+|Falcon 500|Minion|Talon (?:FX|FXS|SRX)|Victor SPX|CANcoder|Pigeon 2|CANivore|CANdle|CANrange|NEO(?: 550| Vortex| Brushless)?|SPARK (?:MAX|Flex)|Power Distribution Hub|Pneumatic Hub|Through Bore Encoder|MAXSwerve|MK4i|MK4n|MK5|Limelight|Vivid|VH-109|Radio Power Module)\b/i;
+function famousPart(it) { return it.category === "parca" && ((it.tags || []).includes("Ünlü parça") || FAMOUS_RE.test(it.title || "")) ? 1 : 0; }
 function brief(it) {
   const o = { id: it.id, category: it.category, title: it.title };
   for (const k of ["summary", "year", "seasons", "date", "endDate", "city", "country", "vendor", "partNumber", "price", "amount", "deadline", "url", "tags"]) if (it[k] != null) o[k] = k === "summary" ? String(it[k]).slice(0, 400) : it[k];
   if (it.summaryTr) o.summary = String(it.summaryTr).slice(0, 400);
   if (it.aiIrrelevant) o.aiIrrelevant = true;
   if (it.aiAt) o.aiAt = it.aiAt;
+  if (famousPart(it)) o.famous = true;
   if (it.photos && it.photos.length) o.photo = it.photos[0];
   if (it.logo && !it.aiIrrelevant) { o.logo = it.logo; if (!o.photo) o.photo = it.logo; }
   return o;
@@ -269,7 +272,9 @@ async function search(q) {
   if (q.team) { const n = parseInt(q.team, 10); list = list.filter((it) => (it.teams || []).includes(n)); }
   if (q.has === "photo") list = list.filter((it) => it.photos && it.photos.length);
   const sort = q.sort === "title" ? (a, b) => a.title.localeCompare(b.title, "tr") : q.sort === "date" ? (a, b) => String(b.date || b.year || "").localeCompare(String(a.date || a.year || "")) : (a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
-  list.sort(sort);
+  // Parcalarda: unlu parcalar (roboRIO, SystemCore, Kraken, NEO...) once, sonra fotografli olanlar
+  if (q.category === "parca" && !q.sort) list.sort((a, b) => (famousPart(b) - famousPart(a)) || ((b.photos && b.photos.length ? 1 : 0) - (a.photos && a.photos.length ? 1 : 0)) || sort(a, b));
+  else list.sort(sort);
   const limit = Math.min(200, Math.max(1, parseInt(q.limit, 10) || 50)), offset = Math.max(0, parseInt(q.offset, 10) || 0);
   return { total: list.length, offset, limit, hasMore: offset + limit < list.length, items: list.slice(offset, offset + limit).map(q.full ? (x) => x : brief), categories: Object.keys(CATS) };
 }
