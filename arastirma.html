@@ -61,6 +61,12 @@ a{color:var(--acc)}
     <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">En fazla proje</span><input type="number" id="maxProj" min="10" max="1000" value="300"></div></div></label>
   <label class="ck"><input type="checkbox" data-m="news" checked><div><b>Olaylar ve haberler</b><div class="mu">RSS akışları ve Chief Delphi</div><div class="row" style="margin-top:6px"><textarea id="feeds"></textarea></div></div></label>
   <label class="ck"><input type="checkbox" data-m="wiki" checked><div><b>Kuruluşlar, şirketler, veri kaynakları, hibeler, kurallar</b><div class="mu">Wikipedia makaleleri ve bilinen sitelerin tanıtım sayfaları</div></div></label>
+  <label class="ck"><input type="checkbox" data-m="rules" checked><div><b>Kurallar (oyun kılavuzu)</b><div class="mu">Resmî FRC Game Manual'ın her kuralı ayrı sayfa olur: G (oyun), R (robot), H, I, E kuralları, ihlal cezası ve açıklama kutuları</div>
+    <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">Sezonlar</span><input id="ruleYears" placeholder="2026 2025 2024"></div></div></label>
+  <label class="ck"><input type="checkbox" data-m="words"><div><b>Kelimeyle araştır</b><div class="mu">Yazdığın her kelime ya da konu için Wikipedia (TR + EN), GitHub ve Chief Delphi aranır, bulunanlar sayfa olur</div>
+    <div class="row" style="margin-top:6px"><textarea id="words" placeholder="Her satıra bir konu: swerve drive&#10;Fikret Yüksel Vakfı&#10;limelight"></textarea></div>
+    <div class="row"><span class="mu" style="flex:2">Konu başına en fazla sonuç</span><input type="number" id="maxWord" min="1" max="20" value="5"></div>
+    <div class="row"><button id="wordsNow" class="pri" type="button" style="flex:0;white-space:nowrap">Sadece bu kelimeleri araştır</button></div></div></label>
   <label class="ck"><input type="checkbox" data-m="links" checked><div><b>Eklediğin linkler</b><div class="mu">Aşağıdaki listedeki her sayfa okunur ve uygun kategoriye eklenir</div></div></label>
 </div>
 
@@ -120,7 +126,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let STOP = false, total = 0, sent = 0;
 function log(m, c) { const d = document.createElement("div"); if (c) d.className = c; d.textContent = new Date().toLocaleTimeString("tr") + "  " + m; $("log").prepend(d); }
 function prog(x) { const w = Math.round(Math.max(0, Math.min(1, x)) * 100) + "%"; $("prog").style.width = w; $("prog2").style.width = w; }
-const STAGE = { seasons: "Sezonlar ve kickoff'lar", events: "Yarışmalar ve off-season'lar", parts: "Parçalar", projects: "Projeler", news: "Olaylar ve haberler", wiki: "Kuruluşlar, şirketler, veriler", links: "Eklediğin linkler" };
+const STAGE = { seasons: "Sezonlar ve kickoff'lar", events: "Yarışmalar ve off-season'lar", parts: "Parçalar", projects: "Projeler", news: "Olaylar ve haberler", wiki: "Kuruluşlar, şirketler, veriler", links: "Eklediğin linkler", rules: "Kurallar (oyun kılavuzu)", words: "Kelime araştırması" };
 const key = () => ls.get("bmArchiveKey", "");
 async function server(path, body) {
   const r = await fetch(API + "/api/world-archive/kb/" + path, { method: body ? "POST" : "GET", headers: Object.assign({ Authorization: "Bearer " + key() }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
@@ -161,7 +167,7 @@ async function flush() {
 }
 
 // ---------- Yardimcilar ----------
-const SEASONS = { 1992: "Maize Craze", 1993: "Rug Rage", 1994: "Tower Power", 1995: "Ramp 'n Roll", 1996: "Hexagon Hysteria", 1997: "Toroid Terror", 1998: "Ladder Logic", 1999: "Double Trouble", 2000: "Co-Opertition FIRST", 2001: "Diabolical Dynamics", 2002: "Zone Zeal", 2003: "Stack Attack", 2004: "FIRST Frenzy: Raising the Bar", 2005: "Triple Play", 2006: "Aim High", 2007: "Rack 'n' Roll", 2008: "FIRST Overdrive", 2009: "Lunacy", 2010: "Breakaway", 2011: "LOGO Motion", 2012: "Rebound Rumble", 2013: "Ultimate Ascent", 2014: "Aerial Assist", 2015: "Recycle Rush", 2016: "FIRST Stronghold", 2017: "FIRST Steamworks", 2018: "FIRST Power Up", 2019: "Destination: Deep Space", 2020: "Infinite Recharge", 2021: "Infinite Recharge at Home", 2022: "Rapid React", 2023: "Charged Up", 2024: "Crescendo", 2025: "Reefscape" };
+const SEASONS = { 1992: "Maize Craze", 1993: "Rug Rage", 1994: "Tower Power", 1995: "Ramp 'n Roll", 1996: "Hexagon Hysteria", 1997: "Toroid Terror", 1998: "Ladder Logic", 1999: "Double Trouble", 2000: "Co-Opertition FIRST", 2001: "Diabolical Dynamics", 2002: "Zone Zeal", 2003: "Stack Attack", 2004: "FIRST Frenzy: Raising the Bar", 2005: "Triple Play", 2006: "Aim High", 2007: "Rack 'n' Roll", 2008: "FIRST Overdrive", 2009: "Lunacy", 2010: "Breakaway", 2011: "LOGO Motion", 2012: "Rebound Rumble", 2013: "Ultimate Ascent", 2014: "Aerial Assist", 2015: "Recycle Rush", 2016: "FIRST Stronghold", 2017: "FIRST Steamworks", 2018: "FIRST Power Up", 2019: "Destination: Deep Space", 2020: "Infinite Recharge", 2021: "Infinite Recharge at Home", 2022: "Rapid React", 2023: "Charged Up", 2024: "Crescendo", 2025: "Reefscape", 2026: "REBUILT" };
 const strip = (h) => { const d = new DOMParser().parseFromString("<div>" + String(h || "") + "</div>", "text/html"); return (d.body.textContent || "").replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").trim(); };
 const abs = (u, base) => { try { return new URL(u, base).href; } catch (e) { return ""; } };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
@@ -336,7 +342,7 @@ async function modNews() {
 // ---------- 6) Wikipedia ve bilinen siteler ----------
 const SEED = [
   ["kurulus", "en:FIRST_(organization)"], ["kurulus", "en:FIRST_Robotics_Competition"], ["kurulus", "en:FIRST_Tech_Challenge"], ["kurulus", "en:FIRST_Lego_League"],
-  ["kurulus", "en:Dean_Kamen"], ["kurulus", "en:Woodie_Flowers"], ["kurulus", "en:Chief_Delphi"], ["kurulus", "tr:FIRST_Robotics_Competition"],
+  ["kurulus", "en:Dean_Kamen"], ["kurulus", "en:Woodie_Flowers"], ["kurulus", "en:Chief_Delphi"], ["kurulus", "tr:FIRST_Robotics_Competition"], ["kurulus", "https://fyf.org.tr/hakkimizda/"], ["kurulus", "https://www.fikretyukselfoundation.org/"], ["kurulus", "https://frcturkiye.org/"], ["kurulus", "tr:Darüşşafaka"],
   ["sirket", "en:AndyMark"], ["sirket", "en:VEX_Robotics"], ["sirket", "en:National_Instruments"], ["sirket", "en:Gene_Haas"], ["sirket", "en:Qualcomm"], ["sirket", "en:Boeing"],
   ["veri", "https://www.thebluealliance.com"], ["veri", "https://frc-events.firstinspires.org"], ["veri", "https://docs.wpilib.org/en/stable/"],
   ["veri", "https://www.chiefdelphi.com"], ["veri", "https://frc-api-docs.firstinspires.org"],
@@ -455,8 +461,113 @@ async function modLinks(list) {
   return n;
 }
 
+
+// ---------- 8) Kurallar: resmi Game Manual (HTML surumu) ----------
+const RTYPE = { Game: "Oyun kuralı (G)", Robot: "Robot yapım kuralı (R)", Inspection: "Denetim kuralı (I)", Event: "Etkinlik kuralı (E)", Human: "İnsan/sürücü kuralı (H)", Championship: "Şampiyona kuralı (C)", T: "Turnuva kuralı (T)" };
+async function readManual(year) {
+  const url = "https://firstfrc.blob.core.windows.net/frc" + year + "/Manual/HTML/" + year + "GameManual.htm";
+  const r = await http(url);
+  if (r.status >= 400) throw new Error("HTTP " + r.status + " (bu sezonun HTML kılavuzu yok)");
+  const doc = new DOMParser().parseFromString(r.text, "text/html");
+  const clean = (e) => e.textContent.replace(/ /g, " ").replace(/\s+/g, " ").trim();
+  const game = SEASONS[year] || "";
+  const out = []; let sec = "", cur = null;
+  const done = () => { if (cur) out.push(cur); cur = null; };
+  for (const el of doc.body.querySelectorAll("h1, h2, h3, h4, p")) {
+    const cls = el.className || "";
+    if (/^H\d$/.test(el.tagName)) { done(); sec = clean(el).replace(/^[\d.]+\s*/, ""); continue; }
+    const m = /^RuleNumber-?(\w*)/.exec(cls);
+    if (m) {
+      const a = [...el.querySelectorAll("a[name]")].map((x) => x.getAttribute("name")).find((n) => /^[A-Z]{1,2}\d{3}$/.test(n));
+      const id = a || (clean(el).match(/^([A-Z]{1,2}\d{3})\b/) || [])[1];
+      if (!id) { if (cur && clean(el)) cur.more.push(clean(el)); continue; }
+      done();
+      const hl = el.querySelector("[class^=Headline]");
+      const head = hl ? clean(hl) : "";
+      const all = clean(el).replace(new RegExp("^" + id + "\\s*"), "");
+      const text = head && all.startsWith(head) ? all.slice(head.length).trim() : all;
+      const evergreen = /^\*/.test(head);
+      cur = { id, type: RTYPE[m[1] || "T"] || "Kural", head: head.replace(/^\*/, "").replace(/\.\s*$/, ""), text, sec, evergreen, viol: [], notes: [], more: [] };
+      continue;
+    }
+    if (!cur) continue;
+    if (/^Violation/.test(cls)) cur.viol.push(clean(el).replace(/^Violation:\s*/i, ""));
+    else if (/^BlueBox/.test(cls)) cur.notes.push(clean(el));
+    else if (/^Rule-/.test(cls) || /^MsoListParagraph/.test(cls)) cur.more.push(clean(el));
+    else done();
+  }
+  done();
+  return out.filter((x) => x.text || x.head).map((x) => {
+    const link = url + "#" + x.id;
+    const body = [x.text, ...x.more.map((t) => "• " + t)].join("\n\n");
+    const sections = [];
+    if (x.viol.length) sections.push({ title: "İhlal ve ceza", level: 1, text: x.viol.join("\n\n") });
+    if (x.notes.length) sections.push({ title: "Açıklama (mavi kutu)", level: 1, text: x.notes.join("\n\n") });
+    return { category: "kural", id: year + "-" + x.id.toLowerCase(), title: x.id + " – " + (x.head || x.text.slice(0, 80)) + " (" + year + ")",
+      summary: body.slice(0, 2000), body: body.length > 2000 ? body : "", sections, seasons: [year], year, url: link,
+      tags: ["Game Manual", x.type, x.evergreen ? "Kalıcı kural (evergreen)" : "Sezona özel"].concat(game ? [game] : []),
+      facts: [{ k: "Kural no", v: x.id }, { k: "Tür", v: x.type }, { k: "Bölüm", v: x.sec }, { k: "Sezon", v: year + (game ? " – " + game : "") }, { k: "Kapsam", v: x.evergreen ? "Her sezon geçerli (evergreen)" : "Bu sezona özel" }].concat(x.viol.length ? [{ k: "İhlal", v: x.viol[0].slice(0, 400) }] : []).filter((f) => f.v),
+      sources: [{ url: link, title: "FIRST Robotics Competition " + year + " Game Manual, " + x.id }] };
+  });
+}
+async function modRules() {
+  const years = [...new Set(($("ruleYears").value.match(/\b(19|20)\d{2}\b/g) || []).map(Number))];
+  let n = 0;
+  for (const y of years) {
+    if (STOP) break;
+    try { const list = await readManual(y); for (let i = 0; i < list.length; i += 40) await add(list.slice(i, i + 40)); n += list.length; log(y + " kılavuzu: " + list.length + " kural", "ok"); }
+    catch (e) { log(y + " kılavuzu: " + e.message, "er"); }
+  }
+  log(n + " kural", "ok");
+}
+
+// ---------- 9) Kelimeyle arastir ----------
+async function wikiSearch(lang, q, max) {
+  const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&list=search&format=json&formatversion=2&origin=*&srlimit=" + max + "&srsearch=" + encodeURIComponent(q));
+  return ((j.query && j.query.search) || []).map((x) => x.title);
+}
+async function modWords(list) {
+  const words = list || $("words").value.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const max = Math.min(20, Math.max(1, +$("maxWord").value || 5));
+  if (!words.length) { log("Kelime yok: kutuya her satıra bir konu yaz", "er"); return; }
+  for (const w of words) {
+    if (STOP) break;
+    $("stage").textContent = "Kelime: " + w;
+    let n = 0;
+    const tag = (it) => { if (it) { it.tags = [...new Set((it.tags || []).concat(["Arama: " + w]))]; } return it; };
+    // Wikipedia: once Turkce, sonra Ingilizce (FRC baglamiyla ve baglamsiz)
+    for (const lang of ["tr", "en"]) {
+      let titles = [];
+      try { titles = await wikiSearch(lang, w, max); } catch (e) { log(lang + " Wikipedia araması: " + e.message, "er"); }
+      for (const t of titles) {
+        if (STOP) break;
+        try { const it = await readWiki(lang + ":" + t, "kurulus"); if (it) { it.category = guessCat(it.url, it.title + " " + it.summary); await add([tag(it)]); n++; } } catch (e) { log(t + ": " + e.message, "er"); }
+        await sleep(200);
+      }
+    }
+    // GitHub
+    try {
+      const j = await getJson("https://api.github.com/search/repositories?q=" + encodeURIComponent(w + " frc") + "&sort=stars&order=desc&per_page=" + max, { headers: { Accept: "application/vnd.github+json" } });
+      const items = (j.items || []).map((r) => { const txt = [r.full_name, r.description, (r.topics || []).join(" ")].join(" ");
+        return tag({ category: "proje", id: "gh-" + r.full_name.replace("/", "-"), title: r.full_name, summary: r.description || "", url: r.html_url, tags: r.topics || [], teams: teamsIn(txt), seasons: seasonsIn(txt),
+          extra: { stars: r.stargazers_count, language: r.language || "" }, facts: [{ k: "Yıldız", v: String(r.stargazers_count) }, { k: "Dil", v: r.language || "" }, { k: "Son güncelleme", v: String(r.pushed_at || "").slice(0, 10) }].filter((f) => f.v),
+          photos: [r.owner.avatar_url], sources: [{ url: r.html_url, title: "GitHub: " + r.full_name }] }); });
+      await add(items); n += items.length;
+    } catch (e) { log("GitHub: " + e.message, "er"); }
+    // Chief Delphi konulari
+    try {
+      const j = await getJson("https://www.chiefdelphi.com/search.json?q=" + encodeURIComponent(w));
+      const items = (j.topics || []).slice(0, max).map((t) => { const url = "https://www.chiefdelphi.com/t/" + t.slug + "/" + t.id; const txt = t.title + " " + ((j.posts || []).find((p) => p.topic_id === t.id) || {}).blurb;
+        return tag({ category: guessCat(url, txt) === "kurulus" ? "olay" : guessCat(url, txt), id: "cd-" + t.id, title: t.title, summary: (((j.posts || []).find((p) => p.topic_id === t.id) || {}).blurb || "").slice(0, 900), url, date: String(t.created_at || "").slice(0, 10),
+          seasons: seasonsIn(txt), teams: teamsIn(txt), tags: (t.tags || []).map((x) => typeof x === "string" ? x : x.name).filter(Boolean).concat(["Chief Delphi"]), facts: [{ k: "Yanıt", v: String(t.posts_count || "") }, { k: "Beğeni", v: String(t.like_count || "") }].filter((f) => f.v),
+          sources: [{ url, title: "Chief Delphi: " + t.title }] }); });
+      await add(items); n += items.length;
+    } catch (e) { log("Chief Delphi: " + e.message, "er"); }
+    log("“" + w + "”: " + n + " kayıt", "ok");
+  }
+}
 // ---------- Calistir ----------
-const MODS = { seasons: modSeasons, events: modEvents, parts: modParts, projects: modProjects, news: modNews, wiki: modWiki, links: () => modLinks() };
+const MODS = { seasons: modSeasons, events: modEvents, parts: modParts, projects: modProjects, news: modNews, wiki: modWiki, links: () => modLinks(), rules: modRules, words: modWords };
 async function run() {
   if (!key()) { log("Önce anahtarı gir", "er"); return; }
   STOP = false; total = 0; sent = 0; queue = [];
@@ -481,11 +592,13 @@ async function run() {
 // ---------- Form ----------
 const DEF_STORES = ["https://www.andymark.com", "https://wcproducts.com", "https://www.revrobotics.com", "https://store.ctr-electronics.com", "https://www.thethriftybot.com", "https://www.swervedrivespecialties.com"];
 const DEF_FEEDS = ["https://www.chiefdelphi.com/latest.rss", "https://www.chiefdelphi.com/c/first/announcements/10.rss"];
-function saveForm() { ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
+function saveForm() { ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
 function loadForm() {
   const y = new Date().getFullYear();
   $("stores").value = ls.get("bmStores", DEF_STORES.join("\n"));
   $("feeds").value = ls.get("bmFeeds", DEF_FEEDS.join("\n"));
+  $("words").value = ls.get("bmWords", ""); $("maxWord").value = ls.get("bmMaxWord", "5");
+  $("ruleYears").value = ls.get("bmRuleYears", [y, y - 1, y - 2].join(" "));
   const yy = (ls.get("bmYears", "") || "").split("-");
   $("yFrom").value = +yy[0] || y - 1; $("yTo").value = +yy[1] || y;
   $("newCat").innerHTML = Object.entries(CATS).map(([k, v]) => '<option value="' + k + '">' + v + "</option>").join("");
@@ -525,6 +638,17 @@ $("readNow").onclick = async () => {
   STOP = false; sent = 0; queue = []; $("live").classList.add("on"); $("stage").textContent = "Linkler okunuyor";
   await modLinks(urls.map((u) => ({ url: u, category: $("newCat").value }))); await flush();
   log("Okundu: " + sent + " kayıt", "ok");
+};
+$("wordsNow").onclick = async (e) => {
+  e.preventDefault(); e.stopPropagation();
+  if (!key()) { log("Önce anahtarı gir", "er"); return; }
+  saveForm(); STOP = false; sent = 0; queue = [];
+  for (const k of Object.keys(COUNT)) delete COUNT[k]; $("feed").innerHTML = ""; $("cnt").innerHTML = "";
+  $("live").classList.add("on"); $("live").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("start").disabled = true; $("stop").disabled = false;
+  try { await modWords(); await flush(); } catch (err) { log("Kelime araştırması: " + err.message, "er"); }
+  $("start").disabled = false; $("stop").disabled = true;
+  $("stage").textContent = STOP ? "Durduruldu" : "Bitti"; log("Bitti. Siteye eklenen: " + sent, "ok");
 };
 $("start").onclick = run;
 $("stop").onclick = () => { STOP = true; log("Durduruluyor…"); };
