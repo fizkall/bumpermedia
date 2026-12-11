@@ -238,7 +238,7 @@ body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;backgr
 .chip{display:inline-block;border:1px solid var(--ln);border-radius:20px;padding:1px 9px;margin:2px;font-size:.82em}.info{float:right;width:300px;max-width:100%;margin:0 0 12px 16px;border:1px solid var(--ln);background:var(--card);padding:10px;font-size:.9em}.info img{width:100%;background:#fff}.info th{text-align:left;padding-right:8px;vertical-align:top}
 ol.refs{font-size:.9em}ol.refs li{margin:4px 0}form input{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);width:260px;max-width:100%}.gal{display:flex;flex-wrap:wrap;gap:8px}.gal img{height:140px;background:#fff;border-radius:6px}@media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
 <body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/takimlar">Takımlar</a></p>${body}
-<p class="mu" style="margin-top:30px">Bu sayfalar Bumper Media araştırma uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynak bağlantısı altında verilir.</p></main></body></html>`;
+<p class="mu" style="margin-top:30px">Bu sayfalar <a href="/indir/bumper-arastirma.apk">Bumper Araştırma</a> uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynakçası sayfanın altında verilir.</p></main></body></html>`;
 }
 // Kaynakca: numarali, site adi ve erisim tarihiyle (Vikipedi bicimine yakin)
 function kaynakca(it) {
