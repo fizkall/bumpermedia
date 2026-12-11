@@ -121,7 +121,7 @@ const CANON = [
   {
     cat: "kurulus", id: "fikret-yuksel-vakfi",
     ids: ["frcturkiye-org-fikretyukselvakfi", "fikretyukselfoundation-org-hakkimizda", "fyf-org-tr-hakkimizda", "fikretyukselfoundation-org-ana"],
-    url: /^https?:\/\/(www\.)?((fyf\.org\.tr|fikretyukselfoundation\.org)\/(hakkimizda\/?|about-us\/?)?|frcturkiye\.org\/fikretyukselvakfi\/?)$/i,
+    url: /^https?:\/\/(www\.)?((fyf\.org\.tr|fyev\.org|fikretyukselfoundation\.org)\/(hakkimizda\/?|about-us\/?)?|frcturkiye\.org\/fikretyukselvakfi\/?)$/i,
     seed: {
       title: "Fikret Yüksel Vakfı",
       summary: "Fikret Yüksel Vakfı (Fikret Yüksel Foundation, FYF), Darüşşafaka mezunu mühendis Fikret Yüksel'in 1998'de kurduğu eğitim vakfıdır. FIRST programlarının Türkiye'deki resmî yürütücüsüdür: FRC ve FTC takımlarını, Türkiye'deki regional yarışmaları, kickoff'ları, hibeleri ve gönüllü ağını yönetir.",
@@ -311,6 +311,19 @@ const CANON = [
     },
   },
 ];
+// Vakfin yonetim ve onur kurulu kisileri (fyev.org/hakkimizda)
+const FYEV = require("./_seeds_fyev");
+CANON.push(...FYEV.PEOPLE);
+{
+  const v = CANON.find((c) => c.id === "fikret-yuksel-vakfi").seed;
+  v.sections.push({ title: "Yönetim", level: 1, text: "Vakfın yönetim organları Mütevelli Heyeti, Yönetim Kurulu ve iş dünyası ile akademiden gönüllülerin yer aldığı Onur Kurulu'dur. Kişilerin ayrıntılı sayfaları Kişiler bölümündedir." }, ...FYEV.BOARD);
+  v.facts.push({ k: "Mütevelli Heyeti Başkanı", v: "Susan Burchard" }, { k: "Yönetim Kurulu Başkanı", v: "Alex Francis Burchard" }, { k: "Öğrenci", v: "5.750" }, { k: "Kadın katılım oranı", v: "%47" }, { k: "Web", v: "fyev.org, fyf.org.tr" });
+  v.links.unshift({ url: "https://www.fyev.org/", title: "fyev.org – Fikret Yüksel Eğitim Vakfı" });
+  v.sources.unshift(FYEV.SRC);
+  for (const c of FYEV.PEOPLE) v.links.push({ url: "https://bumpermedia.online/kaynaklar/kisi/" + c.id, title: c.seed.title + " – " + c.seed.facts[0].v });
+  v.url = "https://www.fyev.org/";
+  v.summary = v.summary.replace("FRC ve FTC takımlarını", "Vakıf, misyonunu öğrencilere ilham vererek eğitimlerine destek olmak, vizyonunu Türk gençliğini STEAM alanlarında 21. yüzyıla hazırlamak olarak tanımlar. FRC ve FTC takımlarını");
+}
 function canonFor(it) {
   if (!it) return null;
   for (const c of CANON) { if (c.cat === it.category && c.id === it.id) return null; if (c.ids.includes(it.id) || (c.url && it.url && c.url.test(it.url))) return c; }
