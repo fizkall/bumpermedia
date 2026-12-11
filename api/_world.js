@@ -216,6 +216,7 @@ function status(d) {
     countries: new Set(d.teams.map((t) => t.country).filter(Boolean)).size,
     trTeams: d.teams.filter((t) => t.tr).length,
     activeRule: "Aktif: " + ACTIVE_YEARS.join(" veya ") + " sezonunda katıldı; öncekiler pasif",
+    storage: S.backend(),
     activeTeams: d.activeKnown ? d.teams.filter((t) => t.status === "aktif").length : null,
     passiveTeams: d.activeKnown ? d.teams.filter((t) => t.status === "pasif").length : null,
     tbaUpdatedAt: d.tbaUpdatedAt, socialUpdatedAt: d.socialUpdatedAt, socialChecked: d.socialDone,

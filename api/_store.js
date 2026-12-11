@@ -6,31 +6,54 @@
 //   getRaw(name)                    -> { body: Buffer, type } | null   (R2 medya sunumu icin)
 //   del(names)                      -> void
 //   list({prefix, limit, cursor})   -> { blobs: [{ pathname, size, uploadedAt }], cursor, hasMore }
-// R2 degiskenleri: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+// R2 degiskenleri: R2_BUCKET + (R2_API_TOKEN | R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)
 "use strict";
 
 const env = () => process.env;
-const isR2 = () => !!(env().R2_ACCOUNT_ID && env().R2_ACCESS_KEY_ID && env().R2_SECRET_ACCESS_KEY && env().R2_BUCKET);
+// Ya hazir S3 anahtarlari (R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY + R2_ACCOUNT_ID) ya da tek bir
+// Cloudflare API token'i (R2_API_TOKEN): token'dan S3 anahtari turetilir
+// (Access Key ID = token id, Secret = token degerinin SHA-256'si), hesap id API'den bulunur.
+const hasKeys = () => !!(env().R2_ACCOUNT_ID && env().R2_ACCESS_KEY_ID && env().R2_SECRET_ACCESS_KEY);
+const isR2 = () => !!(env().R2_BUCKET && (hasKeys() || env().R2_API_TOKEN));
 const isBlob = () => !!env().BLOB_READ_WRITE_TOKEN;
 const backend = () => (isR2() ? "r2" : isBlob() ? "blob" : null);
 const enabled = () => !!backend();
 
 // ---------- R2 (S3 uyumlu API, AWS SigV4 imzali) ----------
-let CLIENT = null, CKEY = "";
-function r2() {
-  const k = env().R2_ACCOUNT_ID + "|" + env().R2_ACCESS_KEY_ID;
-  if (!CLIENT || CKEY !== k) {
-    const { AwsClient } = require("aws4fetch");
-    CLIENT = new AwsClient({ accessKeyId: env().R2_ACCESS_KEY_ID, secretAccessKey: env().R2_SECRET_ACCESS_KEY, service: "s3", region: "auto" });
-    CKEY = k;
+let CREDS = null, CKEY = "";
+async function cfApi(path, token) {
+  const r = await fetch("https://api.cloudflare.com/client/v4" + path, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(10000) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || !j.success) throw new Error("Cloudflare API " + r.status + " " + path.split("/")[1]);
+  return j.result;
+}
+async function creds() {
+  const e = env();
+  const k = [e.R2_ACCOUNT_ID, e.R2_ACCESS_KEY_ID, e.R2_API_TOKEN && e.R2_API_TOKEN.slice(-6)].join("|");
+  if (CREDS && CKEY === k) return CREDS;
+  let account = e.R2_ACCOUNT_ID, id = e.R2_ACCESS_KEY_ID, secret = e.R2_SECRET_ACCESS_KEY;
+  if (!(account && id && secret)) {
+    const t = e.R2_API_TOKEN;
+    if (!account) {
+      const accts = await cfApi("/accounts?per_page=5", t);
+      if (!accts || !accts.length) throw new Error("Cloudflare hesabi bulunamadi");
+      account = accts[0].id;
+    }
+    let v;
+    try { v = await cfApi("/accounts/" + account + "/tokens/verify", t); } catch (er) { v = await cfApi("/user/tokens/verify", t); }
+    id = v.id;
+    secret = require("crypto").createHash("sha256").update(t).digest("hex");
   }
-  return CLIENT;
+  const { AwsClient } = require("aws4fetch");
+  CREDS = { account, client: new AwsClient({ accessKeyId: id, secretAccessKey: secret, service: "s3", region: "auto" }) };
+  CKEY = k;
+  return CREDS;
 }
 const enc = (name) => String(name).split("/").map(encodeURIComponent).join("/");
-const r2url = (name, q) => "https://" + env().R2_ACCOUNT_ID + ".r2.cloudflarestorage.com/" + env().R2_BUCKET + (name != null ? "/" + enc(name) : "") + (q || "");
-async function r2fetch(url, init) {
-  const r = await r2().fetch(url, Object.assign({ signal: AbortSignal.timeout(15000) }, init || {}));
-  return r;
+const r2url = (name, q) => "/" + env().R2_BUCKET + (name != null ? "/" + enc(name) : "") + (q || "");
+async function r2fetch(path, init) {
+  const c = await creds();
+  return c.client.fetch("https://" + c.account + ".r2.cloudflarestorage.com" + path, Object.assign({ signal: AbortSignal.timeout(15000) }, init || {}));
 }
 const xmlAll = (x, tag) => [...String(x).matchAll(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">", "g"))].map((m) => m[1]);
 const xml1 = (x, tag) => xmlAll(x, tag)[0];
