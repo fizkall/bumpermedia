@@ -552,6 +552,19 @@ async function reclassPeople() {
 // Sayfa acilinca (takim sayfasi gibi): duzenlenmemis kayit o an yapay zeka ile duzeltilir ve kaydedilir
 const AI_TRY = new Map(), AI_IP = new Map();
 function ipLimited(ip, max) { const now = Date.now(), m = (AI_IP.get(ip) || []).filter((t) => now - t < 3600000); if (m.length >= max) return true; m.push(now); AI_IP.set(ip, m); return false; }
+// Yuklenen dosya parcasi: yapay zeka kategoriyi, basligi, Turkce ozeti ve makaleyi yazar; bir parca = bir AI cagrisi
+async function fileImport(o) {
+  o = o || {};
+  const name = str(o.name, 120).replace(/\.[a-z0-9]{1,5}$/i, "") || "dosya", text = str(o.text, 12000);
+  if (text.replace(/\s+/g, " ").length < 40) return { ok: 0, skipped: 1, reason: "metin çok kısa" };
+  const part = Math.max(1, parseInt(o.part, 10) || 1), total = Math.max(part, parseInt(o.total, 10) || 1);
+  const base = clean({ id: "dosya-" + name + (total > 1 ? "-" + part : ""), title: name + (total > 1 ? " (" + part + "/" + total + ")" : ""), body: text, tags: ["Yüklenen dosya"] }, "olay");
+  const x = await aiOne(base); const r = aiApply(x.it, x.j, x.provider);
+  const cat = r.cat, v = await readCat(cat, true), old = v.items[base.id];
+  v.items[base.id] = Object.assign(mergeItem(old, Object.assign(r.item, { category: cat })), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: "dosya" });
+  await writeCat(cat, v);
+  return { ok: 1, id: base.id, category: cat, title: r.item.title, irrelevant: !!r.item.aiIrrelevant };
+}
 async function aiFixOne(cat, id, ip) {
   const key = cat + "/" + id, last = AI_TRY.get(key);
   if (last && Date.now() - last < 600000) return null; // ayni kayit icin 10 dk icinde tekrar deneme yok
@@ -738,4 +751,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

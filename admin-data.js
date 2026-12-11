@@ -42,6 +42,8 @@
         '<div class="bd-row"><button class="bd-b p" id="bd-ai">✨ Düzenlenmemişleri düzenle</button><label class="bd-s" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="bd-aiforce"> Hepsini yeniden</label><button class="bd-b" id="bd-aistop" disabled>Durdur</button></div><div id="bd-ailog" class="bd-s"></div>' +
         '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button></div>';
       html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
+      html += '<div class="bd-h">Dosya yükle · yapay zekâ sıralasın</div><div class="bd-s">PDF, TXT, MD, CSV, JSON, HTML (Word için önce PDF olarak kaydet). Dosya parçalara bölünür; her parçayı yapay zekâ okuyup doğru kategoriye koyar, Türkçe özet ve makale yazar. Her parça 1 yapay zekâ kullanımıdır.</div>' +
+        '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><div id="bd-flog" class="bd-s"></div>';
       html += '<div class="bd-h">Veri ekle</div><div class="bd-row"><a class="bd-b p" href="/arastirma" target="_blank">Araştırma ekranını aç</a><a class="bd-b" href="/indir/bumper-arastirma.apk">Uygulamayı indir (APK)</a></div>' +
         '<div class="bd-row"><input id="bd-year" type="number" placeholder="Sezon (ör. 2025)" value="' + new Date().getFullYear() + '"><button class="bd-b" id="bd-tba">TBA etkinliklerini çek</button></div>' +
         '<div class="bd-h">Kaynak linkleri</div><div class="bd-s">Araştırma her çalıştığında bu linkler okunur ve sayfaya dönüşür.</div><div class="bd-row"><input id="bd-url" placeholder="https://…"><select id="bd-ucat"><option value="auto">Otomatik</option>' +
@@ -77,6 +79,39 @@
         try { for (var i = 0; i < 6; i++) { b.textContent = "Çekiliyor… (" + (i + 1) + ")"; var j = await admin("kb/team358", {}); lg.innerHTML = "Eklenen sezonlar: <b>" + (j.years.join(", ") || "-") + "</b> · kalan " + j.left + (j.errors.length ? " · hata: " + h(j.errors.join("; ")) : ""); if (!j.left || !j.years.length) break; } }
         catch (e) { lg.textContent = "Hata: " + e.message; }
         b.disabled = false; b.textContent = "📜 Sezon arşivini çek (Team 358)";
+      };
+      async function fileText(f) {
+        if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+          if (!window.pdfjsLib) await new Promise(function (ok, no) { var sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; sc.onload = ok; sc.onerror = function () { no(new Error("PDF okuyucu yüklenemedi")); }; document.head.appendChild(sc); });
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          var pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, out = [];
+          for (var i = 1; i <= Math.min(pdf.numPages, 300); i++) { var pg = await pdf.getPage(i); var tc = await pg.getTextContent(); out.push(tc.items.map(function (x) { return x.str; }).join(" ")); }
+          return out.join("\n\n");
+        }
+        var t = await f.text();
+        if (/\.html?$/i.test(f.name)) { var d = new DOMParser().parseFromString(t, "text/html"); d.querySelectorAll("script,style,nav,footer").forEach(function (e) { e.remove(); }); t = d.body ? d.body.innerText || d.body.textContent : t; }
+        return t;
+      }
+      function chunks(t, n) { var out = [], paras = t.replace(/\r/g, "").split(/\n\s*\n/), cur = ""; paras.forEach(function (p) { if ((cur + "\n\n" + p).length > n && cur) { out.push(cur); cur = ""; } while (p.length > n) { out.push(p.slice(0, n)); p = p.slice(n); } cur = cur ? cur + "\n\n" + p : p; }); if (cur.trim()) out.push(cur); return out; }
+      document.getElementById("bd-fgo").onclick = async function () {
+        var b = this, lg = document.getElementById("bd-flog"), fs = document.getElementById("bd-file").files;
+        if (!fs.length) { toast("Önce dosya seç"); return; }
+        b.disabled = true; var lines = [], ok = 0;
+        var say = function (m) { lines.unshift(m); lg.innerHTML = lines.slice(0, 40).map(h).join("<br>"); };
+        for (var k = 0; k < fs.length; k++) {
+          var f = fs[k];
+          try {
+            say(f.name + ": okunuyor…");
+            var parts = chunks(await fileText(f), 8000);
+            if (parts.length > 40 && !confirm(f.name + " " + parts.length + " parçaya bölündü (" + parts.length + " yapay zekâ kullanımı). Devam edilsin mi?")) { say(f.name + ": iptal edildi"); continue; }
+            for (var i = 0; i < parts.length; i++) {
+              b.textContent = f.name.slice(0, 20) + " " + (i + 1) + "/" + parts.length;
+              try { var j = await admin("kb/file", { name: f.name, text: parts[i], part: i + 1, total: parts.length }); if (j.ok) { ok++; say("✓ " + j.title + " → " + (CATS[j.category] || j.category) + (j.irrelevant ? " (alakasız olabilir)" : "")); } else say("– " + f.name + " parça " + (i + 1) + ": " + (j.reason || "atlandı")); }
+              catch (e) { say("✗ " + f.name + " parça " + (i + 1) + ": " + e.message); if (/kota|429|beklemede/i.test(e.message)) { i = parts.length; k = fs.length; } }
+            }
+          } catch (e) { say("✗ " + f.name + ": " + e.message); }
+        }
+        say("Bitti: " + ok + " kayıt eklendi"); b.disabled = false; b.textContent = "📄 Yükle ve sırala";
       };
       var aiStop = false;
       document.getElementById("bd-aistop").onclick = function () { aiStop = true; this.disabled = true; };
