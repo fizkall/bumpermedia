@@ -96,7 +96,8 @@ async function chat(body, opts) {
       continue;
     }
     const content = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-    if (r.ok && content) return { status: 200, json: Object.assign(j, { provider: step.name, model: j.model || step.model }) };
+    const calls = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.tool_calls;
+    if (r.ok && (content || (Array.isArray(calls) && calls.length))) return { status: 200, json: Object.assign(j, { provider: step.name, model: j.model || step.model }) };
     if (r.ok && !content) { last = { status: 502, json: { error: { message: step.name + ': boş cevap' } } }; continue; }
     last = { status: r.status, json: j };
     if (!shouldFallback(r.status)) return last; // 400 gibi istek hatasi: baska saglayicida da olur
