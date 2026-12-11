@@ -53,7 +53,7 @@ const enc = (name) => String(name).split("/").map(encodeURIComponent).join("/");
 const r2url = (name, q) => "/" + env().R2_BUCKET + (name != null ? "/" + enc(name) : "") + (q || "");
 async function r2fetch(path, init) {
   const c = await creds();
-  return c.client.fetch("https://" + c.account + ".r2.cloudflarestorage.com" + path, Object.assign({ signal: AbortSignal.timeout(15000) }, init || {}));
+  return c.client.fetch("https://" + c.account + (env().R2_JURISDICTION ? "." + env().R2_JURISDICTION : "") + ".r2.cloudflarestorage.com" + path, Object.assign({ signal: AbortSignal.timeout(15000) }, init || {}));
 }
 const xmlAll = (x, tag) => [...String(x).matchAll(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">", "g"))].map((m) => m[1]);
 const xml1 = (x, tag) => xmlAll(x, tag)[0];
