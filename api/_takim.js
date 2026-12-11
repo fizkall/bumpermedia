@@ -49,6 +49,12 @@ function page(t, w, kb) {
   const sec = [];
   const about = ai ? w.about : t.about;
   about && sec.push(["Hakkında", para(about)]);
+  // TBA gibi yarisma gecmisi: yil, etkinlik, odul
+  const H = kb && kb.hist;
+  if (H && H.length) {
+    const ys = [...new Set(H.map((e) => e.year))];
+    sec.push(["Yarışma geçmişi (" + H.length + ")", '<table class="ct"><thead><tr><th>Yıl</th><th>Etkinlik</th><th>Ödüller</th></tr></thead><tbody>' + H.map((e) => '<tr><td><a href="/kaynaklar/' + e.cat + "?sezon=" + e.year + '">' + e.year + '</a></td><td><a href="/kaynaklar/' + e.cat + "/tba-" + esc(e.key) + '">' + esc(e.name) + "</a>" + (e.place ? '<br><span class="mu">' + esc(e.place) + (e.date ? " · " + esc(e.date) : "") + "</span>" : "") + "</td><td>" + e.awards.map(esc).join("<br>") + "</td></tr>").join("") + '</tbody></table><p class="mu">' + ys.length + " sezon · kaynak: The Blue Alliance</p>"]);
+  }
   if (A.length) {
     const g = {};
     A.forEach((a) => (g[a.year] = g[a.year] || []).push(a));
@@ -100,6 +106,7 @@ h1{font:400 2rem/1.25 var(--ser);margin:0;border-bottom:1px solid var(--line);pa
 .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:3px}
 ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#wbd{margin-top:10px}.bg{border:1px solid var(--line);border-radius:2px;padding:0 6px;font-size:.8rem}
 .map{width:100%;height:320px;border:1px solid var(--line);border-radius:4px;background:var(--soft);z-index:0}.map.mini{height:170px;cursor:pointer}.ibm{border-top:1px solid var(--soft);padding-top:6px;margin-top:4px}.qb.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.leaflet-container{font:inherit}
+.ct{width:100%;border-collapse:collapse;font-size:.92rem}.ct th{text-align:left;border-bottom:2px solid var(--line);padding:6px}.ct td{padding:6px;border-top:1px solid var(--soft);vertical-align:top}.ct tr:nth-child(odd) td{background:var(--surf)}.ct td:first-child{width:56px}
 .ai{border-left:3px solid var(--acc);padding:2px 10px;font-size:.84rem;color:var(--mute);margin:8px 0}
 @media (max-width:820px){.wrap{grid-template-columns:1fr;gap:0}nav.toc{position:static;border:1px solid var(--soft);padding:10px 14px;margin-bottom:16px;background:var(--surf)}.ib{float:none;width:100%;margin:0 0 16px}}</style></head>
 <body><header><a href="/"><b>Bumper Media</b></a><a href="/#/osint/${n}">‹ Bumper OSINT'te aç</a><a href="/takimlar">Tüm takımlar</a><span class="mu">FRC takım ansiklopedisi</span></header>
@@ -150,8 +157,9 @@ module.exports = async function handler(req, res) {
     let w = null;
     try { w = await WK.wikiFor(t, { generate: !limited(ip, 20) }); } catch (e) { w = await WK.wikiFor(t, { generate: false }).catch(() => null); }
     res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
-    const L = await require("./_kb").linker().catch(() => null);
-    return res.status(200).send(page(t, w, { L }));
+    const KB = require("./_kb");
+    const [L, hist] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null)]);
+    return res.status(200).send(page(t, w, { L, hist }));
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");

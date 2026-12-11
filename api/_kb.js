@@ -203,6 +203,39 @@ async function tbaEvents(year, opts) {
   return { year: y, events: items.length, imported: ok, offseason: items.filter((x) => x.category === "offseason").length };
 }
 
+// ---- TBA gibi takvim/listeler: etkinligin takimlari, takimin yarisma gecmisi ----
+const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+const evCat = (t) => (t === 99 || t === 100 ? "offseason" : "yarisma");
+async function eventTeams(key) {
+  const T = require("./_tba");
+  const l = await withTimeout(T.tba("/event/" + key + "/teams/simple", 6 * 3600000).catch(() => null), 5000);
+  return Array.isArray(l) ? l.map((t) => ({ n: t.team_number, name: t.nickname || t.name || "", loc: [t.city, t.state_prov, t.country].filter(Boolean).join(", ") })).sort((a, b) => a.n - b.n) : null;
+}
+function eventTeamsHtml(list) {
+  if (!list) return '<p class="mu">Takım listesi şu an alınamadı (The Blue Alliance).</p>';
+  if (!list.length) return '<p class="mu">Bu etkinliğe henüz takım kaydı yok.</p>';
+  return `<div class="tt">${list.map((t) => `<a class="tr" href="/takim/${t.n}"><b>${t.n}</b><span>${esc(t.name)}</span><small>${esc(t.loc)}</small></a>`).join("")}</div>`;
+}
+async function teamHistory(n) {
+  const T = require("./_tba");
+  const [ev, aw] = await withTimeout(Promise.all([T.tba("/team/frc" + n + "/events/simple", 6 * 3600000).catch(() => null), T.tba("/team/frc" + n + "/awards", 6 * 3600000).catch(() => null)]), 5000) || [];
+  if (!Array.isArray(ev)) return null;
+  const A = {}; for (const a of aw || []) (A[a.event_key] = A[a.event_key] || []).push(a.name);
+  return ev.map((e) => ({ key: e.key, year: e.year, name: e.name, date: e.start_date, type: e.event_type, cat: evCat(e.event_type), place: [e.city, e.country].filter(Boolean).join(", "), awards: A[e.key] || [] }))
+    .sort((a, b) => b.year - a.year || String(b.date).localeCompare(String(a.date)));
+}
+async function eventItemFromTba(key) {
+  const T = require("./_tba");
+  const e = await withTimeout(T.tba("/event/" + key, 6 * 3600000).catch(() => null), 5000);
+  if (!e || !e.key) return null;
+  const y = e.year;
+  return { id: "tba-" + e.key, category: evCat(e.event_type), title: (e.name || e.key) + (String(e.name || "").includes(String(y)) ? "" : " " + y), year: y, seasons: [y], date: e.start_date, endDate: e.end_date, city: e.city, country: e.country,
+    location: [e.location_name, e.address].filter(Boolean).join(", "), summary: [ETYPE[e.event_type] || "Etkinlik", e.district && e.district.display_name ? e.district.display_name + " bölgesi" : "", e.week != null ? "Hafta " + (e.week + 1) : "", [e.city, e.country].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
+    url: e.website || "https://www.thebluealliance.com/event/" + e.key, tags: [ETYPE[e.event_type] || "", e.district ? e.district.abbreviation : "", "TBA"].filter(Boolean),
+    links: [{ url: "https://www.thebluealliance.com/event/" + e.key, title: "The Blue Alliance" }], sources: [{ url: "https://www.thebluealliance.com/event/" + e.key, title: "The Blue Alliance: " + (e.name || e.key) }],
+    extra: { eventKey: e.key, eventCode: e.event_code, eventType: e.event_type, week: e.week == null ? -1 : e.week + 1 } };
+}
+
 // ---- Okuma / arama ----
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
 const hay = (it) => fold([it.title, it.summary, it.summaryTr, it.vendor, it.partNumber, it.city, it.country, (it.tags || []).join(" ")].join(" "));
@@ -432,6 +465,7 @@ body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;backgr
 ol.refs{font-size:.9em}ol.refs li{margin:4px 0}form input{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);width:260px;max-width:100%}.gal{display:flex;flex-wrap:wrap;gap:8px}.gal img{height:140px;background:#fff;border-radius:6px}.info .ib{font-weight:700;text-align:center;padding:4px;background:var(--ln);margin:-10px -10px 8px}.info table{width:100%;border-collapse:collapse}.info tr{border-top:1px solid var(--ln)}.info th,.info td{padding:5px 4px}
 details.sec{border-bottom:1px solid var(--ln);clear:none}details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::before{content:"›";display:inline-block;font-size:1.4em;color:var(--mu);transition:transform .15s;width:14px}details.sec[open]>summary::before{transform:rotate(90deg)}details.sec>summary h2,details.sec>summary h3{border:0;margin:12px 0}details.sec details.sec{margin-left:14px;border-bottom:0}
 .toc{display:inline-block;border:1px solid var(--ln);background:var(--card);padding:8px 14px;margin:10px 0;font-size:.92em}.toc ol{margin:4px 0;padding-left:20px}.rt{width:100%;border-collapse:collapse;font-size:.88em}.rt th{text-align:left;width:150px;vertical-align:top;padding:5px 8px 5px 0;color:var(--mu)}.rt td{padding:5px 0;word-break:break-word}.rt tr{border-top:1px solid var(--ln)}
+.tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));border-top:1px solid var(--ln)}.tt .tr{display:grid;grid-template-columns:62px 1fr;column-gap:8px;padding:7px 4px;border-bottom:1px solid var(--ln);color:var(--fg)}.tt .tr:hover{background:var(--card)}.tt .tr b{color:var(--a);grid-row:span 2}.tt .tr small{color:var(--mu)}
 @media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
 <body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/takimlar">Takımlar</a></p>${body}
 <p class="mu" style="margin-top:30px">Bu sayfalar <a href="/indir/bumper-arastirma.apk">Bumper Araştırma</a> uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynakçası sayfanın altında verilir.</p></main></body></html>`;
@@ -488,6 +522,10 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
     }
     // Kategorisi (yapay zeka ile) degismis kayit: yeni adresine yonlendir
     if (!it && id) { for (const c of Object.keys(CATS)) { if (c !== cat && (await get(c, String(id)))) { res.setHeader("Location", "/kaynaklar/" + c + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } } }
+    if (!it && /^tba-\d{4}[a-z0-9]+$/.test(String(id || ""))) {
+      const e = await eventItemFromTba(String(id).slice(4)).catch(() => null);
+      if (e) { await importItems([e], { by: "tba" }).catch(() => null); if (e.category !== cat) { res.setHeader("Location", "/kaynaklar/" + e.category + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } it = (await get(cat, String(id))) || e; SHORT = true; }
+    }
     if (!it) { code = 404; html = shell("Bulunamadı", "Kayıt bulunamadı", "/kaynaklar", `<h1>Kayıt bulunamadı</h1><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); }
     else {
       const ph = it.aiIrrelevant ? [] : (it.photos || []).map(imgSrc).filter(Boolean);
@@ -496,6 +534,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
         ["Yer", esc([it.location, it.city, it.country].filter(Boolean).join(", "))], ["Takımlar", (it.teams || []).slice(0, 30).map((n) => `<a href="/takim/${n}">${n}</a>`).join(", ")], ["Site", it.url ? `<a rel="nofollow noopener" href="${esc(it.url)}">${esc(it.url.replace(/^https?:\/\//, "").slice(0, 40))}</a>` : ""]].filter((r) => r[1])
         .concat((it.facts || []).map((f) => [esc(f.k), esc(f.v)]))
         .concat(contactRows(it.contact));
+      const evTeams = it.extra && it.extra.eventKey && /^\d{4}[a-z0-9]+$/.test(it.extra.eventKey) ? { list: await eventTeams(it.extra.eventKey) } : null;
       const L = await linker().catch(() => null), self = "/kaynaklar/" + cat + "/" + it.id, used = new Set();
       const paras = (t) => String(t || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 80).map((p) => /^•/.test(p) ? "<ul>" + p.split(/\n+/).map((l) => "<li>" + esc(l.replace(/^•\s*/, "")) + "</li>").join("") + "</ul>" : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
       const body = linkHtml(L, paras(it.body), { self, used });
@@ -514,7 +553,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
         `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div><table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
-${sum}${toc}${art ? "" : body}${secHtml}
+${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}
 ${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
 ${it.tags ? `<p>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>` : ""}
@@ -575,4 +614,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
