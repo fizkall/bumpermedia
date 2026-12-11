@@ -1,19 +1,13 @@
 // Bumper OSINT verisini index.html icinden cikarip /api/teams icin JSON dosyalarina yazar.
-// Kullanim: node scripts/build-osint-api-data.cjs   (index.html'deki OSINT verisi degisince yeniden calistir)
+// Kullanim: node scripts/build-osint-api-data.cjs   (osint-app.json'daki OSINT verisi degisince yeniden calistir)
 // Cikti: api/_data/osint-teams.json (takim bilgileri), api/_data/osint-logos.json (logolar, data URL)
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-
-// OSINT alt uygulamasi index.html'de JSON metni olarak duruyor.
-const tag = html.indexOf('id="osint-src-data"');
-if (tag < 0) throw new Error("osint-src-data bulunamadi");
-const start = html.indexOf(">", tag) + 1;
-const end = html.indexOf("</script>", start);
-const src = JSON.parse(html.slice(start, end).trim()).replace(/<@@/g, "<");
+// OSINT alt uygulamasi osint-app.json dosyasinda JSON metni olarak duruyor (sayfa acilisini hizlandirmak icin index.html disinda).
+const src = JSON.parse(fs.readFileSync(path.join(ROOT, "osint-app.json"), "utf8")).replace(/<@@/g, "<");
 
 // Kod calistirmadan, sadece veri literalini ayikla ve JSON5 benzeri nesneyi guvenli sekilde coz.
 function literal(re) {
