@@ -78,6 +78,7 @@ async function route(parts, q, opts) {
     if (!b) return [200, await KB.stats(), "public, max-age=120, s-maxage=300"];
     if (b === "storage" && !c) { const st = await KB.storageInfo(); return [200, { usedMB: st.usedMB, usedGB: st.usedGB, freeGB: st.freeGB, limitGB: st.limitGB, percent: st.percent, files: st.files, byFolder: st.byFolder, at: st.at }, "public, max-age=300, s-maxage=600"]; }
     if (b === "search") return [200, await KB.search(q), "public, max-age=120, s-maxage=300"];
+    if (b === "docs") return [200, await KB.docs(q), "public, max-age=300, s-maxage=900"];
     if (b === "event" && /^\d{4}[a-z0-9]{1,16}$/.test(c || "")) {
       const id = "tba-" + c; let ev = (await KB.get("yarisma", id)) || (await KB.get("offseason", id));
       if (!ev) ev = await KB.eventItemFromTba(c).catch(() => null);

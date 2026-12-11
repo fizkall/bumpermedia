@@ -602,7 +602,7 @@ details.sec{border-bottom:1px solid var(--ln);clear:none}details.sec>summary{lis
 .info .lg{text-align:center;padding:6px 0}.info .lg img{max-width:160px;max-height:110px;width:auto;object-fit:contain;background:#fff;border-radius:6px;padding:4px}.tt .tr img{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:6px;grid-row:span 2}.tt .tr.wl{grid-template-columns:40px 56px 1fr}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));border-top:1px solid var(--ln)}.tt .tr{display:grid;grid-template-columns:62px 1fr;column-gap:8px;padding:7px 4px;border-bottom:1px solid var(--ln);color:var(--fg)}.tt .tr:hover{background:var(--card)}.tt .tr b{color:var(--a);grid-row:span 2}.tt .tr small{color:var(--mu)}
 @media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
-<body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/takimlar">Takımlar</a></p>${body}
+<body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/kaynaklar/belgeler">Belgeler</a> · <a href="/takimlar">Takımlar</a></p>${body}
 <p class="mu" style="margin-top:30px">Bu sayfalar <a href="/indir/bumper-arastirma.apk">Bumper Araştırma</a> uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynakçası sayfanın altında verilir.</p></main></body></html>`;
 }
 // Kaynakca: numarali, site adi ve erisim tarihiyle (Vikipedi bicimine yakin)
@@ -629,17 +629,86 @@ function contactRows(c) {
   if (c.social && Object.keys(c.social).length) r.push(["Sosyal medya", Object.entries(c.social).map(([k, u]) => `<a rel="nofollow noopener" href="${esc(u)}">${esc(SOC[k] || k)}</a>`).join(" · ")]);
   return r;
 }
+
+// Belgeler ve kaynaklar: tum kayitlardaki baglanti/kaynaklari turune gore toplar (PDF, video, CAD, kod...)
+const DOC_TYPES = { pdf: "📄 PDF", belge: "📝 Belge / tablo", sunum: "📊 Sunum", arsiv: "🗜️ Arşiv (zip)", video: "🎬 Video", cad: "📐 CAD", kod: "💻 Kod", site: "🌐 Web sayfası" };
+function docType(u) {
+  const x = String(u).toLowerCase().split(/[?#]/)[0];
+  if (/\.pdf$/.test(x)) return "pdf";
+  if (/\.(ppt|pptx|key|odp)$/.test(x) || /docs\.google\.com\/presentation/.test(x)) return "sunum";
+  if (/\.(doc|docx|xls|xlsx|csv|odt|ods|rtf|txt)$/.test(x) || /docs\.google\.com\/(document|spreadsheets)/.test(x)) return "belge";
+  if (/\.(zip|rar|7z|tar|gz)$/.test(x)) return "arsiv";
+  if (/youtube\.com|youtu\.be|vimeo\.com|\.(mp4|wmv|mov|avi|webm)$/.test(x)) return "video";
+  if (/cad\.onshape\.com|grabcad\.com|\.(step|stp|stl|sldprt|sldasm|iges|igs|f3d)$/.test(x)) return "cad";
+  if (/github\.com|gitlab\.com|bitbucket\.org/.test(x)) return "kod";
+  return "site";
+}
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+let DOCS = null;
+async function docIndex() {
+  if (DOCS && Date.now() - DOCS.at < 5 * 60e3) return DOCS;
+  const map = new Map(), hosts = new Map();
+  for (const it of await all()) {
+    const ref = { category: it.category, id: it.id, title: it.title };
+    const year = it.year || (it.seasons && it.seasons[0]) || (it.date ? parseInt(String(it.date).slice(0, 4), 10) : null) || null;
+    const ls = [].concat(it.links || [], it.sources || [], it.url ? [{ url: it.url, title: it.title }] : []);
+    const seenHost = new Set();
+    for (const l of ls) {
+      if (!l || !l.url) continue;
+      const h = hostOf(l.url); if (!h) continue;
+      if (!seenHost.has(h)) { seenHost.add(h); hosts.set(h, (hosts.get(h) || 0) + 1); }
+      let d = map.get(l.url);
+      if (!d) { d = { url: l.url, title: l.title || "", type: docType(l.url), host: h, year, items: [] }; map.set(l.url, d); }
+      if (!d.title && l.title) d.title = l.title;
+      if (d.items.length < 5 && !d.items.some((r) => r.id === ref.id && r.category === ref.category)) d.items.push(ref);
+    }
+  }
+  const list = [...map.values()];
+  const counts = {}; for (const k of Object.keys(DOC_TYPES)) counts[k] = 0; for (const d of list) counts[d.type]++;
+  DOCS = { at: Date.now(), list, counts, hosts: [...hosts.entries()].sort((a, b) => b[1] - a[1]).map(([host, items]) => ({ host, items })) };
+  return DOCS;
+}
+async function docs(q) {
+  q = q || {};
+  const ix = await docIndex();
+  let list = ix.list;
+  const tur = String(q.tur || q.type || "");
+  if (DOC_TYPES[tur]) list = list.filter((d) => d.type === tur); else if (!q.site) list = list.filter((d) => d.type !== "site");
+  if (q.site) { const h = String(q.site).toLowerCase(); list = list.filter((d) => d.host === h || d.host.endsWith("." + h)); }
+  const y = parseInt(q.sezon || q.year, 10); if (y) list = list.filter((d) => d.year === y);
+  const words = fold(q.q).split(/\s+/).filter(Boolean).slice(0, 8);
+  if (words.length) list = list.filter((d) => { const t = fold(d.title + " " + d.url + " " + d.items.map((r) => r.title).join(" ")); return words.every((w) => t.includes(w)); });
+  list = list.slice().sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.title || a.url).localeCompare(String(b.title || b.url), "tr"));
+  const limit = Math.min(200, Math.max(1, parseInt(q.limit, 10) || 100)), offset = Math.max(0, parseInt(q.offset, 10) || 0);
+  return { total: list.length, offset, limit, hasMore: offset + limit < list.length, types: DOC_TYPES, counts: ix.counts, hosts: ix.hosts.slice(0, 80), items: list.slice(offset, offset + limit) };
+}
+async function docsPage(q) {
+  const r = await docs(Object.assign({}, q, { limit: 100 }));
+  const qs = (o) => { const p = Object.assign({ tur: q.tur, site: q.site, sezon: q.sezon, q: q.q }, o); const s = Object.entries(p).filter(([, v]) => v).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"); return "/kaynaklar/belgeler" + (s ? "?" + s : ""); };
+  const chips = `<p><a class="chip" href="${qs({ tur: "", site: "" })}"${!q.tur ? ' style="font-weight:700"' : ""}>Tüm belgeler</a>${Object.entries(DOC_TYPES).map(([k, t]) => `<a class="chip" href="${qs({ tur: k })}"${q.tur === k ? ' style="font-weight:700"' : ""}>${t} (${r.counts[k]})</a>`).join("")}</p>`;
+  const rows = r.items.map((d) => `<li><span class="chip">${esc(DOC_TYPES[d.type])}</span> <a rel="nofollow noopener" target="_blank" href="${esc(d.url)}"><b>${esc(d.title || d.url)}</b></a> <span class="mu">· ${esc(d.host)}${d.year ? " · " + d.year : ""}</span><br><span class="mu">Geçtiği kayıt: ${d.items.map((x) => `<a href="/kaynaklar/${x.category}/${esc(x.id)}">${esc(x.title)}</a>`).join(", ")}</span></li>`).join("");
+  const hosts = r.hosts.map((h) => `<a class="chip" href="${qs({ site: h.host, tur: "" })}">${esc(h.host)} <span class="mu">${h.items}</span></a>`).join("");
+  return shell("Belgeler ve kaynaklar – FRC Kaynakları", "FRC kılavuzları, PDF'ler, oyun animasyonları, CAD ve kod bağlantıları ile kaynak siteler tek yerde.", "/kaynaklar/belgeler",
+    `<h1>Belgeler ve kaynaklar</h1><p class="mu">Wiki kayıtlarındaki tüm belge ve bağlantılar türüne göre. Dosyalar kaynağından açılır, burada saklanmaz.</p>
+<form action="/kaynaklar/belgeler">${q.tur ? `<input type="hidden" name="tur" value="${esc(q.tur)}">` : ""}<input name="q" value="${esc(q.q || "")}" placeholder="Ara: manual, 2019, swerve, CAD…"></form>
+${chips}${q.site ? `<p>Site: <b>${esc(q.site)}</b> · <a href="${qs({ site: "" })}">kaldır</a></p>` : ""}
+<h2>${r.total} sonuç</h2><ol class="refs" start="${r.offset + 1}">${rows || '<p class="mu">Bu filtrede belge yok.</p>'}</ol>
+${r.offset ? `<a href="${qs({ offset: Math.max(0, r.offset - r.limit) })}">← Önceki</a> ` : ""}${r.hasMore ? `<a href="${qs({ offset: r.offset + r.limit })}">Sonraki →</a>` : ""}
+<h2>Kaynak siteler</h2><p class="mu">Kayıtların en çok dayandığı siteler (sayı = kaç kayıtta geçtiği). Tıklayınca o sitenin bağlantıları listelenir.</p><p>${hosts}</p>`);
+}
 async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
   let html, code = 200, SHORT = false;
-  if (!cat) {
+  if (cat === "belgeler" && !id) {
+    html = await docsPage(q);
+  } else if (!cat) {
     const st = await stats();
     const r = await search({ q: q.q, limit: 24 });
     html = shell("FRC Kaynakları", "FRC kuralları, yarışmalar, off-season'lar, kickoff'lar, robot parçaları, projeler, hibeler, kuruluşlar, şirketler ve olaylar.", "/kaynaklar",
       `<h1>FRC Kaynakları</h1><p class="mu">${st.total} kayıt${st.updatedAt ? " · son güncelleme " + esc(st.updatedAt.slice(0, 10)) : ""}</p>
 <form action="/kaynaklar"><input name="q" value="${esc(q.q || "")}" placeholder="Ara: swerve, 2024, REV, hibe…"></form>
-<h2>Kategoriler</h2><div class="grid">${Object.entries(CATS).map(([k, c]) => `<div class="card"><h3><a href="/kaynaklar/${k}">${esc(c.tr)}</a> <span class="mu">(${st.categories[k].count})</span></h3><div class="mu">${esc(c.d)}</div></div>`).join("")}</div>
+<h2>Kategoriler</h2><div class="grid"><div class="card"><h3><a href="/kaynaklar/belgeler">📄 Belgeler ve kaynaklar</a></h3><div class="mu">PDF kılavuzlar, oyun animasyonları, CAD, kod ve kaynak siteler</div></div>${Object.entries(CATS).map(([k, c]) => `<div class="card"><h3><a href="/kaynaklar/${k}">${esc(c.tr)}</a> <span class="mu">(${st.categories[k].count})</span></h3><div class="mu">${esc(c.d)}</div></div>`).join("")}</div>
 <h2>${q.q ? "Arama sonuçları (" + r.total + ")" : "Son eklenenler"}</h2><div class="grid">${r.items.map(card).join("") || '<p class="mu">Henüz kayıt yok.</p>'}</div>`);
   } else if (CATS[cat] && !id) {
     const r = await search({ category: cat, q: q.q, season: q.sezon, limit: 200, offset: q.offset, sort: ["yarisma", "offseason", "kickoff", "olay"].includes(cat) ? "date" : "title" });
@@ -747,9 +816,9 @@ function linkHtml(L, html, opts) {
 function forTeam(L, n) { return (L && L.items ? L.items : []).filter((it) => (it.teams || []).includes(n)).slice(0, 60); }
 
 async function sitemapUrls() {
-  const out = ["/kaynaklar", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
+  const out = ["/kaynaklar", "/kaynaklar/belgeler", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
   for (const it of await all()) out.push("/kaynaklar/" + it.category + "/" + it.id);
   return out;
 }
 
-module.exports = { fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
