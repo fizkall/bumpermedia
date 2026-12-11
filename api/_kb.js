@@ -1081,13 +1081,97 @@ async function editItem(key, patch, opts) {
   STORE_C = null; DOCS = null; TREV = null;
   return { ok: true, key: dest + "/" + id, page: "/kaynaklar/" + dest + "/" + encodeURIComponent(id), item: out };
 }
+
+// ---- Wiki gibi duzenleme: herkes oneri gonderir, yonetici onaylayinca yayina girer ----
+const SUG_KEY = "kb/suggestions.json";
+const SUG_FIELDS = ["title", "summary", "sections", "facts", "links", "sources", "photos", "tags", "year", "date", "endDate", "city", "country", "url", "vendor", "partNumber", "price"];
+async function readSug() { return (await S.getJson(SUG_KEY, { fresh: true }).catch(() => null)) || { list: [] }; }
+async function suggest(body, ip) {
+  body = body || {};
+  if (body.website) return { ok: true }; // bot tuzagi
+  if (ipLimited("sug|" + ip, 10)) throw Object.assign(new Error("Çok fazla öneri; bir saat sonra tekrar dene"), { code: 429 });
+  const isNew = !!body.isNew;
+  let cat = String(body.category || ""), id = "", old = null;
+  if (isNew) { if (!CATS[cat]) throw Object.assign(new Error("Kategori seç"), { code: 400 }); }
+  else {
+    [cat, id] = String(body.key || "").split("/");
+    old = CATS[cat] && id ? await get(cat, id) : null;
+    if (!old || !approved(old)) throw Object.assign(new Error("Sayfa bulunamadı"), { code: 404 });
+  }
+  const raw = body.patch || {}, patch = {};
+  for (const k of SUG_FIELDS) if (k in raw) patch[k] = raw[k];
+  const c = clean(Object.assign({}, old || {}, patch, { id: id || "oneri" }), cat);
+  if (!c) throw Object.assign(new Error("Başlık boş olamaz"), { code: 400 });
+  const diff = {}, before = {};
+  for (const k of Object.keys(patch)) { const nv = c[k] == null ? null : c[k], ov = old && old[k] != null ? old[k] : null; if (JSON.stringify(nv) !== JSON.stringify(ov)) { diff[k] = nv; before[k] = ov; } }
+  if (!Object.keys(diff).length) throw Object.assign(new Error("Değişiklik yok"), { code: 400 });
+  if (JSON.stringify(diff).length > 60000) throw Object.assign(new Error("Öneri çok uzun"), { code: 413 });
+  const v = await readSug();
+  if (v.list.filter((x) => x.status === "bekliyor").length >= 500) throw Object.assign(new Error("Öneri kuyruğu dolu, sonra tekrar dene"), { code: 503 });
+  const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const ipH = require("crypto").createHash("sha256").update(String(ip) + "|bm").digest("hex").slice(0, 12);
+  v.list.unshift({ sid, isNew, category: cat, key: isNew ? null : cat + "/" + id, title: c.title, patch: diff, before, note: str(body.note, 300), name: str(body.name, 60), ip: ipH, at: new Date().toISOString(), status: "bekliyor" });
+  v.list = v.list.slice(0, 1500);
+  await S.putJson(SUG_KEY, v);
+  return { ok: true, sid };
+}
+async function suggestions(status) { const v = await readSug(); return { list: v.list.filter((x) => !status || x.status === status).slice(0, 200), pending: v.list.filter((x) => x.status === "bekliyor").length }; }
+async function resolveSuggestion(sid, action, by) {
+  const v = await readSug();
+  const x = v.list.find((y) => y.sid === sid);
+  if (!x) throw Object.assign(new Error("Öneri bulunamadı"), { code: 404 });
+  if (x.status !== "bekliyor") throw Object.assign(new Error("Bu öneri zaten " + x.status), { code: 409 });
+  let r = null;
+  if (action === "uygula") {
+    const who = "öneri" + (x.name ? ": " + x.name : "") + " · onay: " + (by || "admin");
+    if (x.isNew) {
+      const imp = await importItems([Object.assign({ category: x.category }, x.patch)], { by: who });
+      const key = imp.ids && imp.ids[0];
+      if (!key) throw Object.assign(new Error("Sayfa oluşturulamadı"), { code: 400 });
+      await editItem(key, {}, { by: who }); await approveItems([key], true);
+      r = { key, page: "/kaynaklar/" + key };
+    } else r = await editItem(x.key, x.patch, { by: who });
+    x.status = "uygulandı";
+  } else x.status = "reddedildi";
+  x.resolvedAt = new Date().toISOString(); x.resolvedBy = String(by || "admin").slice(0, 80);
+  await S.putJson(SUG_KEY, v);
+  return { ok: true, status: x.status, page: r && r.page };
+}
+function editPage(q, it) {
+  const isNew = !it;
+  const fx = (a) => (a || []).map((f) => f.k + ": " + f.v).join("\n");
+  const lx = (a) => (a || []).map((l) => l.url + (l.title ? " | " + l.title : "")).join("\n");
+  const sx = (a) => (a || []).map((x) => (x.level === 2 ? "### " : "## ") + (x.titleTr || x.title) + "\n" + (x.text || "")).join("\n\n");
+  const V = it || {};
+  const F = [["title", "Başlık", "in", V.title], ["summary", "Özet (giriş paragrafı)", "ta", V.summaryTr || V.summary, 4], ["sections", "Bölümler – her bölüm \"## Başlık\" satırıyla başlar, altına metin yazılır (alt başlık: ###)", "ta", sx(V.sections), 16], ["facts", "Bilgi kutusu – her satır \"Anahtar: değer\"", "ta", fx(V.facts), 6], ["links", "Bağlantılar – her satır \"adres | başlık\"", "ta", lx(V.links), 4], ["sources", "Kaynaklar – her satır \"adres | başlık\" (bilginin nereden geldiği)", "ta", lx(V.sources), 4], ["photos", "Fotoğraflar – her satıra bir resim adresi", "ta", (V.photos || []).join("\n"), 3], ["tags", "Etiketler (virgülle)", "in", (V.tags || []).join(", ")], ["year", "Yıl", "in", V.year || ""], ["city", "Şehir", "in", V.city || ""], ["country", "Ülke", "in", V.country || ""], ["url", "Resmî site", "in", V.url || ""]];
+  const field = (f) => `<label for="f-${f[0]}"><b>${esc(f[1])}</b></label>${f[2] === "ta" ? `<textarea id="f-${f[0]}" rows="${f[4]}">${esc(f[3] || "")}</textarea>` : `<input id="f-${f[0]}" value="${esc(f[3] == null ? "" : f[3])}">`}`;
+  const css = `<style>.ed label{display:block;margin:14px 0 4px}.ed input,.ed textarea,.ed select{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}.ed textarea{font-family:ui-monospace,Menlo,monospace;font-size:.9em}.ed button{margin-top:16px;padding:10px 18px;border-radius:10px;border:0;background:var(--a);color:#fff;font:inherit;font-weight:700;cursor:pointer}.ed .hp{position:absolute;left:-9999px}</style>`;
+  const js = `<script>(function(){var $=function(i){return document.getElementById(i)};var V=${JSON.stringify(Object.fromEntries(F.map((f) => [f[0], f[3] == null ? "" : String(f[3])])))};
+function links(t){return t.split("\\n").map(function(l){var p=l.split("|");var u=p[0].trim();return u?{url:u,title:(p.slice(1).join("|")||"").trim()||undefined}:null}).filter(Boolean)}
+function facts(t){return t.split("\\n").map(function(l){var i=l.indexOf(":");return i>0?{k:l.slice(0,i).trim(),v:l.slice(i+1).trim()}:null}).filter(function(f){return f&&f.k&&f.v})}
+function secs(t){var o=[],c=null;t.split("\\n").forEach(function(l){var m=/^(#{2,3})\\s+(.+)$/.exec(l);if(m){c={title:m[2].trim(),level:m[1].length===3?2:1,text:""};o.push(c)}else if(c)c.text+=(c.text?"\\n":"")+l});o.forEach(function(x){x.text=x.text.trim()});return o.filter(function(x){return x.title&&x.text})}
+$("ed").onsubmit=async function(e){e.preventDefault();var p={};Object.keys(V).forEach(function(k){var r=$("f-"+k).value;if(r===V[k])return;var v;if(k==="links"||k==="sources")v=links(r);else if(k==="facts")v=facts(r);else if(k==="sections")v=secs(r);else if(k==="photos")v=r.split("\\n").map(function(x){return x.trim()}).filter(Boolean);else if(k==="tags")v=r.split(",").map(function(x){return x.trim()}).filter(Boolean);else v=r.trim();p[k]=v});
+var b=$("go"),m=$("msg");if(!Object.keys(p).length){m.textContent="Bir şey değiştirmedin.";return}b.disabled=true;m.textContent="Gönderiliyor…";
+try{var r=await fetch("/api/world/kb/suggest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:${JSON.stringify(it ? it.category + "/" + it.id : "")},isNew:${isNew},category:$("f-category")?$("f-category").value:undefined,patch:p,note:$("note").value,name:$("name").value,website:$("website").value})});var j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||("HTTP "+r.status));m.innerHTML="✅ Teşekkürler! Önerin yöneticiye iletildi; onaylanınca sayfada görünecek.";$("ed").reset()}catch(err){m.textContent="Gönderilemedi: "+err.message;b.disabled=false}}})();</script>`;
+  return shell((isNew ? "Yeni sayfa öner" : "Düzenle: " + it.title) + " – FRC Kaynakları", "FRC Kaynakları wiki'sine katkıda bulun", "/kaynaklar/duzenle",
+    `${css}<h1>${isNew ? "Yeni sayfa öner" : "Düzenle: " + esc(it.title)}</h1><p class="mu">FRC Kaynakları herkesin katkısına açık bir wiki. Değişikliğin yöneticiye öneri olarak gider; onaylanınca yayına girer. Lütfen bilginin kaynağını da yaz.${it ? ` · <a href="/kaynaklar/${it.category}/${esc(it.id)}">Sayfaya dön</a>` : ""}</p>
+<form id="ed" class="ed">${isNew ? `<label for="f-category"><b>Kategori</b></label><select id="f-category">${Object.entries(CATS).map(([k, c]) => `<option value="${k}"${q.kategori === k ? " selected" : ""}>${esc(c.tr)}</option>`).join("")}</select>` : ""}${F.map(field).join("")}
+<label for="note"><b>Değişiklik özeti</b> <span class="mu">(ne değiştirdin, neden?)</span></label><input id="note" maxlength="300"><label for="name"><b>Adın / takımın</b> <span class="mu">(isteğe bağlı)</span></label><input id="name" maxlength="60"><input id="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button id="go" type="submit">Öneriyi gönder</button> <span id="msg" class="mu"></span></form>${js}`);
+}
 async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
   let html, code = 200, SHORT = false;
   await applyCanon().catch(() => null);
   if (id && canonRedirect(id)) { res.setHeader("Location", canonRedirect(id)); res.setHeader("Cache-Control", "public, max-age=3600"); return res.status(301).end(); }
-  if (cat === "turkiye" && !id) {
+  if (cat === "duzenle" && !id) {
+    const k = String(q.k || "").split("/"); let it = null;
+    if (k[0] && k[1]) { it = CATS[k[0]] ? await get(k[0], k[1]) : null; if (!it || !approved(it)) it = undefined; }
+    if (it === undefined) { code = 404; html = shell("Bulunamadı", "Sayfa bulunamadı", "/kaynaklar", `<h1>Sayfa bulunamadı</h1><p><a href="/kaynaklar/duzenle">Yeni sayfa öner</a></p>`); }
+    else html = editPage(q, it);
+    res.setHeader("X-Robots-Tag", "noindex");
+  } else if (cat === "turkiye" && !id) {
     html = await trEventsPage();
   } else if (cat === "belgeler" && !id) {
     html = await docsPage(q);
@@ -1096,7 +1180,7 @@ async function page(req, res, parts) {
     const r = await search({ q: q.q, limit: 24 });
     html = shell("FRC Kaynakları", "FRC kuralları, yarışmalar, off-season'lar, kickoff'lar, robot parçaları, projeler, hibeler, kuruluşlar, şirketler ve olaylar.", "/kaynaklar",
       `<h1>FRC Kaynakları</h1><p class="mu">${st.total} kayıt${st.updatedAt ? " · son güncelleme " + esc(st.updatedAt.slice(0, 10)) : ""}</p>
-<form action="/kaynaklar"><input name="q" value="${esc(q.q || "")}" placeholder="Ara: swerve, 2024, REV, hibe…"></form>
+<form action="/kaynaklar"><input name="q" value="${esc(q.q || "")}" placeholder="Ara: swerve, 2024, REV, hibe…"></form><p><a href="/kaynaklar/duzenle" rel="nofollow">➕ Yeni sayfa öner</a> <span class="mu">· Herkes düzenleyebilir; değişiklikler onaylanınca yayına girer.</span></p>
 <h2>Kategoriler</h2><div class="grid"><div class="card"><h3><a href="/kaynaklar/turkiye">🇹🇷 Türkiye'deki yarışmalar</a></h3><div class="mu">Türkiye'de yapılan tüm FRC regional ve off-season'lar, yıl yıl</div></div><div class="card"><h3><a href="/kaynaklar/belgeler">📄 Belgeler ve kaynaklar</a></h3><div class="mu">PDF kılavuzlar, oyun animasyonları, CAD, kod ve kaynak siteler</div></div>${Object.entries(CATS).map(([k, c]) => `<div class="card"><h3><a href="/kaynaklar/${k}">${esc(c.tr)}</a> <span class="mu">(${st.categories[k].count})</span></h3><div class="mu">${esc(c.d)}</div></div>`).join("")}</div>
 <h2>${q.q ? "Arama sonuçları (" + r.total + ")" : "Son eklenenler"}</h2><div class="grid">${r.items.map(card).join("") || '<p class="mu">Henüz kayıt yok.</p>'}</div>`);
   } else if (CATS[cat] && !id) {
@@ -1150,7 +1234,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
         : k === "url" ? `<a rel="nofollow noopener" href="${esc(v)}">${esc(v)}</a>` : k === "extra" ? Object.entries(v).map(([a, b]) => esc(a) + ": " + esc(b)).join("<br>") : Array.isArray(v) ? esc(v.join(", ")) : k === "by" ? esc(String(v).replace(/^apikey:.*/, "API anahtarı").replace(/^[A-Za-z0-9]{20,}$/, "yönetici")) : esc(v);
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
-        `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
+        `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları · <a href="/kaynaklar/duzenle?k=${cat}/${encodeURIComponent(it.id)}" rel="nofollow">✏️ Düzenle</a></p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
 ${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}${trList ? `<details class="sec" id="etkinlikler" open><summary><h2>Düzenlediği yarışmalar ve off-season'lar</h2></summary>${trEventsHtml(trList)}<p><a href="/kaynaklar/turkiye">Ayrı sayfada aç →</a></p></details>` : ""}
 ${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
@@ -1212,4 +1296,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

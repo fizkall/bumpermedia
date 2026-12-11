@@ -133,7 +133,15 @@ async function route(parts, q, opts) {
 
 module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") { res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS"); return res.status(204).end(); }
-  if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Sadece GET" }, "no-store");
+  // Wiki: herkes degisiklik onerebilir; yonetici onaylayinca yayina girer
+  if (req.method === "POST" && String((req.query || {}).p || "") === "kb/suggest") {
+    const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
+    let body = req.body; if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = null; } }
+    if (!body || typeof body !== "object" || JSON.stringify(body).length > 120000) return send(res, 400, { error: "Geçersiz istek" }, "no-store");
+    try { return send(res, 200, await require("./_kb").suggest(body, ip), "no-store"); }
+    catch (e) { return send(res, e.code || 500, { error: String(e.message || e).slice(0, 200) }, "no-store"); }
+  }
+  if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Sadece GET (öneri: POST /api/world/kb/suggest)" }, "no-store");
   // Arama motoru sayfalari (Hobby 12 fonksiyon siniri: bu fonksiyon icinde)
   const pg = String((req.query || {}).p || "");
   if (pg === "sitemap") return require("./_seo").sitemap(req, res);

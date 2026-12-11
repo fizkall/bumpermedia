@@ -41,6 +41,7 @@
       html += '<div class="bd-h">Yapay zekâ ile düzenle</div><div class="bd-s">Her kaydı okuyup doğru kategoriye taşır, başlığı temizler, Türkçe özet ve bölüm başlıkları yazar, bilgi kutusunu doldurur; FRC ile ilgisi olmayanları "Alakasız olabilir" diye işaretler (silmez). Seçili kategoriye ya da tümüne uygulanır.</div>' +
         '<div class="bd-row"><button class="bd-b p" id="bd-ai">✨ Düzenlenmemişleri düzenle</button><label class="bd-s" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="bd-aiforce"> Hepsini yeniden</label><button class="bd-b" id="bd-aistop" disabled>Durdur</button></div><div id="bd-ailog" class="bd-s"></div>' +
         '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button><button class="bd-b" id="bd-aidone">✨ Düzenlenenleri göster</button><button class="bd-b" id="bd-pend">⏳ Onay bekleyenler</button></div>';
+      html += '<div class="bd-h">📝 Önerilen değişiklikler (wiki)</div><div class="bd-s">Ziyaretçiler sayfalardaki "✏️ Düzenle" ya da "Yeni sayfa öner" ile değişiklik önerir; sen uygulayınca yayına girer.</div><div id="bd-sug" class="bd-s">Yükleniyor…</div>';
       html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
       html += '<div class="bd-h">Dosya yükle · yapay zekâ sıralasın</div><div class="bd-s">PDF, TXT, MD, CSV, JSON, HTML (Word için önce PDF olarak kaydet). Dosya parçalara bölünür; her parçayı yapay zekâ okuyup doğru kategoriye koyar, Türkçe özet ve makale yazar. Her parça 1 yapay zekâ kullanımıdır.</div>' +
         '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><div id="bd-flog" class="bd-s"></div>';
@@ -114,6 +115,7 @@
         say("Bitti: " + ok + " kayıt eklendi"); b.disabled = false; b.textContent = "📄 Yükle ve sırala";
       };
       var aiStop = false;
+      sugList();
       document.getElementById("bd-aistop").onclick = function () { aiStop = true; this.disabled = true; };
       document.getElementById("bd-pend").onclick = function () { st.pend = st.pend ? 0 : 1; st.offset = 0; this.textContent = st.pend ? "✕ Tüm kayıtlar" : "⏳ Onay bekleyenler"; list(); document.getElementById("bd-list").scrollIntoView({ behavior: "smooth" }); };
       document.getElementById("bd-aidone").onclick = function () { st.ai = st.ai ? 0 : 1; st.offset = 0; this.textContent = st.ai ? "✕ Tüm kayıtlar" : "✨ Düzenlenenleri göster"; list(); document.getElementById("bd-list").scrollIntoView({ behavior: "smooth" }); };
@@ -200,6 +202,25 @@
       try { var r = await admin("kb/edit", { key: key, patch: patch }); toast("Kaydedildi"); close(); list(); if (confirm("Kaydedildi. Sayfayı açayım mı?")) window.open(r.page, "_blank"); }
       catch (e) { m.textContent = "Hata: " + e.message; b.disabled = false; }
     };
+  }
+  function fmtVal(v) {
+    if (v == null || v === "") return "<i>(boş)</i>";
+    if (Array.isArray(v)) return v.map(function (x) { return typeof x === "object" ? (x.k ? h(x.k) + ": " + h(x.v) : x.url ? h(x.url) + (x.title ? " | " + h(x.title) : "") : "<b>" + h(x.title) + "</b><br>" + h(x.text)) : h(x); }).join("<br>");
+    return h(v);
+  }
+  async function sugList() {
+    var el = document.getElementById("bd-sug"); if (!el) return;
+    try {
+      var j = await admin("kb/suggestions?status=bekliyor");
+      if (!j.list.length) { el.innerHTML = "Bekleyen öneri yok."; return; }
+      el.innerHTML = "<b>" + j.pending + "</b> öneri bekliyor" + j.list.map(function (x) {
+        var link = x.isNew ? "🆕 Yeni sayfa · " + h(x.category) : '<a href="/kaynaklar/' + h(x.key) + '" target="_blank">' + h(x.key) + "</a>";
+        return '<div style="border:1px solid var(--br2,#333);border-radius:10px;padding:10px;margin:8px 0"><b>' + h(x.title) + "</b> · " + link + "<br><small>" + h(x.name || "anonim") + " · " + new Date(x.at).toLocaleString("tr-TR") + (x.note ? " · “" + h(x.note) + "”" : "") + "</small>" +
+          Object.keys(x.patch).map(function (k) { return '<div style="margin-top:6px"><b>' + h(k) + '</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:.85em"><div style="background:rgba(231,76,60,.12);padding:6px;border-radius:6px;max-height:200px;overflow:auto">' + fmtVal(x.before && x.before[k]) + '</div><div style="background:rgba(46,204,113,.12);padding:6px;border-radius:6px;max-height:200px;overflow:auto">' + fmtVal(x.patch[k]) + "</div></div></div>"; }).join("") +
+          '<div class="bd-row"><button class="bd-b p" data-sa="' + h(x.sid) + '">✅ Uygula</button><button class="bd-b" data-sr="' + h(x.sid) + '">✕ Reddet</button></div></div>';
+      }).join("");
+      el.querySelectorAll("[data-sa],[data-sr]").forEach(function (b) { b.onclick = async function () { var ok = b.hasAttribute("data-sa"); b.disabled = true; try { var r = await admin("kb/suggest-resolve", { sid: b.getAttribute(ok ? "data-sa" : "data-sr"), action: ok ? "uygula" : "reddet" }); toast(ok ? "Uygulandı, sitede yayında" : "Reddedildi"); sugList(); if (ok) list(); } catch (e) { toast("Hata: " + e.message); b.disabled = false; } }; });
+    } catch (e) { el.textContent = "Öneriler alınamadı: " + e.message; }
   }
   async function list() {
     var el = document.getElementById("bd-list"); if (!el) return;
