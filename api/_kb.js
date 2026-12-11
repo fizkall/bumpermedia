@@ -314,6 +314,16 @@ const CANON = [
 // Vakfin yonetim ve onur kurulu kisileri (fyev.org/hakkimizda)
 const FYEV = require("./_seeds_fyev");
 CANON.push(...FYEV.PEOPLE);
+// FIRST yonetimi (firstinspires.org/about/leadership) + Dean Kamen, Woodie Flowers
+const FIRSTL = require("./_seeds_first");
+CANON.push(...FIRSTL.PEOPLE);
+{
+  const v = CANON.find((c) => c.id === "first").seed;
+  v.sections.push({ title: "Yönetim", level: 1, text: "FIRST'ü bir Yönetim Kurulu (Board of Directors) ve üst yönetim ekibi yönetir; Onursal Direktörler, Kıdemli Danışmanlar ve Yönetim Danışma Kurulu destek verir. Kişilerin sayfaları Kişiler bölümündedir." }, ...FIRSTL.BOARD);
+  v.facts.push({ k: "Yönetim Kurulu Başkanı", v: "Laurie Leshin" }, { k: "Geçici CEO", v: "Donald Bossi" });
+  v.sources.push(FIRSTL.SRC);
+  v.links.push({ url: "https://bumpermedia.online/kaynaklar/kisi/dean-kamen", title: "Kurucu: Dean Kamen" }, { url: "https://bumpermedia.online/kaynaklar/kisi/woodie-flowers", title: "Woodie Flowers" });
+}
 {
   const v = CANON.find((c) => c.id === "fikret-yuksel-vakfi").seed;
   v.sections.push({ title: "Yönetim", level: 1, text: "Vakfın yönetim organları Mütevelli Heyeti, Yönetim Kurulu ve iş dünyası ile akademiden gönüllülerin yer aldığı Onur Kurulu'dur. Kişilerin ayrıntılı sayfaları Kişiler bölümündedir." }, ...FYEV.BOARD);
@@ -341,6 +351,7 @@ async function applyCanon(force) {
     let t = tv.items[c.id], changed = false;
     if (!t || !t.canon) {
       const sd = clean(Object.assign({ id: c.id }, c.seed), c.cat), old = t || {};
+      if (c.soft && t) { const add = Object.assign({}, sd); delete add.title; if (old.summary) delete add.summary; t = mergeItem(old, add); } else
       t = Object.assign({}, old, sd);
       for (const k of ["sources", "links"]) { const mp = new Map((sd[k] || []).map((l) => [l.url, l])); for (const l of old[k] || []) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); }
       delete t.aiIrrelevant; t.addedAt = old.addedAt || new Date().toISOString(); t.aiAt = new Date().toISOString(); t.aiBy = "elle"; t.canon = true;
