@@ -61,6 +61,8 @@ a{color:var(--acc)}
     <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">En fazla proje</span><input type="number" id="maxProj" min="10" max="1000" value="300"></div></div></label>
   <label class="ck"><input type="checkbox" data-m="news" checked><div><b>Olaylar ve haberler</b><div class="mu">RSS akışları ve Chief Delphi</div><div class="row" style="margin-top:6px"><textarea id="feeds"></textarea></div></div></label>
   <label class="ck"><input type="checkbox" data-m="wiki" checked><div><b>Kuruluşlar, şirketler, veri kaynakları, hibeler, kurallar</b><div class="mu">Wikipedia makaleleri ve bilinen sitelerin tanıtım sayfaları</div></div></label>
+  <label class="ck"><input type="checkbox" data-m="wikifrc" checked><div><b>Wikipedia'daki tüm FRC sayfaları</b><div class="mu">FRC ve FIRST kategorilerindeki (alt kategorilerle) ve FRC sayfasına bağlantı veren tüm makaleler, TR + EN: tam metin, bilgi kutusu, fotoğraf</div>
+    <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">En fazla makale</span><input type="number" id="maxWikiFrc" min="10" max="2000" value="400"></div></div></label>
   <label class="ck"><input type="checkbox" data-m="rules" checked><div><b>Kurallar (oyun kılavuzu)</b><div class="mu">Resmî FRC Game Manual'ın her kuralı ayrı sayfa olur: G (oyun), R (robot), H, I, E kuralları, ihlal cezası ve açıklama kutuları</div>
     <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">Sezonlar</span><input id="ruleYears" placeholder="2026 2025 2024"></div></div></label>
   <label class="ck"><input type="checkbox" data-m="words"><div><b>Kelimeyle araştır</b><div class="mu">Yazdığın her kelime ya da konu için Wikipedia (TR + EN), GitHub ve Chief Delphi aranır, bulunanlar sayfa olur</div>
@@ -126,7 +128,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let STOP = false, total = 0, sent = 0;
 function log(m, c) { const d = document.createElement("div"); if (c) d.className = c; d.textContent = new Date().toLocaleTimeString("tr") + "  " + m; $("log").prepend(d); }
 function prog(x) { const w = Math.round(Math.max(0, Math.min(1, x)) * 100) + "%"; $("prog").style.width = w; $("prog2").style.width = w; }
-const STAGE = { seasons: "Sezonlar ve kickoff'lar", events: "Yarışmalar ve off-season'lar", parts: "Parçalar", projects: "Projeler", news: "Olaylar ve haberler", wiki: "Kuruluşlar, şirketler, veriler", links: "Eklediğin linkler", rules: "Kurallar (oyun kılavuzu)", words: "Kelime araştırması" };
+const STAGE = { seasons: "Sezonlar ve kickoff'lar", events: "Yarışmalar ve off-season'lar", parts: "Parçalar", projects: "Projeler", news: "Olaylar ve haberler", wiki: "Kuruluşlar, şirketler, veriler", links: "Eklediğin linkler", wikifrc: "Wikipedia'daki FRC sayfaları", rules: "Kurallar (oyun kılavuzu)", words: "Kelime araştırması" };
 const key = () => ls.get("bmArchiveKey", "");
 async function server(path, body) {
   const r = await fetch(API + "/api/world-archive/kb/" + path, { method: body ? "POST" : "GET", headers: Object.assign({ Authorization: "Bearer " + key() }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
@@ -575,8 +577,76 @@ async function modWords(list) {
     log("“" + w + "”: " + n + " kayıt" + (skipped ? ", " + skipped + " alakasız sonuç atlandı" : ""), "ok");
   }
 }
+
+// ---------- 10) Wikipedia'daki tum FRC sayfalari ----------
+const WCATS = { en: ["Category:FIRST Robotics Competition", "Category:FIRST (organization)", "Category:FIRST Robotics Competition teams", "Category:FIRST Robotics Competition games"], tr: ["Kategori:FIRST Robotics Competition", "Kategori:FIRST"] };
+const WLINK = { en: ["FIRST Robotics Competition", "FIRST (organization)"], tr: ["FIRST Robotics Competition"] };
+async function wikiList(lang, params, key) {
+  const out = []; let cont = {};
+  for (let i = 0; i < 10; i++) {
+    const q = Object.assign({ action: "query", format: "json", formatversion: "2", origin: "*" }, params, cont);
+    const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?" + new URLSearchParams(q));
+    out.push(...((j.query && j.query[key]) || []));
+    if (!j.continue) break; cont = j.continue;
+  }
+  return out;
+}
+function wikiCat(it) {
+  const t = it.title;
+  // "FIRST Robotics Competition" adi her makalede gectigi icin kategori tahmininden cikarilir
+  const tx = (it.title + " " + it.summary).toLowerCase().replace(/first robotics competition|first tech challenge|first lego league|robotics competition/g, " ");
+  if (Object.values(SEASONS).some((g) => g.toLowerCase() === t.toLowerCase().replace(/\s*\(.*\)$/, ""))) return "kickoff";
+  if (/\b(game|oyun)\b/.test(tx) && /\b(19|20)\d{2}\b/.test(tx) && /season|sezon/.test(tx)) return "kickoff";
+  if (/\b(robotics team|robot team|robotik takım|team \d{1,5}|frc team)\b/.test(tx)) return "kurulus";
+  if (/\b(championship|regional|district event|off-?season event|tournament|turnuva)\b/.test(tx)) return /off-?season/.test(tx) ? "offseason" : "yarisma";
+  if (/\b(grant|scholarship|burs|hibe)\b/.test(tx)) return "hibe";
+  if (/\b(company|inc\.|corporation|şirket|manufacturer|üretici)\b/.test(tx)) return "sirket";
+  if (/\b(software|library|framework|kütüphane|api)\b/.test(tx)) return "veri";
+  return "kurulus";
+}
+async function modWikiFrc() {
+  const max = Math.min(2000, Math.max(10, +$("maxWikiFrc").value || 400));
+  const found = new Map(); // "lang:title" -> kaynak
+  for (const lang of ["tr", "en"]) {
+    // Kategoriler (2 seviye alt kategori)
+    const seenCat = new Set(); let cats = WCATS[lang].slice();
+    for (let depth = 0; depth < 3 && cats.length && !STOP; depth++) {
+      const next = [];
+      for (const c of cats) {
+        if (seenCat.has(c)) continue; seenCat.add(c);
+        try {
+          const m = await wikiList(lang, { list: "categorymembers", cmtitle: c, cmlimit: "500", cmtype: "page|subcat" }, "categorymembers");
+          for (const x of m) { if (x.ns === 14) next.push(x.title); else if (x.ns === 0) found.set(lang + ":" + x.title, "kategori: " + c.replace(/^\w+:/, "")); }
+        } catch (e) { log(lang + " " + c + ": " + e.message, "er"); }
+      }
+      cats = next.filter((c) => !/stub|taslak|wikipedia|template|şablon/i.test(c)).slice(0, 40);
+    }
+    // FRC sayfasina baglanti veren makaleler
+    for (const t of WLINK[lang]) {
+      try { const b = await wikiList(lang, { list: "backlinks", bltitle: t, blnamespace: "0", bllimit: "500", blfilterredir: "nonredirects" }, "backlinks"); for (const x of b) if (!found.has(lang + ":" + x.title)) found.set(lang + ":" + x.title, "bağlantı: " + t); }
+      catch (e) { log(lang + " bağlantılar: " + e.message, "er"); }
+    }
+    log(lang.toUpperCase() + " Wikipedia: şu ana kadar " + found.size + " FRC makalesi bulundu", "ok");
+  }
+  // Once kategori uyeleri, sonra baglanti verenler
+  const list = [...found.entries()].sort((a, b) => (a[1].startsWith("kategori") ? 0 : 1) - (b[1].startsWith("kategori") ? 0 : 1)).slice(0, max);
+  let n = 0, i = 0;
+  for (const [spec, why] of list) {
+    if (STOP) break;
+    i++; if (i % 10 === 0) $("stage").textContent = "Wikipedia FRC: " + i + "/" + list.length;
+    try {
+      const it = await readWiki(spec, "kurulus");
+      if (!it) continue;
+      it.category = wikiCat(it);
+      it.tags = [...new Set((it.tags || []).concat(["Wikipedia FRC", why.startsWith("kategori") ? "FRC kategorisi" : "FRC'ye bağlantı veriyor"]))];
+      await add([it]); n++;
+    } catch (e) { log(spec + ": " + e.message, "er"); }
+    await sleep(150);
+  }
+  log(n + " Wikipedia FRC makalesi eklendi", "ok");
+}
 // ---------- Calistir ----------
-const MODS = { seasons: modSeasons, events: modEvents, parts: modParts, projects: modProjects, news: modNews, wiki: modWiki, links: () => modLinks(), rules: modRules, words: modWords };
+const MODS = { seasons: modSeasons, events: modEvents, parts: modParts, projects: modProjects, news: modNews, wiki: modWiki, links: () => modLinks(), rules: modRules, words: modWords, wikifrc: modWikiFrc };
 async function run() {
   if (!key()) { log("Önce anahtarı gir", "er"); return; }
   STOP = false; total = 0; sent = 0; queue = [];
@@ -601,11 +671,12 @@ async function run() {
 // ---------- Form ----------
 const DEF_STORES = ["https://www.andymark.com", "https://wcproducts.com", "https://www.revrobotics.com", "https://store.ctr-electronics.com", "https://www.thethriftybot.com", "https://www.swervedrivespecialties.com"];
 const DEF_FEEDS = ["https://www.chiefdelphi.com/latest.rss", "https://www.chiefdelphi.com/c/first/announcements/10.rss"];
-function saveForm() { ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
+function saveForm() { ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
 function loadForm() {
   const y = new Date().getFullYear();
   $("stores").value = ls.get("bmStores", DEF_STORES.join("\n"));
   $("feeds").value = ls.get("bmFeeds", DEF_FEEDS.join("\n"));
+  $("maxWikiFrc").value = ls.get("bmMaxWikiFrc", "400");
   $("words").value = ls.get("bmWords", ""); $("maxWord").value = ls.get("bmMaxWord", "5");
   $("ruleYears").value = ls.get("bmRuleYears", [y, y - 1, y - 2].join(" "));
   const yy = (ls.get("bmYears", "") || "").split("-");
