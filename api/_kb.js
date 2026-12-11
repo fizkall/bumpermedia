@@ -15,6 +15,7 @@ const CATS = {
   proje: { tr: "Projeler", one: "Proje", d: "Takımların açık kaynak kod, CAD ve teknik projeleri" },
   hibe: { tr: "Hibeler", one: "Hibe", d: "Takımlara verilen hibeler, burslar ve destek programları" },
   kurulus: { tr: "Kuruluşlar", one: "Kuruluş", d: "FIRST ve FRC ile ilgili vakıflar, dernekler, topluluklar" },
+  kisi: { tr: "Kişiler", one: "Kişi", d: "FIRST ve FRC dünyasından kişiler: kurucular, mentorlar, mühendisler, gönüllüler" },
   sirket: { tr: "Şirketler", one: "Şirket", d: "FRC parça üreticileri, sponsorlar ve tedarikçiler" },
   olay: { tr: "Olaylar ve haberler", one: "Olay", d: "FRC dünyasındaki duyurular, haberler ve önemli olaylar" },
 };
@@ -257,7 +258,7 @@ async function stats() {
 const AI_SYS = "Sen bir FRC (FIRST Robotics Competition) ansiklopedisi editörüsün. Sana otomatik toplanmış bir kayıt verilecek. " +
   "Yalnızca kayıtta yazanları kullan, bilgi uydurma. Yalnızca JSON döndür:\n" +
   "{\"relevant\":true/false (kayıt FRC, FIRST, robotik eğitimi, FRC parçası/şirketi/takımı/kişisi ile gerçekten ilgili mi),\n" +
-  "\"category\":\"kural|veri|yarisma|offseason|kickoff|parca|proje|hibe|kurulus|sirket|olay\",\n" +
+  "\"category\":\"kural|veri|yarisma|offseason|kickoff|parca|proje|hibe|kurulus|kisi|sirket|olay\",\n" +
   "\"title\":\"temiz başlık (site adı, 'Shop', '| Home' gibi ekler olmadan; özel adlar ve ürün adları çevrilmez)\",\n" +
   "\"summary_tr\":\"Türkçe 2-4 cümlelik ansiklopedik özet\",\n" +
   "\"section_titles\":[\"verilen her bölüm başlığının sırasıyla Türkçesi\"],\n" +
@@ -265,7 +266,7 @@ const AI_SYS = "Sen bir FRC (FIRST Robotics Competition) ansiklopedisi editörü
   "\"contact\":{\"email\":[],\"phone\":[],\"address\":\"\"} (yalnızca metinde/verilen iletişim verisinde açıkça yazan resmî iletişim bilgileri),\n" +
   "\"photo_ok\":[konuyla gerçekten ilgili fotoğrafların sıra numaraları (0'dan); logo, ikon, bayrak, reklam, alakasız kişi/yer fotoğrafı, süs görseli olanları ÇIKAR; hiçbiri uygun değilse []],\n" +
     "\"seasons\":[metinde FRC sezonu olarak geçen yıllar], \"teams\":[metinde geçen FRC takım numaraları], \"vendor\":\"parça ise üretici\", \"tags\":[\"en fazla 6 kısa Türkçe etiket\"]}\n" +
-  "Kategoriler: kural=oyun kuralları/kılavuz, veri=istatistik siteleri/API/yazılım kütüphaneleri, yarisma=resmî yarışma etkinliği, offseason=sezon dışı etkinlik, kickoff=sezon oyunu/kickoff, parca=satılan robot parçası, proje=açık kaynak kod/CAD projesi, hibe=hibe/burs/destek programı, kurulus=vakıf/dernek/takım/topluluk/kişi, sirket=şirket/sponsor/üretici, olay=haber/duyuru/forum konusu.";
+  "Kategoriler: kural=oyun kuralları/kılavuz, veri=istatistik siteleri/API/yazılım kütüphaneleri, yarisma=resmî yarışma etkinliği, offseason=sezon dışı etkinlik, kickoff=sezon oyunu/kickoff, parca=satılan robot parçası, proje=açık kaynak kod/CAD projesi, hibe=hibe/burs/destek programı, kurulus=vakıf/dernek/takım/topluluk/okul (kurum), kisi=gerçek bir insan (kurucu, mentor, mühendis, iş insanı, gönüllü; biyografi), sirket=şirket/sponsor/üretici, olay=haber/duyuru/forum konusu.";
 const AI_ARTICLE = "\nBu kayıt bir web sitesinden alındı; metinde menü, çerez uyarısı, iletişim formu, 'abone ol', telif satırı gibi site kalıntıları olabilir. " +
   "Ek olarak \"article\":[{\"title\":\"Türkçe bölüm başlığı\",\"text\":\"Türkçe ansiklopedik paragraflar\"}] alanını yaz: kaynaktaki bilgileri Wikipedia makalesi gibi, üçüncü şahıs ve tarafsız dille (\"biz\", \"vakfımız\" gibi ifadeler olmadan) yeniden düzenle; " +
   "site kalıntılarını, çerez/form/iletişim formu metinlerini at; yalnızca kaynakta geçen bilgileri kullan; 2-6 bölüm (örn. Tarihçe, Faaliyetler, FRC ile ilişkisi, Misyon ve vizyon). " +
@@ -370,6 +371,28 @@ async function aiBatch(opts) {
   for (const [c, v] of touched) await writeCat(c, v);
   out.left = Math.max(0, todo.length - out.done);
   return out;
+}
+// Kisileri kurumlardan ayir (yapay zekasiz, hizli): bilgi kutusunda dogum/olum, ozette "(born 1952)" / "(d. 1952)" / "(1949–2019)"
+const PERSON_FACT = /^(born|died|doğum|doğdu|ölüm|öldü|spouse|eş|children|çocuk(lar)?|alma mater|education|eğitim|occupation|occupations|meslek|nationality|uyruk)$/i;
+function looksPerson(it) {
+  const f = (it.facts || []).filter((x) => PERSON_FACT.test(String(x.k).trim())).length;
+  if (f >= 2 || (it.facts || []).some((x) => /^(born|doğum|died|ölüm)$/i.test(String(x.k).trim()))) return true;
+  const sm = String(it.summary || "").slice(0, 300);
+  if (/\((?:born|b\.|d\.|doğum|doğ\.)\s[^)]*\d{4}|\(\s*\d{4}\s*[–-]\s*\d{4}\s*\)|\(\d{1,2}\s\w+\s\d{4}\s*[–-]/i.test(sm)) return true;
+  // "X Y is an American engineer/inventor/founder..." / "Türk iş insanı, mühendis..."
+  return /^[^.]{3,80}?\b(is|was) (an?|the) ([A-Z][\w-]+ ){0,3}(engineer|inventor|entrepreneur|businessman|businesswoman|business ?person|founder|co-founder|philanthropist|professor|educator|scientist|physicist|author|writer|politician|executive|investor|mentor|teacher|designer|astronaut|ceo|president|chairman|racing driver|lecturer)\b/i.test(sm)
+    || /\b(türk|amerikalı)?\s*(iş insanı|işinsanı|iş adamı|mühendis|mucit|girişimci|hayırsever|akademisyen|bilim insanı|öğretmen|yazar|siyasetçi)(dir|dır|tir|tır)?[.,]/i.test(sm.slice(0, 200)) && /\(d\.|doğum|\d{4}\)/i.test(sm);
+
+}
+async function reclassPeople() {
+  const dst = await readCat("kisi", true); let moved = 0;
+  for (const c of ["kurulus", "sirket", "olay", "veri"]) {
+    const v = await readCat(c, true); let ch = false;
+    for (const [id, it] of Object.entries(v.items)) if (looksPerson(it)) { delete v.items[id]; dst.items[id] = Object.assign(dst.items[id] ? mergeItem(dst.items[id], it) : it, { category: "kisi" }); ch = true; moved++; }
+    if (ch) await writeCat(c, v);
+  }
+  if (moved) await writeCat("kisi", dst);
+  return { moved };
 }
 // Sayfa acilinca (takim sayfasi gibi): duzenlenmemis kayit o an yapay zeka ile duzeltilir ve kaydedilir
 const AI_TRY = new Map(), AI_IP = new Map();
@@ -550,4 +573,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

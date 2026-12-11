@@ -102,7 +102,7 @@ a{color:var(--acc)}
 "use strict";
 const $ = (id) => document.getElementById(id);
 const API = location.origin.includes("bumpermedia") || location.hostname === "localhost" ? "" : "https://bumpermedia.online";
-const CATS = { auto: "Otomatik", kural: "Kural", veri: "Veri", yarisma: "Yarışma", offseason: "Off-season", kickoff: "Kickoff / Sezon", parca: "Parça", proje: "Proje", hibe: "Hibe", kurulus: "Kuruluş", sirket: "Şirket", olay: "Olay / Haber" };
+const CATS = { auto: "Otomatik", kural: "Kural", veri: "Veri", yarisma: "Yarışma", offseason: "Off-season", kickoff: "Kickoff / Sezon", parca: "Parça", proje: "Proje", hibe: "Hibe", kurulus: "Kuruluş", kisi: "Kişi", sirket: "Şirket", olay: "Olay / Haber" };
 const ls = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const NATIVE = !!(window.BMNative && window.BMNative.fetch);
 $("env").textContent = NATIVE ? "Uygulama modu: tüm sitelere erişim açık." : "Tarayıcı modu: bazı siteler (mağazalar, RSS) tarayıcıda engellenebilir; tam araştırma için Bumper Araştırma uygulamasını kullan.";
@@ -140,7 +140,7 @@ async function server(path, body) {
   return j;
 }
 let queue = [];
-const ICON = { kural: "📜", veri: "📊", yarisma: "🏆", offseason: "🎪", kickoff: "🚀", parca: "⚙️", proje: "💻", hibe: "💰", kurulus: "🏛️", sirket: "🏭", olay: "📰" };
+const ICON = { kural: "📜", veri: "📊", yarisma: "🏆", offseason: "🎪", kickoff: "🚀", parca: "⚙️", proje: "💻", hibe: "💰", kurulus: "🏛️", kisi: "👤", sirket: "🏭", olay: "📰" };
 const COUNT = {};
 function show(it) {
   COUNT[it.category] = (COUNT[it.category] || 0) + 1;
@@ -365,7 +365,7 @@ async function modNews() {
 // ---------- 6) Wikipedia ve bilinen siteler ----------
 const SEED = [
   ["kurulus", "en:FIRST_(organization)"], ["kurulus", "en:FIRST_Robotics_Competition"], ["kurulus", "en:FIRST_Tech_Challenge"], ["kurulus", "en:FIRST_Lego_League"],
-  ["kurulus", "en:Dean_Kamen"], ["kurulus", "en:Woodie_Flowers"], ["kurulus", "en:Chief_Delphi"], ["kurulus", "tr:FIRST_Robotics_Competition"], ["kurulus", "https://fyf.org.tr/hakkimizda/"], ["kurulus", "https://www.fikretyukselfoundation.org/"], ["kurulus", "https://frcturkiye.org/"], ["kurulus", "tr:Darüşşafaka"],
+  ["kisi", "en:Dean_Kamen"], ["kisi", "en:Woodie_Flowers"], ["kisi", "tr:Fikret_Yüksel"], ["kurulus", "en:Chief_Delphi"], ["kurulus", "tr:FIRST_Robotics_Competition"], ["kurulus", "https://fyf.org.tr/hakkimizda/"], ["kurulus", "https://www.fikretyukselfoundation.org/"], ["kurulus", "https://frcturkiye.org/"], ["kurulus", "tr:Darüşşafaka"],
   ["sirket", "en:AndyMark"], ["sirket", "en:VEX_Robotics"], ["sirket", "en:National_Instruments"], ["sirket", "en:Gene_Haas"], ["sirket", "en:Qualcomm"], ["sirket", "en:Boeing"],
   ["veri", "https://www.thebluealliance.com"], ["veri", "https://frc-events.firstinspires.org"], ["veri", "https://docs.wpilib.org/en/stable/"],
   ["veri", "https://www.chiefdelphi.com"], ["veri", "https://frc-api-docs.firstinspires.org"],
@@ -403,7 +403,8 @@ async function wikiFacts(lang, title) {
     return out.slice(0, 40);
   } catch (e) { return []; }
 }
-async function readWiki(spec, cat) {
+async function readWiki(spec, cat0) {
+  let cat = cat0;
   const i = spec.indexOf(":"), lang = spec.slice(0, i), title = spec.slice(i + 1);
   if (knownUrl("https://" + lang + ".wikipedia.org/wiki/" + title.replace(/ /g, "_"))) { skipped(1); return null; }
   // REST summary ucu kapandi (404); klasik action API: tam metin + bilgi kutusu
@@ -414,6 +415,8 @@ async function readWiki(spec, cat) {
   const ph = pg.original ? pg.original.source : pg.thumbnail ? pg.thumbnail.source : "";
   const W = wikiSections(pg.extract), facts = await wikiFacts(lang, pg.title);
   const all = W.intro + "\n" + W.sections.map((x) => x.text).join("\n");
+  const person = facts.some((f) => /^(born|doğum|died|ölüm)$/i.test(f.k)) || /\((?:born|b\.|d\.|doğum)\s[^)]*\d{4}|\(\s*\d{4}\s*[–-]\s*\d{4}\s*\)/i.test(W.intro.slice(0, 300));
+  if (person && ["kurulus", "sirket", "olay", "veri"].includes(cat)) cat = "kisi";
   return { category: cat, id: (lang === "en" ? "" : lang + "-") + pg.title, title: pg.title, summary: W.intro.slice(0, 2000), url,
     photos: ph && !/flag_of|bayra[gğ]|commons-logo|question_book|ambox|wiki_letter|padlock|disambig|map_of|location_map|harita/i.test(ph) ? [ph] : [], seasons: seasonsIn(all), teams: teamsIn(all), tags: ["Wikipedia"], facts, sections: W.sections,
     sources: [{ url, title: "Wikipedia: " + pg.title + " (CC BY-SA)" }] };
@@ -607,7 +610,7 @@ async function modWords(list) {
       for (const t of titles) {
         if (STOP || got >= max) break;
         if (!qw.some((x) => foldTr(t).includes(x)) && qw.length) { skipped++; continue; } // baslikta hic kelime yoksa okumadan atla
-        try { const it = await readWiki(lang + ":" + t, "kurulus"); if (it && relevant(it)) { it.category = guessCat(it.url, it.title + " " + it.summary); await add([tag(it)]); n++; got++; } else if (it) skipped++; } catch (e) { log(t + ": " + e.message, "er"); }
+        try { const it = await readWiki(lang + ":" + t, "kurulus"); if (it && relevant(it)) { if (it.category !== "kisi") it.category = guessCat(it.url, it.title + " " + it.summary); await add([tag(it)]); n++; got++; } else if (it) skipped++; } catch (e) { log(t + ": " + e.message, "er"); }
         await sleep(200);
       }
     }
@@ -692,7 +695,7 @@ async function modWikiFrc() {
     try {
       const it = await readWiki(spec, "kurulus");
       if (!it) continue;
-      it.category = wikiCat(it);
+      if (it.category !== "kisi") it.category = wikiCat(it);
       it.tags = [...new Set((it.tags || []).concat(["Wikipedia FRC", why.startsWith("kategori") ? "FRC kategorisi" : "FRC'ye bağlantı veriyor"]))];
       await add([it]); n++;
     } catch (e) { log(spec + ": " + e.message, "er"); }

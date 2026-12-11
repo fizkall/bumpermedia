@@ -839,13 +839,13 @@ const TOOLS = [
   {
     name: "search_frc_resources",
     title: "FRC resources wiki (rules, parts, events, grants...)",
-    description: "Searches Bumper Media's FRC resources wiki: kural (game manuals, rules), veri (data sites/APIs), yarisma (official competitions), offseason (off-season events), kickoff (seasons, games, kickoff dates), parca (robot parts with photos, vendor, part number, seasons used), proje (open-source code/CAD projects), hibe (grants and funding), kurulus (organizations), sirket (companies, vendors, sponsors), olay (news and events). Filter by text, category, season, vendor, tag or team number; give category+id for one full record with body text, photos and bibliography. Each result has a page link.",
+    description: "Searches Bumper Media's FRC resources wiki: kural (game manuals, rules), veri (data sites/APIs), yarisma (official competitions), offseason (off-season events), kickoff (seasons, games, kickoff dates), parca (robot parts with photos, vendor, part number, seasons used), proje (open-source code/CAD projects), hibe (grants and funding), kurulus (organizations), kisi (people: founders, mentors, engineers), sirket (companies, vendors, sponsors), olay (news and events). Filter by text, category, season, vendor, tag or team number; give category+id for one full record with body text, photos and bibliography. Each result has a page link.",
     inputSchema: {
       type: "object",
       properties: {
         q: { type: "string", maxLength: 120, description: "Free text, e.g. swerve, NEO, Chief Delphi, robotics grant" },
-        category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "sirket", "olay"] },
-        categories: { type: "array", maxItems: 11, items: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "sirket", "olay"] } },
+        category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay"] },
+        categories: { type: "array", maxItems: 12, items: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay"] } },
         id: { type: "string", maxLength: 80, description: "Record id (with category) to get one full record" },
         season: { type: "integer", minimum: 1992, maximum: 2100, description: "Season/year the item belongs to or was used in" },
         vendor: { type: "string", maxLength: 80, description: "Part vendor/manufacturer, e.g. REV, AndyMark, WCP, CTRE" },

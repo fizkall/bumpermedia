@@ -2,7 +2,7 @@
    Okuma herkese açık /api/world/kb uçlarından; silme, link ve TBA içe aktarma /api/world-archive (yönetici Firebase oturumu) üzerinden. */
 (function () {
   "use strict";
-  var CATS = { kural: "Kurallar", veri: "Veri kaynakları", yarisma: "Yarışmalar", offseason: "Off-season", kickoff: "Kickoff", parca: "Parçalar", proje: "Projeler", hibe: "Hibeler", kurulus: "Kuruluşlar", sirket: "Şirketler", olay: "Olaylar" };
+  var CATS = { kural: "Kurallar", veri: "Veri kaynakları", yarisma: "Yarışmalar", offseason: "Off-season", kickoff: "Kickoff", parca: "Parçalar", proje: "Projeler", hibe: "Hibeler", kurulus: "Kuruluşlar", kisi: "Kişiler", sirket: "Şirketler", olay: "Olaylar" };
   var st = { cat: "", q: "", offset: 0 };
   function h(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(m) { try { showToast(m); } catch (e) { alert(m); } }
@@ -25,6 +25,7 @@
   window.renderAdminData = async function () {
     setMid(adminBackHeader("Data"), CSS + '<div id="bd" class="bd-s">Yükleniyor…</div>');
     var box = document.getElementById("bd");
+    try { await admin("kb/reclass", {}); } catch (e) {}
     try {
       var r = await Promise.all([pub("kb"), pub("status").catch(function () { return null; })]);
       var kb = r[0], w = r[1], html = "";
