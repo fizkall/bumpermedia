@@ -113,8 +113,112 @@ async function putPhoto(cat, id, i, dataUrl) {
 }
 
 // { items: [{ category, title, ... }] }  -> kategori basina oku-birlestir-yaz
+
+// Tekil kayitlar: ayni varligi anlatan daginik kayitlar tek kayitta birlestirilir.
+// absorb: bu id'ler ya da adreslerle gelen kayitlar ayri kayit olmaz, hedefin kaynaklarina eklenir; eski adresler hedefe yonlenir.
+const FY_PHOTO = "https://fyf.org.tr/wp-content/uploads/2025/07/Fikret-Yuksel-Grandpa-2.png";
+const CANON = [
+  {
+    cat: "kurulus", id: "fikret-yuksel-vakfi",
+    ids: ["frcturkiye-org-fikretyukselvakfi", "fikretyukselfoundation-org-hakkimizda", "fyf-org-tr-hakkimizda", "fikretyukselfoundation-org-ana"],
+    url: /^https?:\/\/(www\.)?((fyf\.org\.tr|fikretyukselfoundation\.org)\/(hakkimizda\/?|about-us\/?)?|frcturkiye\.org\/fikretyukselvakfi\/?)$/i,
+    seed: {
+      title: "Fikret Yüksel Vakfı",
+      summary: "Fikret Yüksel Vakfı (Fikret Yüksel Foundation, FYF), Darüşşafaka mezunu mühendis Fikret Yüksel'in 1998'de kurduğu eğitim vakfıdır. FIRST programlarının Türkiye'deki resmî yürütücüsüdür: FRC ve FTC takımlarını, Türkiye'deki regional yarışmaları, kickoff'ları, hibeleri ve gönüllü ağını yönetir.",
+      sections: [
+        { title: "Tarihçe", text: "Vakıf 1998'de Fikret Yüksel tarafından, başta Darüşşafaka mezunları olmak üzere Türk öğrencilerin eğitimine destek amacıyla kuruldu. 2009'da ilk FRC sezonunu Seattle'da tamamladı. 2018'de Türkiye'nin ilk resmî FRC regional yarışmasını düzenledi. Aralık 2025'te \"Fikret Yüksel Eğitim Vakfı\" adıyla Türkiye'de resmî olarak kuruldu." },
+        { title: "FIRST programları", text: "Türkiye'de FIRST Robotics Competition (FRC) ve FIRST Tech Challenge (FTC) programlarının dağıtım ortağıdır. Regional ve off-season etkinlikleri, kickoff düzenleme başvurularını, KOP dağıtımını ve takım kayıtlarını (FYF Portal) yürütür. FTC, 2025-2026 sezonundan itibaren Türkiye'de resmî olarak yapılmaktadır. 2023-2024 sezonunda yaklaşık 5200 öğrenci ve 800'den fazla gönüllü katıldı." },
+        { title: "Destekler", text: "Takımlara sürdürülebilirlik hibeleri verir; LOCTITE, Siemens, Türk-Alman Üniversitesi gibi sponsorluklar ve Cisco Networking Academy iş birliği gibi programlar duyurur. Faaliyetler Yüksel A.Ş.'nin kârları ve kurumsal sponsorluklarla finanse edilir." },
+        { title: "Açık kaynak projeler", text: "GitHub'da fikretyukselit hesabı altında FRC/FTC etkinlik fotoğrafçıları için fyf-photo-culler gibi açık kaynak araçlar yayımlar." },
+      ],
+      facts: [
+        { k: "Kuruluş", v: "1998" }, { k: "Kurucu", v: "Fikret Yüksel" }, { k: "Kısaltma", v: "FYF" },
+        { k: "Rolü", v: "FIRST Türkiye dağıtım ortağı (FRC, FTC)" }, { k: "İlk FRC sezonu", v: "2009 (Seattle)" },
+        { k: "Türkiye'de ilk resmî regional", v: "2018" }, { k: "Türkiye'de vakıf olarak kuruluş", v: "Aralık 2025 (Fikret Yüksel Eğitim Vakfı)" },
+      ],
+      links: [
+        { url: "https://fyf.org.tr/", title: "fyf.org.tr – resmî site" },
+        { url: "https://www.fikretyukselfoundation.org/", title: "fikretyukselfoundation.org" },
+        { url: "https://frcturkiye.org/", title: "FRC Türkiye duyuruları" },
+        { url: "https://www.fikretyukselfoundation.org/gecmis-regional-etkinlikleri/", title: "Bölgesel yarışmalar arşivi 2015–2026" },
+        { url: "https://github.com/fikretyukselit", title: "GitHub: fikretyukselit" },
+        { url: "https://bumpermedia.online/kaynaklar/kisi/fikret-yuksel", title: "Kurucu: Fikret Yüksel" },
+      ],
+      sources: [
+        { url: "https://fyf.org.tr/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Vakfı" },
+        { url: "https://www.fikretyukselfoundation.org/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Foundation" },
+        { url: "https://frcturkiye.org/fikretyukselvakfi/", title: "Fikret Yüksel Vakfı – FRC Türkiye" },
+        { url: "https://frcturkiye.org/duyurular/12-12-2025/", title: "Fikret Yüksel Eğitim Vakfı lansmanı" },
+        { url: "https://frcturkiye.org/duyurular/24-06-2024/", title: "2023-2024 sezonu değerlendirmesi" },
+      ],
+      photos: ["https://frcturkiye.org/wp-content/uploads/2020/11/fikretyuksel.png"],
+      tags: ["Fikret Yüksel", "FYF", "FIRST Türkiye", "FRC", "FTC", "vakıf", "Türkiye"],
+      country: "Türkiye", seasons: [2009, 2018, 2024, 2025, 2026],
+    },
+  },
+  {
+    cat: "kisi", id: "fikret-yuksel", ids: [], url: null,
+    seed: {
+      title: "Fikret Yüksel",
+      summary: "Fikret Yüksel, Darüşşafaka mezunu Türk mühendis ve iş insanıdır. 1998'de Fikret Yüksel Vakfı'nı (Fikret Yüksel Foundation) kurdu; vakıf bugün FIRST Robotics Competition ve FIRST Tech Challenge programlarını Türkiye'de yürütmektedir.",
+      sections: [
+        { title: "Eğitim ve kariyer", text: "Darüşşafaka'dan (ebeveynlerinden birini ya da ikisini kaybetmiş, maddi durumu yetersiz çocuklar için yatılı okul) mezun oldu. Eğitimini İTÜ, MIT ve Harvard'da sürdürdü, çeşitli mühendislik projelerinde çalıştı. Kurduğu Yüksel şirketinin kârları vakfın faaliyetlerini finanse eder." },
+        { title: "Fikret Yüksel Vakfı", text: "1998'de, kendisi gibi Darüşşafaka mezunları başta olmak üzere Türk öğrencilerin eğitimine destek olmak için vakfı kurdu. Vakıf 2009'da FRC'ye katıldı ve zamanla FIRST programlarının Türkiye'deki resmî yürütücüsü oldu." },
+      ],
+      facts: [{ k: "Okul", v: "Darüşşafaka" }, { k: "Üniversite", v: "İTÜ, MIT, Harvard" }, { k: "Meslek", v: "Mühendis, iş insanı" }, { k: "Kurduğu", v: "Fikret Yüksel Vakfı (1998)" }],
+      links: [{ url: "https://bumpermedia.online/kaynaklar/kurulus/fikret-yuksel-vakfi", title: "Fikret Yüksel Vakfı" }],
+      sources: [
+        { url: "https://www.fikretyukselfoundation.org/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Foundation" },
+        { url: "https://frcturkiye.org/fikretyukselvakfi/", title: "Fikret Yüksel Vakfı – FRC Türkiye" },
+      ],
+      photos: [FY_PHOTO],
+      tags: ["Fikret Yüksel", "kurucu", "FYF", "Türkiye"], country: "Türkiye",
+    },
+  },
+];
+function canonFor(it) {
+  if (!it) return null;
+  for (const c of CANON) { if (c.cat === it.category && c.id === it.id) return null; if (c.ids.includes(it.id) || (c.url && it.url && c.url.test(it.url))) return c; }
+  return null;
+}
+function canonRedirect(id) { for (const c of CANON) if (c.ids.includes(String(id))) return "/kaynaklar/" + c.cat + "/" + c.id; return null; }
+// Hedef kayitlari olustur, daginik kopyalari icine kat (bir kez; sonra yalnizca yeni gelenler)
+let CANON_AT = 0;
+async function applyCanon(force) {
+  if (!force && Date.now() - CANON_AT < 10 * 60e3) return { skipped: true };
+  CANON_AT = Date.now();
+  const out = { created: 0, absorbed: 0 };
+  for (const c of CANON) {
+    const tv = await readCat(c.cat, true);
+    let t = tv.items[c.id], changed = false;
+    if (!t || !t.canon) {
+      const sd = clean(Object.assign({ id: c.id }, c.seed), c.cat), old = t || {};
+      t = Object.assign({}, old, sd);
+      for (const k of ["sources", "links"]) { const mp = new Map((sd[k] || []).map((l) => [l.url, l])); for (const l of old[k] || []) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); }
+      delete t.aiIrrelevant; t.addedAt = old.addedAt || new Date().toISOString(); t.aiAt = new Date().toISOString(); t.aiBy = "elle"; t.canon = true;
+      tv.items[c.id] = t; changed = true; out.created++;
+    }
+    for (const cat of Object.keys(CATS)) {
+      const v = cat === c.cat ? tv : await readCat(cat, true);
+      let dirty = false;
+      for (const [id, it] of Object.entries(v.items)) {
+        if (canonFor(Object.assign({}, it, { category: cat, id })) !== c) continue;
+        const refs = [].concat(it.url ? [{ url: it.url, title: it.title }] : [], it.sources || []);
+        const m = (k, add) => { const mp = new Map((t[k] || []).map((l) => [l.url, l])); for (const l of add) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); };
+        m("sources", refs); m("links", it.links || []);
+        t.mergedFrom = [...new Set([...(t.mergedFrom || []), cat + "/" + id])].slice(0, 50);
+        delete v.items[id]; dirty = true; changed = true; out.absorbed++;
+      }
+      if (dirty && v !== tv) await writeCat(cat, v);
+    }
+    if (changed) { t.updatedAt = new Date().toISOString(); await writeCat(c.cat, tv); }
+  }
+  if (out.created || out.absorbed) { STORE_C = null; DOCS = null; }
+  return out;
+}
 async function importItems(list, opts) {
   opts = opts || {};
+  await applyCanon().catch(() => null);
   const out = { ok: 0, skipped: 0, photos: 0, byCategory: {}, ids: [], refs: [] };
   const groups = new Map();
   const src = (Array.isArray(list) ? list : []).slice(0, 500);
@@ -122,11 +226,14 @@ async function importItems(list, opts) {
   for (let k = 0; k < src.length; k++) {
     const r = src[k];
     const cat = CATS[r && r.category] ? r.category : null;
-    const c = cat && clean(r, cat);
+    let c = cat && clean(r, cat);
     if (!c) { out.skipped++; continue; }
+    const cn = canonFor(c);
+    if (cn) { const lk = c.links; c = { id: cn.id, category: cn.cat, title: cn.seed.title, sources: [].concat(c.url ? [{ url: c.url, title: c.title }] : [], c.sources || []).slice(0, 20) }; if (lk && lk.length) c.links = lk; }
+    const ccat = cn ? cn.cat : cat;
     Object.defineProperty(c, "_k", { value: k, enumerable: false });
-    if (!groups.has(cat)) groups.set(cat, []);
-    groups.get(cat).push(c);
+    if (!groups.has(ccat)) groups.set(ccat, []);
+    groups.get(ccat).push(c);
   }
   for (const [cat, items] of groups) {
     const v = await readCat(cat, true);
@@ -261,6 +368,7 @@ function brief(it) {
   return o;
 }
 async function search(q) {
+  await applyCanon().catch(() => null);
   q = q || {};
   const cats = String(q.category || "").split(",").filter((c) => CATS[c]);
   let list = await all(cats.length ? cats : null);
@@ -323,6 +431,7 @@ function slim(it) {
 }
 async function optimize() {
   const out = { before: 0, after: 0, categories: {} };
+  out.canon = await applyCanon(true).catch((e) => ({ error: String(e.message || e) }));
   for (const c of Object.keys(CATS)) {
     const v = await readCat(c, true);
     const b = JSON.stringify(v).length;
@@ -700,6 +809,8 @@ async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
   let html, code = 200, SHORT = false;
+  await applyCanon().catch(() => null);
+  if (id && canonRedirect(id)) { res.setHeader("Location", canonRedirect(id)); res.setHeader("Cache-Control", "public, max-age=3600"); return res.status(301).end(); }
   if (cat === "belgeler" && !id) {
     html = await docsPage(q);
   } else if (!cat) {
@@ -821,4 +932,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
