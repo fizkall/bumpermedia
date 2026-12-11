@@ -67,6 +67,8 @@ module.exports = async function handler(req, res) {
         return send(res, 200, Object.assign(r, { pages: r.ids.slice(0, 200).map((x) => "https://bumpermedia.online/kaynaklar/" + x) }));
       }
       if (b === "edit" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron düzenleyemez" }); try { return send(res, 200, await KB.editItem(body && body.key, body && body.patch, { by: who })); } catch (e) { return send(res, e.code || 500, { error: String(e.message || e).slice(0, 200) }); } }
+      if (b === "approve" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron onaylayamaz" }); return send(res, 200, await KB.approveItems(body && body.ids, !(body && body.value === false))); }
+      if (b === "search" && req.method === "GET") return send(res, 200, await KB.search(Object.assign({}, q, { all: true })));
       if (b === "item" && req.method === "GET") { const [c1, i1] = String(q.key || "").split("/"); const it = await KB.get(c1, i1); return it ? send(res, 200, it) : send(res, 404, { error: "Kayıt bulunamadı" }); }
       if (b === "delete" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron silemez" }); return send(res, 200, await KB.removeItems(body && body.ids)); }
       if (b === "tba-events" && req.method === "POST") return send(res, 200, await KB.tbaEvents((body && body.year) || q.year, { by: who }));

@@ -87,7 +87,7 @@ async function route(parts, q, opts) {
       return [200, { event: Object.assign({}, ev, { page: "https://bumpermedia.online/kaynaklar/" + ev.category + "/" + id }), teams: (teams || []).map((t) => ({ team_number: t.n, nickname: t.name, location: t.loc, logo: "https://bumpermedia.online/api/world/team/" + t.n + "/logo", page: "https://bumpermedia.online/takim/" + t.n })), team_count: teams ? teams.length : null, attribution: ATTR }, "public, max-age=300, s-maxage=1800"];
     }
     if (KB.CATS[b] && !c) return [200, await KB.search(Object.assign({}, q, { category: b })), "public, max-age=120, s-maxage=300"];
-    if (KB.CATS[b] && c) { const it = await KB.get(b, c); return it ? [200, it, "public, max-age=120, s-maxage=600"] : [404, { error: "Kayıt bulunamadı" }]; }
+    if (KB.CATS[b] && c) { const it = await KB.get(b, c); return it && KB.approved(it) ? [200, it, "public, max-age=120, s-maxage=600"] : [404, { error: "Kayıt bulunamadı" }]; }
     return [404, { error: "Bilinmeyen kategori", categories: Object.keys(KB.CATS) }];
   }
   if (a === "team" && /^\d{1,5}$/.test(b || "")) {

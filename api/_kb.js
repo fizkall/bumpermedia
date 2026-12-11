@@ -543,12 +543,24 @@ async function all(cats) {
   return out;
 }
 const FAMOUS_RE = /^(?:(?:REV|CTRE|WCP|AndyMark|NI|Limelight)\s+)?(roboRIO|SystemCore|Kraken X\d+|Falcon 500|Minion|Talon (?:FX|FXS|SRX)|Victor SPX|CANcoder|Pigeon 2|CANivore|CANdle|CANrange|NEO(?: 550| Vortex| Brushless)?|SPARK (?:MAX|Flex)|Power Distribution Hub|Pneumatic Hub|Through Bore Encoder|MAXSwerve|MK4i|MK4n|MK5|Limelight|Vivid|VH-109|Radio Power Module)\b/i;
+// Onay: parcalar ve projeler hep gorunur; digerleri yalnizca onaylanmissa (elle onay, elle duzenleme,
+// elle yazilmis kayit ya da TBA'nin resmi etkinlik verisi) sitede ve API'de gosterilir.
+const OPEN_CATS = new Set(["parca", "proje"]);
+function approved(it) { return !!it && (OPEN_CATS.has(it.category) || !!it.approved || !!it.edited || !!it.canon || /^tba-/.test(String(it.id || ""))); }
+async function approveItems(ids, value) {
+  const by = new Map(); let n = 0;
+  for (const x of (Array.isArray(ids) ? ids : []).slice(0, 2000)) { const [c, id] = String(x).split("/"); if (CATS[c] && id) { if (!by.has(c)) by.set(c, []); by.get(c).push(id); } }
+  for (const [c, list] of by) { const v = await readCat(c, true); for (const id of list) { const it = v.items[id]; if (!it) continue; if (value === false) delete it.approved; else { it.approved = true; it.approvedAt = new Date().toISOString(); } n++; } await writeCat(c, v); }
+  STORE_C = null; DOCS = null; TREV = null; LINKER = null;
+  return { ok: true, changed: n };
+}
 function famousPart(it) { return it.category === "parca" && ((it.tags || []).includes("Ünlü parça") || FAMOUS_RE.test(it.title || "")) ? 1 : 0; }
 function brief(it) {
   const o = { id: it.id, category: it.category, title: it.title };
   for (const k of ["summary", "year", "seasons", "date", "endDate", "city", "country", "vendor", "partNumber", "price", "amount", "deadline", "url", "tags"]) if (it[k] != null) o[k] = k === "summary" ? String(it[k]).slice(0, 400) : it[k];
   if (it.summaryTr) o.summary = String(it.summaryTr).slice(0, 400);
   if (it.aiIrrelevant) o.aiIrrelevant = true;
+  if (!approved(it)) o.pending = true;
   if (it.aiAt) o.aiAt = it.aiAt;
   if (famousPart(it)) o.famous = true;
   if (it.photos && it.photos.length) o.photo = it.photos[0];
@@ -557,6 +569,7 @@ function brief(it) {
 }
 async function search(q) {
   await applyCanon().catch(() => null);
+  q = q || {};
   q = q || {};
   const cats = String(q.category || "").split(",").filter((c) => CATS[c]);
   let list = await all(cats.length ? cats : null);
@@ -567,6 +580,8 @@ async function search(q) {
   if (q.vendor) { const v = fold(q.vendor); list = list.filter((it) => fold(it.vendor).includes(v)); }
   if (q.tag) { const t = fold(q.tag); list = list.filter((it) => (it.tags || []).some((x) => fold(x) === t)); }
   if (q.team) { const n = parseInt(q.team, 10); list = list.filter((it) => (it.teams || []).includes(n)); }
+  if (q.all !== true) list = list.filter(approved);
+  if (q.pending === "1") list = list.filter((it) => !approved(it)); else if (q.pending === "0") list = list.filter(approved);
   if (q.has === "photo") list = list.filter((it) => it.photos && it.photos.length);
   if (q.ai === "1") list = list.filter((it) => it.aiAt); else if (q.ai === "0") list = list.filter((it) => !it.aiAt);
   const sort = q.sort === "ai" ? (a, b) => String(b.aiAt || "").localeCompare(String(a.aiAt || "")) : q.sort === "title" ? (a, b) => a.title.localeCompare(b.title, "tr") : q.sort === "date" ? (a, b) => String(b.date || b.year || "").localeCompare(String(a.date || a.year || "")) : (a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
@@ -638,8 +653,8 @@ async function stats() {
   const out = {};
   let total = 0, updatedAt = null;
   for (const c of Object.keys(CATS)) {
-    const v = await readCat(c); const n = Object.keys(v.items).length;
-    out[c] = { name: CATS[c].tr, count: n, updatedAt: v.updatedAt || null }; total += n;
+    const v = await readCat(c); const vals = Object.values(v.items); const n = vals.filter((x) => approved(Object.assign({ category: c }, x))).length;
+    out[c] = { name: CATS[c].tr, count: n, pending: vals.length - n, updatedAt: v.updatedAt || null }; total += n;
     if (v.updatedAt && (!updatedAt || v.updatedAt > updatedAt)) updatedAt = v.updatedAt;
   }
   return { total, updatedAt, categories: out };
@@ -946,6 +961,7 @@ async function docIndex() {
   if (DOCS && Date.now() - DOCS.at < 5 * 60e3) return DOCS;
   const map = new Map(), hosts = new Map();
   for (const it of await all()) {
+    if (!approved(it)) continue;
     const ref = { category: it.category, id: it.id, title: it.title };
     const year = it.year || (it.seasons && it.seasons[0]) || (it.date ? parseInt(String(it.date).slice(0, 4), 10) : null) || null;
     const ls = [].concat(it.links || [], it.sources || [], it.url ? [{ url: it.url, title: it.title }] : []);
@@ -1007,7 +1023,7 @@ async function trEvents() {
   lists.forEach((evs, i) => { for (const e of evs || []) if (TR_RE.test(String(e.country || "").trim())) out.push({ key: e.key, year: years[i], name: e.name || e.key, date: e.start_date || "", endDate: e.end_date || "", city: e.city || "", type: ETYPE[e.event_type] || e.event_type_string || "Etkinlik", off: e.event_type === 99 || e.event_type === 100, cat: evCat(e.event_type), id: "tba-" + e.key }); });
   // Wiki'de olup TBA'da olmayan Turkiye etkinlikleri (eski off-season'lar vb.)
   for (const it of await all(["yarisma", "offseason"])) {
-    if (/^tba-/.test(it.id) || !TR_RE.test(String(it.country || "").trim()) || !it.date) continue;
+    if (/^tba-/.test(it.id) || !approved(it) || !TR_RE.test(String(it.country || "").trim()) || !it.date) continue;
     out.push({ key: "", year: parseInt(it.date, 10), name: it.title, date: it.date, endDate: it.endDate || "", city: it.city || "", type: it.category === "offseason" ? "Off-season" : "Yarışma", off: it.category === "offseason", cat: it.category, id: it.id });
   }
   out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -1095,10 +1111,11 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
     let aiNow = false; if (it && !it.aiAt) SHORT = true;
     // Ziyaretle yapay zeka: botlar/onizlemeler tetiklemez, parcalar tetiklemez (gece toplu duzenlenir), saatlik genel sinir var
     const ua = String((req.headers || {})["user-agent"] || "");
-    if (it && !it.aiAt && !q.ham && cat !== "parca" && !/bot|crawl|spider|slurp|preview|fetch|curl|wget|python|headless|facebookexternalhit|whatsapp|telegram/i.test(ua) && !ipLimited("__all__", 20)) {
+    if (it && approved(it) && !it.aiAt && !q.ham && cat !== "parca" && !/bot|crawl|spider|slurp|preview|fetch|curl|wget|python|headless|facebookexternalhit|whatsapp|telegram/i.test(ua) && !ipLimited("__all__", 20)) {
       const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
       try { const f = await aiFixOne(cat, String(id), ip); if (f) { aiNow = true; if (f.cat !== cat) { res.setHeader("Location", "/kaynaklar/" + f.cat + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "no-store"); return res.status(302).end(); } it = f.item; SHORT = false; } } catch (e) {}
     }
+    if (it && !approved(it)) { code = 404; html = shell("Onay bekliyor", "Bu kayıt henüz onaylanmadı", "/kaynaklar", `<h1>Bu kayıt onay bekliyor</h1><p>Kayıt yönetici onayından sonra yayımlanacak.</p><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); res.setHeader("X-Robots-Tag", "noindex"); res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "public, max-age=60"); return res.status(code).send(html); }
     // Kategorisi (yapay zeka ile) degismis kayit: yeni adresine yonlendir
     if (!it && id) { for (const c of Object.keys(CATS)) { if (c !== cat && (await get(c, String(id)))) { res.setHeader("Location", "/kaynaklar/" + c + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } } }
     if (!it && /^tba-\d{4}[a-z0-9]+$/.test(String(id || ""))) {
@@ -1154,7 +1171,7 @@ ${kaynakca(it)}
 let LINKER = null;
 async function linker() {
   if (LINKER && Date.now() - LINKER.t < 300000) return LINKER;
-  const items = await all();
+  const items = (await all()).filter(approved);
   const byKey = new Map();
   for (const it of items) {
     const t = String(it.title || "").trim();
@@ -1191,8 +1208,8 @@ function forTeam(L, n) { return (L && L.items ? L.items : []).filter((it) => (it
 
 async function sitemapUrls() {
   const out = ["/kaynaklar", "/kaynaklar/belgeler", "/kaynaklar/turkiye", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
-  for (const it of await all()) out.push("/kaynaklar/" + it.category + "/" + it.id);
+  for (const it of await all()) if (approved(it)) out.push("/kaynaklar/" + it.category + "/" + it.id);
   return out;
 }
 
-module.exports = { editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

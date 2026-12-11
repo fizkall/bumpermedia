@@ -40,7 +40,7 @@
       html += '</div><div class="bd-row"><input id="bd-q" placeholder="Ara (başlık, açıklama, üretici…)" value="' + h(st.q) + '"><button class="bd-b p" id="bd-go">Ara</button></div><div id="bd-list" class="bd-s"></div>';
       html += '<div class="bd-h">Yapay zekâ ile düzenle</div><div class="bd-s">Her kaydı okuyup doğru kategoriye taşır, başlığı temizler, Türkçe özet ve bölüm başlıkları yazar, bilgi kutusunu doldurur; FRC ile ilgisi olmayanları "Alakasız olabilir" diye işaretler (silmez). Seçili kategoriye ya da tümüne uygulanır.</div>' +
         '<div class="bd-row"><button class="bd-b p" id="bd-ai">✨ Düzenlenmemişleri düzenle</button><label class="bd-s" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="bd-aiforce"> Hepsini yeniden</label><button class="bd-b" id="bd-aistop" disabled>Durdur</button></div><div id="bd-ailog" class="bd-s"></div>' +
-        '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button><button class="bd-b" id="bd-aidone">✨ Düzenlenenleri göster</button></div>';
+        '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button><button class="bd-b" id="bd-aidone">✨ Düzenlenenleri göster</button><button class="bd-b" id="bd-pend">⏳ Onay bekleyenler</button></div>';
       html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
       html += '<div class="bd-h">Dosya yükle · yapay zekâ sıralasın</div><div class="bd-s">PDF, TXT, MD, CSV, JSON, HTML (Word için önce PDF olarak kaydet). Dosya parçalara bölünür; her parçayı yapay zekâ okuyup doğru kategoriye koyar, Türkçe özet ve makale yazar. Her parça 1 yapay zekâ kullanımıdır.</div>' +
         '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><div id="bd-flog" class="bd-s"></div>';
@@ -115,6 +115,7 @@
       };
       var aiStop = false;
       document.getElementById("bd-aistop").onclick = function () { aiStop = true; this.disabled = true; };
+      document.getElementById("bd-pend").onclick = function () { st.pend = st.pend ? 0 : 1; st.offset = 0; this.textContent = st.pend ? "✕ Tüm kayıtlar" : "⏳ Onay bekleyenler"; list(); document.getElementById("bd-list").scrollIntoView({ behavior: "smooth" }); };
       document.getElementById("bd-aidone").onclick = function () { st.ai = st.ai ? 0 : 1; st.offset = 0; this.textContent = st.ai ? "✕ Tüm kayıtlar" : "✨ Düzenlenenleri göster"; list(); document.getElementById("bd-list").scrollIntoView({ behavior: "smooth" }); };
       document.getElementById("bd-irr").onclick = function () { st.ai = 0; st.q = "Alakasız olabilir"; st.cat = ""; st.offset = 0; document.getElementById("bd-q").value = st.q; list(); };
       document.getElementById("bd-ai").onclick = async function () {
@@ -204,26 +205,35 @@
     var el = document.getElementById("bd-list"); if (!el) return;
     el.textContent = "Yükleniyor…";
     try {
-      var p = "kb/search?limit=50&offset=" + st.offset + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "") + (st.ai ? "&ai=1&sort=ai" : "");
-      var j = await pub(p);
+      var p = "kb/search?limit=50&offset=" + st.offset + (st.pend ? "&pending=1" : "") + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "") + (st.ai ? "&ai=1&sort=ai" : "");
+      var j = await admin(p);
       if (!j.items.length) { el.innerHTML = 'Kayıt yok. <a href="/arastirma" target="_blank">Araştırmayı başlat</a> ya da yukarıdan link ekle.'; return; }
       el.innerHTML = '<div class="bd-s">' + (st.ai ? "✨ Yapay zekânın düzenledikleri (en yeni önce) · " : "") + j.total + " kayıt · " + (st.offset + 1) + "–" + (st.offset + j.items.length) + "</div>" + j.items.map(function (it) {
         var url = "/kaynaklar/" + it.category + "/" + encodeURIComponent(it.id);
         var meta = [CATS[it.category], it.vendor, it.year || (it.seasons || []).join(", "), it.date].filter(Boolean).join(" · ");
         return '<div class="bd-it">' + (it.photo ? '<img loading="lazy" src="' + h(it.photo) + '" alt="">' : '<div class="ph">🗂️</div>') +
-          '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a>" + (it.aiIrrelevant ? ' <span style="color:#e67e22">⚠ alakasız olabilir</span>' : it.aiAt ? " ✨" : "") + "<div>" + h(meta) + (st.ai && it.aiAt ? " · ✨ " + h(String(it.aiAt).slice(0, 16).replace("T", " ")) : "") + "</div><div>" + h(it.summary || "") + "</div></div>" +
-          '<button class="bd-b" data-ed="' + h(it.category + "/" + it.id) + '" title="Elle düzenle">✏️</button><button class="bd-b" data-ai="' + h(it.category + "/" + it.id) + '" title="Yapay zekâ ile düzenle">✨</button><button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
-      }).join("") + '<div class="bd-row">' + ((st.q || st.cat) ? '<button class="bd-b" id="bd-bulk" style="border-color:#c0392b;color:#e74c3c">Bu listedeki ' + j.total + ' kaydın hepsini sil</button>' : "") + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
+          '<div class="t"><a href="' + url + '" target="_blank">' + h(it.title) + "</a>" + (it.pending ? ' <span style="color:#f1c40f">⏳ onay bekliyor</span>' : "") + (it.aiIrrelevant ? ' <span style="color:#e67e22">⚠ alakasız olabilir</span>' : it.aiAt ? " ✨" : "") + "<div>" + h(meta) + (st.ai && it.aiAt ? " · ✨ " + h(String(it.aiAt).slice(0, 16).replace("T", " ")) : "") + "</div><div>" + h(it.summary || "") + "</div></div>" +
+          '<button class="bd-b" data-ap="' + h(it.category + "/" + it.id) + '" data-v="' + (it.pending ? "1" : "0") + '" title="' + (it.pending ? "Onayla (sitede göster)" : "Onayı kaldır (sitede gizle)") + '">' + (it.pending ? "✅" : "↩") + '</button><button class="bd-b" data-ed="' + h(it.category + "/" + it.id) + '" title="Elle düzenle">✏️</button><button class="bd-b" data-ai="' + h(it.category + "/" + it.id) + '" title="Yapay zekâ ile düzenle">✨</button><button class="bd-b" data-del="' + h(it.category + "/" + it.id) + '" title="Sil">🗑</button></div>';
+      }).join("") + '<div class="bd-row">' + ((st.q || st.cat) ? '<button class="bd-b" id="bd-bulk" style="border-color:#c0392b;color:#e74c3c">Bu listedeki ' + j.total + ' kaydın hepsini sil</button>' : "") + (st.pend && j.total ? '<button class="bd-b" id="bd-apall" style="border-color:#27ae60;color:#2ecc71">✅ Bu listedeki ' + j.total + ' kaydın hepsini onayla</button>' : "") + (st.offset ? '<button class="bd-b" id="bd-prev">← Önceki</button>' : "") + (j.hasMore ? '<button class="bd-b" id="bd-next">Sonraki →</button>' : "") + "</div>";
       el.querySelectorAll("[data-del]").forEach(function (b) {
         b.onclick = async function () {
           if (!confirm("Bu kayıt silinsin mi?")) return;
           try { await admin("kb/delete", { ids: [b.getAttribute("data-del")] }); b.closest(".bd-it").remove(); toast("Silindi"); } catch (e) { toast("Hata: " + e.message); }
         };
       });
+      el.querySelectorAll("[data-ap]").forEach(function (b) { b.onclick = async function () { var on = b.getAttribute("data-v") === "1"; b.disabled = true; try { await admin("kb/approve", { ids: [b.getAttribute("data-ap")], value: on }); toast(on ? "Onaylandı, sitede görünüyor" : "Onay kaldırıldı, sitede gizlendi"); list(); } catch (e) { toast("Hata: " + e.message); b.disabled = false; } }; });
       el.querySelectorAll("[data-ed]").forEach(function (b) { b.onclick = function () { editor(b.getAttribute("data-ed")); }; });
       el.querySelectorAll("[data-ai]").forEach(function (b) {
         b.onclick = async function () { b.disabled = true; b.textContent = "…"; try { var j = await admin("kb/ai", { ids: [b.getAttribute("data-ai")] }); toast(j.done ? "Düzenlendi" + (j.moved ? " ve " + CATS[j.changes[0].to] + " kategorisine taşındı" : "") : "Olmadı: " + (j.lastError || "yapay zekâ cevap vermedi")); list(); } catch (e) { toast("Hata: " + e.message); b.disabled = false; b.textContent = "✨"; } };
       });
+      var apall = document.getElementById("bd-apall");
+      if (apall) apall.onclick = async function () {
+        if (!confirm(j.total + " kayıt onaylanıp sitede gösterilsin mi?" + (st.q ? "\nArama: " + st.q : "") + (st.cat ? "\nKategori: " + CATS[st.cat] : ""))) return;
+        apall.disabled = true;
+        try { var ids = [], off = 0, pg; do { pg = await admin("kb/search?limit=200&pending=1&offset=" + off + (st.cat ? "&category=" + st.cat : "") + (st.q ? "&q=" + encodeURIComponent(st.q) : "")); pg.items.forEach(function (x) { ids.push(x.category + "/" + x.id); }); off += 200; } while (pg.hasMore && off < 20000);
+          var n = 0; for (var i = 0; i < ids.length; i += 1000) n += (await admin("kb/approve", { ids: ids.slice(i, i + 1000), value: true })).changed;
+          toast(n + " kayıt onaylandı"); list(); } catch (e) { toast("Hata: " + e.message); apall.disabled = false; }
+      };
       var bulk = document.getElementById("bd-bulk");
       if (bulk) bulk.onclick = async function () {
         if (!confirm(j.total + " kayıt kalıcı olarak silinsin mi?" + (st.q ? "\nArama: " + st.q : "") + (st.cat ? "\nKategori: " + CATS[st.cat] : ""))) return;

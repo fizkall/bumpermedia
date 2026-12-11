@@ -560,7 +560,7 @@ async function searchFrcResources(args) {
   const KB = require("./_kb");
   if (args.category && args.id) {
     const it = await KB.get(args.category, args.id);
-    if (!it) throw new ToolError("Kayıt bulunamadı: " + args.category + "/" + args.id);
+    if (!it || !KB.approved(it)) throw new ToolError("Kayıt bulunamadı: " + args.category + "/" + args.id);
     return Object.assign({}, it, { page: "https://bumpermedia.online/kaynaklar/" + it.category + "/" + it.id });
   }
   const q = { q: args.q, category: (args.categories || (args.category ? [args.category] : [])).join(","), season: args.season, vendor: args.vendor, tag: args.tag, team: args.team_number, sort: args.sort, limit: Math.min(100, args.limit || 30), offset: args.offset || 0 };
