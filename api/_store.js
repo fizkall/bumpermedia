@@ -88,7 +88,7 @@ async function putBuffer(name, body, type, opts) {
   opts = opts || {};
   if (isR2()) {
     const r = await r2fetch(r2url(name), { method: "PUT", body, headers: { "Content-Type": type, "Cache-Control": "public, max-age=" + (opts.maxAge || 60) } });
-    if (!r.ok) throw new Error("R2 yazma " + r.status);
+    if (!r.ok) throw new Error("R2 yazma " + r.status + " " + (xml1(await r.text().catch(() => ""), "Code") || ""));
     return "/m/" + name;
   }
   if (!isBlob()) throw new Error("Depo yapılandırılmamış");
