@@ -26,6 +26,13 @@ const DEFAULT_ORDER = ['groq', 'cerebras', 'gemini', 'openrouter', 'mistral', 'o
 
 // Biten saglayici/model/anahtar bir sure atlanir (sunucu ornegi basina).
 const cooldown = new Map();
+const lastErr = new Map(); // saglayici -> son hata (ekranda neden beklediğini göstermek icin)
+function why(step, status, j) {
+  const m = String((j && j.error && (j.error.message || j.error)) || (j && j.message) || '').replace(/\s+/g, ' ').slice(0, 140);
+  const e = step.name + ' ' + status + (m ? ': ' + m : '');
+  lastErr.set(step.name, e);
+  console.warn('[llm] ' + e + ' (' + step.model + ')');
+}
 function cooling(id, now) { const t = cooldown.get(id); if (t && t > now) return true; if (t) cooldown.delete(id); return false; }
 
 function keysOf(envName) {
@@ -93,6 +100,7 @@ async function chat(body, opts) {
       j = await r.json().catch(() => ({}));
     } catch (e) {
       cooldown.set(step.id, Date.now() + 30e3);
+      why(step, 'ağ', { error: String(e && e.message || e) });
       last = { status: 502, json: { error: { message: step.name + ': ulaşılamadı' } } };
       continue;
     }
@@ -102,11 +110,17 @@ async function chat(body, opts) {
     if (r.ok && !content) { last = { status: 502, json: { error: { message: step.name + ': boş cevap' } } }; continue; }
     // 'model yok' (404) hatasi, daha anlamli bir hatanin (kota vb.) ustune yazilmasin
     if (!(r.status === 404 && last)) last = { status: r.status, json: j };
+    why(step, r.status, j);
     if (!shouldFallback(r.status)) return { status: r.status, json: j }; // 400 gibi istek hatasi: baska saglayicida da olur
     cooldown.set(step.id, Date.now() + coolFor(r.status, j, r.headers));
   }
   if (last) return last;
-  return { status: 429, json: { error: { message: tried ? 'Yapay zeka kotası doldu, biraz sonra tekrar denenecek' : 'Tüm yapay zeka sağlayıcıları şu an beklemede, biraz sonra tekrar denenecek' } } };
+  const now2 = Date.now();
+  const waits = [...new Set(steps.map((s) => s.name))].map((n) => {
+    const left = Math.max(0, ...steps.filter((s) => s.name === n).map((s) => (cooldown.get(s.id) || 0) - now2));
+    return n + ' ' + Math.ceil(left / 1000) + 'sn' + (lastErr.get(n) ? ' (' + lastErr.get(n).replace(n + ' ', '') + ')' : '');
+  }).join(' · ');
+  return { status: 429, json: { error: { message: (tried ? 'Yapay zeka kotası doldu, biraz sonra tekrar denenecek' : 'Tüm yapay zeka sağlayıcıları şu an beklemede, biraz sonra tekrar denenecek') + (waits ? ' — ' + waits : '') } } };
 }
 
-module.exports = { chat, plan, PROVIDERS, _cooldown: cooldown };
+module.exports = { chat, plan, PROVIDERS, _cooldown: cooldown, _lastErr: lastErr };
