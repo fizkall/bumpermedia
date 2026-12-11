@@ -317,7 +317,9 @@ async function syncTeams(log) {
   const before = byN.size;
   for (const x of all) byN.set(x.n, Object.assign({}, byN.get(x.n) || {}, x));
   const merged = [...byN.values()].sort((a, b) => a.n - b.n);
-  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: merged.length, teams: merged });
+  // Yazma basarisiz olsa da cekilen liste bellekte kullanilir (site bos kalmasin)
+  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: merged.length, teams: merged })
+    .catch((er) => { LAST_ERR = "teams write: " + String((er && er.message) || er).slice(0, 200); console.error("world teams", LAST_ERR); });
   log && log("TBA: " + all.length + " takım çekildi, " + (merged.length - before) + " yeni, toplam " + merged.length);
   return merged;
 }
