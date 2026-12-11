@@ -150,6 +150,7 @@ const CANON = [
         { url: "https://fyf.org.tr/", title: "fyf.org.tr – resmî site" },
         { url: "https://www.fikretyukselfoundation.org/", title: "fikretyukselfoundation.org" },
         { url: "https://frcturkiye.org/", title: "FRC Türkiye duyuruları" },
+        { url: "https://bumpermedia.online/kaynaklar/turkiye", title: "Türkiye'deki tüm yarışmalar ve off-season'lar" },
         { url: "https://www.fikretyukselfoundation.org/gecmis-regional-etkinlikleri/", title: "Bölgesel yarışmalar arşivi 2015–2026" },
         { url: "https://github.com/fikretyukselit", title: "GitHub: fikretyukselit" },
         { url: "https://bumpermedia.online/kaynaklar/kisi/fikret-yuksel", title: "Kurucu: Fikret Yüksel" },
@@ -229,6 +230,7 @@ const CANON = [
         { url: "https://www.thebluealliance.com/", title: "The Blue Alliance (sonuçlar)" },
         { url: "https://www.statbotics.io/", title: "Statbotics (EPA)" },
         { url: "https://bumpermedia.online/kaynaklar/kickoff", title: "Sezonlar ve oyunlar" },
+        { url: "https://bumpermedia.online/kaynaklar/turkiye", title: "Türkiye'deki FRC yarışmaları" },
         { url: "https://bumpermedia.online/kaynaklar/kurulus/fikret-yuksel-vakfi", title: "Fikret Yüksel Vakfı" },
       ],
       sources: [{ url: "https://en.wikipedia.org/wiki/FIRST_Robotics_Competition", title: "FIRST Robotics Competition – Wikipedia" }, { url: "https://tr.wikipedia.org/wiki/FIRST_Robotik_Yar%C4%B1%C5%9Fmas%C4%B1", title: "FIRST Robotik Yarışması – Vikipedi" }, { url: "https://frcturkiye.org/", title: "FRC Türkiye" }],
@@ -990,13 +992,50 @@ ${chips}${q.site ? `<p>Site: <b>${esc(q.site)}</b> · <a href="${qs({ site: "" }
 ${r.offset ? `<a href="${qs({ offset: Math.max(0, r.offset - r.limit) })}">← Önceki</a> ` : ""}${r.hasMore ? `<a href="${qs({ offset: r.offset + r.limit })}">Sonraki →</a>` : ""}
 <h2>Kaynak siteler</h2><p class="mu">Kayıtların en çok dayandığı siteler (sayı = kaç kayıtta geçtiği). Tıklayınca o sitenin bağlantıları listelenir.</p><p>${hosts}</p>`);
 }
+
+// ---- Turkiye'deki tum FRC etkinlikleri (TBA + wiki'deki TBA disi off-season'lar) ----
+const TR_RE = /^(turkey|türkiye|turkiye)$/i;
+let TREV = null;
+async function trEvents() {
+  if (TREV && Date.now() - TREV.at < 3600e3) return TREV.list;
+  const T = require("./_tba");
+  const now = new Date().getFullYear();
+  const years = []; for (let y = 2009; y <= now + 1; y++) years.push(y);
+  const lists = await Promise.all(years.map((y) => withTimeout(T.tba("/events/" + y, 6 * 3600e3).catch(() => null), 9000)));
+  const out = [];
+  lists.forEach((evs, i) => { for (const e of evs || []) if (TR_RE.test(String(e.country || "").trim())) out.push({ key: e.key, year: years[i], name: e.name || e.key, date: e.start_date || "", endDate: e.end_date || "", city: e.city || "", type: ETYPE[e.event_type] || e.event_type_string || "Etkinlik", off: e.event_type === 99 || e.event_type === 100, cat: evCat(e.event_type), id: "tba-" + e.key }); });
+  // Wiki'de olup TBA'da olmayan Turkiye etkinlikleri (eski off-season'lar vb.)
+  for (const it of await all(["yarisma", "offseason"])) {
+    if (/^tba-/.test(it.id) || !TR_RE.test(String(it.country || "").trim()) || !it.date) continue;
+    out.push({ key: "", year: parseInt(it.date, 10), name: it.title, date: it.date, endDate: it.endDate || "", city: it.city || "", type: it.category === "offseason" ? "Off-season" : "Yarışma", off: it.category === "offseason", cat: it.category, id: it.id });
+  }
+  out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  TREV = { at: Date.now(), list: out };
+  return out;
+}
+function trEventsHtml(list) {
+  const by = new Map(); for (const e of list) { if (!by.has(e.year)) by.set(e.year, []); by.get(e.year).push(e); }
+  const reg = list.filter((e) => !e.off).length, off = list.length - reg;
+  const first = list.length ? Math.min(...list.map((e) => e.year)) : null;
+  const row = (e) => `<li><span class="mu">${esc(e.date ? e.date.slice(5).split("-").reverse().join(".") : "")}${e.endDate && e.endDate !== e.date ? "–" + esc(e.endDate.slice(5).split("-").reverse().join(".")) : ""}</span> <a href="/kaynaklar/${e.cat}/${esc(e.id)}">${esc(e.name)}</a> <span class="chip">${esc(e.off ? "Off-season" : e.type)}</span>${e.city ? ` <span class="mu">· ${esc(e.city)}</span>` : ""}</li>`;
+  return `<p><b>${list.length}</b> etkinlik · <b>${reg}</b> resmî yarışma · <b>${off}</b> off-season${first ? " · " + first + "'den bu yana" : ""}</p>` +
+    [...by.entries()].sort((a, b) => b[0] - a[0]).map(([y, es]) => `<h3>${y} <span class="mu">(${es.length})</span></h3><ul>${es.map(row).join("")}</ul>`).join("") +
+    `<p class="mu">Kaynak: The Blue Alliance; TBA'da olmayan etkinlikler wiki kayıtlarından. Eksik bir etkinlik varsa araştırma uygulamasıyla eklenebilir.</p>`;
+}
+async function trEventsPage() {
+  const list = await trEvents();
+  return shell("Türkiye'deki FRC yarışmaları ve off-season'lar – FRC Kaynakları", "Türkiye'de yapılan tüm FIRST Robotics Competition regional yarışmaları ve off-season etkinlikleri, yıl yıl.", "/kaynaklar/turkiye",
+    `<h1>Türkiye'deki FRC yarışmaları ve off-season'lar</h1><p class="mu">Fikret Yüksel Vakfı'nın düzenlediği resmî regional yarışmalar ile takımların ve vakfın off-season etkinlikleri. Bkz. <a href="/kaynaklar/kurulus/fikret-yuksel-vakfi">Fikret Yüksel Vakfı</a>.</p>${trEventsHtml(list)}`);
+}
 async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
   let html, code = 200, SHORT = false;
   await applyCanon().catch(() => null);
   if (id && canonRedirect(id)) { res.setHeader("Location", canonRedirect(id)); res.setHeader("Cache-Control", "public, max-age=3600"); return res.status(301).end(); }
-  if (cat === "belgeler" && !id) {
+  if (cat === "turkiye" && !id) {
+    html = await trEventsPage();
+  } else if (cat === "belgeler" && !id) {
     html = await docsPage(q);
   } else if (!cat) {
     const st = await stats();
@@ -1004,7 +1043,7 @@ async function page(req, res, parts) {
     html = shell("FRC Kaynakları", "FRC kuralları, yarışmalar, off-season'lar, kickoff'lar, robot parçaları, projeler, hibeler, kuruluşlar, şirketler ve olaylar.", "/kaynaklar",
       `<h1>FRC Kaynakları</h1><p class="mu">${st.total} kayıt${st.updatedAt ? " · son güncelleme " + esc(st.updatedAt.slice(0, 10)) : ""}</p>
 <form action="/kaynaklar"><input name="q" value="${esc(q.q || "")}" placeholder="Ara: swerve, 2024, REV, hibe…"></form>
-<h2>Kategoriler</h2><div class="grid"><div class="card"><h3><a href="/kaynaklar/belgeler">📄 Belgeler ve kaynaklar</a></h3><div class="mu">PDF kılavuzlar, oyun animasyonları, CAD, kod ve kaynak siteler</div></div>${Object.entries(CATS).map(([k, c]) => `<div class="card"><h3><a href="/kaynaklar/${k}">${esc(c.tr)}</a> <span class="mu">(${st.categories[k].count})</span></h3><div class="mu">${esc(c.d)}</div></div>`).join("")}</div>
+<h2>Kategoriler</h2><div class="grid"><div class="card"><h3><a href="/kaynaklar/turkiye">🇹🇷 Türkiye'deki yarışmalar</a></h3><div class="mu">Türkiye'de yapılan tüm FRC regional ve off-season'lar, yıl yıl</div></div><div class="card"><h3><a href="/kaynaklar/belgeler">📄 Belgeler ve kaynaklar</a></h3><div class="mu">PDF kılavuzlar, oyun animasyonları, CAD, kod ve kaynak siteler</div></div>${Object.entries(CATS).map(([k, c]) => `<div class="card"><h3><a href="/kaynaklar/${k}">${esc(c.tr)}</a> <span class="mu">(${st.categories[k].count})</span></h3><div class="mu">${esc(c.d)}</div></div>`).join("")}</div>
 <h2>${q.q ? "Arama sonuçları (" + r.total + ")" : "Son eklenenler"}</h2><div class="grid">${r.items.map(card).join("") || '<p class="mu">Henüz kayıt yok.</p>'}</div>`);
   } else if (CATS[cat] && !id) {
     const r = await search({ category: cat, q: q.q, season: q.sezon, limit: 200, offset: q.offset, sort: ["yarisma", "offseason", "kickoff", "olay"].includes(cat) ? "date" : "title" });
@@ -1037,6 +1076,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
         ["Yer", esc([it.location, it.city, it.country].filter(Boolean).join(", "))], ["Takımlar", (it.teams || []).slice(0, 30).map((n) => `<a href="/takim/${n}">${n}</a>`).join(", ")], ["Site", it.url ? `<a rel="nofollow noopener" href="${esc(it.url)}">${esc(it.url.replace(/^https?:\/\//, "").slice(0, 40))}</a>` : ""]].filter((r) => r[1])
         .concat((it.facts || []).map((f) => [esc(f.k), esc(f.v)]))
         .concat(contactRows(it.contact));
+      const trList = it.id === "fikret-yuksel-vakfi" ? await trEvents().catch(() => null) : null;
       const evTeams = it.extra && it.extra.eventKey && /^\d{4}[a-z0-9]+$/.test(it.extra.eventKey) ? { list: await eventTeams(it.extra.eventKey) } : null;
       const L = await linker().catch(() => null), self = "/kaynaklar/" + cat + "/" + it.id, used = new Set();
       const paras = (t) => String(t || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 80).map((p) => /^•/.test(p) ? "<ul>" + p.split(/\n+/).map((l) => "<li>" + esc(l.replace(/^•\s*/, "")) + "</li>").join("") + "</ul>" : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
@@ -1056,7 +1096,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
         `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
-${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}
+${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}${trList ? `<details class="sec" id="etkinlikler" open><summary><h2>Düzenlediği yarışmalar ve off-season'lar</h2></summary>${trEventsHtml(trList)}<p><a href="/kaynaklar/turkiye">Ayrı sayfada aç →</a></p></details>` : ""}
 ${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
 ${it.tags ? `<p>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>` : ""}
@@ -1112,9 +1152,9 @@ function linkHtml(L, html, opts) {
 function forTeam(L, n) { return (L && L.items ? L.items : []).filter((it) => (it.teams || []).includes(n)).slice(0, 60); }
 
 async function sitemapUrls() {
-  const out = ["/kaynaklar", "/kaynaklar/belgeler", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
+  const out = ["/kaynaklar", "/kaynaklar/belgeler", "/kaynaklar/turkiye", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
   for (const it of await all()) out.push("/kaynaklar/" + it.category + "/" + it.id);
   return out;
 }
 
-module.exports = { applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
