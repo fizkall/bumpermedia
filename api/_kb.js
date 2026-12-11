@@ -42,6 +42,8 @@ function clean(r, cat) {
     teams: [...new Set((Array.isArray(r.teams) ? r.teams : []).map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 100000))].slice(0, 200),
     links: (Array.isArray(r.links) ? r.links : []).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160) })).filter((l) => l.url).slice(0, 40),
     sources: (Array.isArray(r.sources) ? r.sources : [r.source]).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160), date: isoDate(l && l.date) || undefined })).filter((l) => l && l.url).slice(0, 20),
+    facts: (Array.isArray(r.facts) ? r.facts : []).map((f) => ({ k: str(f && (f.k || f.key), 60), v: str(f && (f.v || f.value), 400) })).filter((f) => f.k && f.v).slice(0, 40),
+    sections: (Array.isArray(r.sections) ? r.sections : []).map((x) => ({ title: str(x && x.title, 120), level: Math.min(3, Math.max(1, parseInt(x && x.level, 10) || 1)), text: str(x && x.text, 6000) })).filter((x) => x.title).slice(0, 40),
     photos: (Array.isArray(r.photos) ? r.photos : []).map((p) => (typeof p === "string" ? p : p && p.url)).filter((p) => /^data:image\//.test(String(p || "")) || httpUrl(p)).slice(0, 20),
   };
   if (r.extra && typeof r.extra === "object" && !Array.isArray(r.extra)) {
@@ -240,7 +242,10 @@ function shell(title, desc, canon, body) {
 body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}main{max-width:1100px;margin:0 auto;padding:16px}a{color:var(--a);text-decoration:none}h1{font:400 2rem Georgia,serif;border-bottom:1px solid var(--ln);margin:.4em 0}h2{font:400 1.35rem Georgia,serif;border-bottom:1px solid var(--ln);margin-top:26px}.mu{color:var(--mu);font-size:.88em}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px;overflow:hidden}.card img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:6px}.card h3{margin:.3em 0;font-size:1.02rem}
 .chip{display:inline-block;border:1px solid var(--ln);border-radius:20px;padding:1px 9px;margin:2px;font-size:.82em}.info{float:right;width:300px;max-width:100%;margin:0 0 12px 16px;border:1px solid var(--ln);background:var(--card);padding:10px;font-size:.9em}.info img{width:100%;background:#fff}.info th{text-align:left;padding-right:8px;vertical-align:top}
-ol.refs{font-size:.9em}ol.refs li{margin:4px 0}form input{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);width:260px;max-width:100%}.gal{display:flex;flex-wrap:wrap;gap:8px}.gal img{height:140px;background:#fff;border-radius:6px}@media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
+ol.refs{font-size:.9em}ol.refs li{margin:4px 0}form input{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);width:260px;max-width:100%}.gal{display:flex;flex-wrap:wrap;gap:8px}.gal img{height:140px;background:#fff;border-radius:6px}.info .ib{font-weight:700;text-align:center;padding:4px;background:var(--ln);margin:-10px -10px 8px}.info table{width:100%;border-collapse:collapse}.info tr{border-top:1px solid var(--ln)}.info th,.info td{padding:5px 4px}
+details.sec{border-bottom:1px solid var(--ln);clear:none}details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::before{content:"›";display:inline-block;font-size:1.4em;color:var(--mu);transition:transform .15s;width:14px}details.sec[open]>summary::before{transform:rotate(90deg)}details.sec>summary h2,details.sec>summary h3{border:0;margin:12px 0}details.sec details.sec{margin-left:14px;border-bottom:0}
+.toc{display:inline-block;border:1px solid var(--ln);background:var(--card);padding:8px 14px;margin:10px 0;font-size:.92em}.toc ol{margin:4px 0;padding-left:20px}.rt{width:100%;border-collapse:collapse;font-size:.88em}.rt th{text-align:left;width:150px;vertical-align:top;padding:5px 8px 5px 0;color:var(--mu)}.rt td{padding:5px 0;word-break:break-word}.rt tr{border-top:1px solid var(--ln)}
+@media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
 <body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/takimlar">Takımlar</a></p>${body}
 <p class="mu" style="margin-top:30px">Bu sayfalar <a href="/indir/bumper-arastirma.apk">Bumper Araştırma</a> uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynakçası sayfanın altında verilir.</p></main></body></html>`;
 }
@@ -284,16 +289,31 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const ph = (it.photos || []).map(imgSrc).filter(Boolean);
       const rows = [["Kategori", `<a href="/kaynaklar/${cat}">${esc(CATS[cat].one)}</a>`], ["Üretici", esc(it.vendor || "")], ["Parça no", esc(it.partNumber || "")], ["Fiyat", esc(it.price || "")], ["Miktar", esc(it.amount || "")],
         ["Sezon", (it.seasons || (it.year ? [it.year] : [])).map((y) => `<a href="/kaynaklar/${cat}?sezon=${y}">${y}</a>`).join(", ")], ["Tarih", esc([it.date, it.endDate].filter(Boolean).join(" – "))], ["Son başvuru", esc(it.deadline || "")],
-        ["Yer", esc([it.location, it.city, it.country].filter(Boolean).join(", "))], ["Takımlar", (it.teams || []).slice(0, 30).map((n) => `<a href="/takim/${n}">${n}</a>`).join(", ")], ["Site", it.url ? `<a rel="nofollow noopener" href="${esc(it.url)}">${esc(it.url.replace(/^https?:\/\//, "").slice(0, 40))}</a>` : ""]].filter((r) => r[1]);
+        ["Yer", esc([it.location, it.city, it.country].filter(Boolean).join(", "))], ["Takımlar", (it.teams || []).slice(0, 30).map((n) => `<a href="/takim/${n}">${n}</a>`).join(", ")], ["Site", it.url ? `<a rel="nofollow noopener" href="${esc(it.url)}">${esc(it.url.replace(/^https?:\/\//, "").slice(0, 40))}</a>` : ""]].filter((r) => r[1])
+        .concat((it.facts || []).map((f) => [esc(f.k), esc(f.v)]));
       const L = await linker().catch(() => null), self = "/kaynaklar/" + cat + "/" + it.id, used = new Set();
-      const body = linkHtml(L, String(it.body || "").split(/\n{2,}/).filter(Boolean).slice(0, 60).map((p) => "<p>" + esc(p) + "</p>").join(""), { self, used });
-      const sum = linkHtml(L, esc(it.summary || "Henüz açıklama yok."), { self, used });
+      const paras = (t) => String(t || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 80).map((p) => /^•/.test(p) ? "<ul>" + p.split(/\n+/).map((l) => "<li>" + esc(l.replace(/^•\s*/, "")) + "</li>").join("") + "</ul>" : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
+      const body = linkHtml(L, paras(it.body), { self, used });
+      const sum = linkHtml(L, it.summary ? paras(it.summary) : "<p>Henüz açıklama yok.</p>", { self, used });
+      let pl = 0; const secs = (it.sections || []).map((x, i) => { const level = Math.min(x.level || 1, pl + 1); pl = level; return { ...x, level, id: "b" + (i + 1) }; });
+      const toc = secs.length >= 3 ? `<nav class="toc"><b>İçindekiler</b><ol>${secs.filter((x) => x.level === 1).map((x) => `<li><a href="#${x.id}">${esc(x.title)}</a></li>`).join("")}</ol></nav>` : "";
+      const one = (x) => { const H = x.level === 1 ? "h2" : "h3"; return `<details class="sec l${x.level}" id="${x.id}"><summary><${H}>${esc(x.title)}</${H}></summary>${linkHtml(L, paras(x.text), { self, used })}`; };
+      let secHtml = "", depth = 0;
+      for (const x of secs) { while (depth >= x.level) { secHtml += "</details>"; depth--; } secHtml += one(x); depth = x.level; }
+      while (depth-- > 0) secHtml += "</details>";
+      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", sections: "Bölümler", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen" };
+      const rawVal = (k, v) => k === "sections" ? v.length + " bölüm, " + v.reduce((n, x) => n + x.text.length, 0) + " karakter" : k === "body" ? String(v).length + " karakter" : k === "summary" ? String(v).slice(0, 300) + (String(v).length > 300 ? "…" : "")
+        : k === "facts" ? v.length + " satır" : k === "photos" ? v.map((u, i) => `<a rel="nofollow noopener" href="${esc(imgSrc(u) || "#")}">${i + 1}</a>`).join(" ") : k === "links" || k === "sources" ? v.map((l) => `<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>`).join("<br>")
+        : k === "url" ? `<a rel="nofollow noopener" href="${esc(v)}">${esc(v)}</a>` : k === "extra" ? Object.entries(v).map(([a, b]) => esc(a) + ": " + esc(b)).join("<br>") : Array.isArray(v) ? esc(v.join(", ")) : k === "by" ? esc(String(v).replace(/^apikey:.*/, "API anahtarı").replace(/^[A-Za-z0-9]{20,}$/, "yönetici")) : esc(v);
+      const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
-        `<h1>${esc(it.title)}</h1><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
-<h2>Hakkında</h2><p>${sum}</p>${body}
-${ph.length > 1 ? `<h2>Fotoğraflar</h2><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div>` : ""}
+        `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div><table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
+${sum}${toc}${body}${secHtml}
+${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
 ${it.tags ? `<p>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>` : ""}
-${it.links ? `<h2>Bağlantılar</h2><ul>${it.links.map((l) => `<li><a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a></li>`).join("")}</ul>` : ""}
+${it.links ? `<details class="sec"><summary><h2>Bağlantılar</h2></summary><ul>${it.links.map((l) => `<li><a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a></li>`).join("")}</ul></details>` : ""}
+${raw}
+<script>(function(){function o(){var h=location.hash.slice(1),e=h&&document.getElementById(h);if(e&&e.tagName==="DETAILS"){for(var p=e;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;e.scrollIntoView()}}addEventListener("hashchange",o);o();if(matchMedia("(min-width:900px)").matches)document.querySelectorAll("details.sec:not(.raw)").forEach(function(d){d.open=true})})()</script>
 ${kaynakca(it)}
 <p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}</p>`);
     }

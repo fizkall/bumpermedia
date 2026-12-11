@@ -150,7 +150,9 @@ function show(it) {
 async function add(items) { items = items.filter(Boolean); items.forEach(show); queue.push(...items); if (queue.length >= 80) await flush(); }
 async function flush() {
   while (queue.length) {
-    const part = queue.splice(0, 80);
+    let n = 0, size = 0;
+    while (n < queue.length && n < 80) { size += JSON.stringify(queue[n]).length; if (n && size > 3000000) break; n++; }
+    const part = queue.splice(0, n);
     try { const r = await server("import", { items: part }); sent += r.ok || 0;
       (r.refs || []).forEach((ref, i) => { const el = part[i] && part[i]._el; if (!el || !ref) return; const [c, id] = ref.split("/"); const u = "https://bumpermedia.online/kaynaklar/" + c + "/" + encodeURIComponent(id);
         el.title = "Bumper Media sayfasını aç"; el.style.cursor = "pointer"; el.onclick = () => window.open(u, "_blank"); el.classList.add("live"); }); total += part.length; $("sum").textContent = "Siteye eklenen: " + sent; }
@@ -342,17 +344,49 @@ const SEED = [
   ["kural", "https://www.firstinspires.org/resource-library/frc/competition-manual-qa-system"], ["kural", "https://frc-qa.firstinspires.org/"],
   ["sirket", "https://www.revrobotics.com"], ["sirket", "https://www.andymark.com"], ["sirket", "https://wcproducts.com"], ["sirket", "https://store.ctr-electronics.com"], ["sirket", "https://www.thethriftybot.com"], ["sirket", "https://www.swervedrivespecialties.com"],
 ];
+const WSKIP = /^(references|notes|external links|see also|further reading|bibliography|citations|sources|footnotes|kaynakça|kaynaklar|dış bağlantılar|ayrıca bakınız|notlar|dipnotlar)$/i;
+function wikiSections(txt) {
+  const out = []; let cur = null, intro = [];
+  for (const line of String(txt || "").split("\n")) {
+    const h = /^(={2,4})\s*(.+?)\s*\1\s*$/.exec(line);
+    if (h) { cur = { title: h[2].slice(0, 120), level: h[1].length - 1, text: "" }; out.push(cur); continue; }
+    if (cur) cur.text += line + "\n"; else intro.push(line);
+  }
+  // Atlanan baslik altindaki alt basliklar da atlanir
+  let skip = 0; const keep = [];
+  for (const x of out) { if (skip && x.level > skip) continue; skip = 0; if (WSKIP.test(x.title)) { skip = x.level; continue; } x.text = x.text.replace(/\n{3,}/g, "\n\n").trim().slice(0, 6000); keep.push(x); }
+  return { intro: intro.join("\n").trim(), sections: keep.filter((x) => x.text || keep.some((y) => y.level > x.level)).slice(0, 40) };
+}
+async function wikiFacts(lang, title) {
+  try {
+    const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&origin=*&redirects=1&prop=text&section=0&page=" + encodeURIComponent(title));
+    const d = new DOMParser().parseFromString(j.parse && j.parse.text || "", "text/html");
+    d.querySelectorAll("sup, style, .reference, .mw-editsection").forEach((e) => e.remove());
+    const box = d.querySelector("table.infobox, table.vcard, table.infobox_v2"); if (!box) return [];
+    const out = [];
+    for (const tr of box.querySelectorAll("tr")) {
+      const th = tr.querySelector("th"), td = tr.querySelector("td");
+      if (!th || !td) continue;
+      tr.querySelectorAll("br").forEach((b) => b.replaceWith(", "));
+      const k = th.textContent.replace(/\s+/g, " ").trim(), v = td.textContent.replace(/\s+/g, " ").replace(/\s+,/g, ",").replace(/(,\s*)+$/, "").trim();
+      if (k && v && k.length < 60) out.push({ k, v: v.slice(0, 400) });
+    }
+    return out.slice(0, 40);
+  } catch (e) { return []; }
+}
 async function readWiki(spec, cat) {
   const i = spec.indexOf(":"), lang = spec.slice(0, i), title = spec.slice(i + 1);
-  // REST summary ucu kapandı (404); klasik action API kullanılıyor
-  const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=extracts|pageimages|info|pageprops&exintro=1&explaintext=1&piprop=original|thumbnail&pithumbsize=800&inprop=url&titles=" + encodeURIComponent(title.replace(/_/g, " ")));
+  // REST summary ucu kapandi (404); klasik action API: tam metin + bilgi kutusu
+  const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=extracts|pageimages|info|pageprops&explaintext=1&exsectionformat=wiki&piprop=original|thumbnail&pithumbsize=800&inprop=url&titles=" + encodeURIComponent(title.replace(/_/g, " ")));
   const pg = j.query && j.query.pages && j.query.pages[0];
   if (!pg || pg.missing || pg.invalid || (pg.pageprops && "disambiguation" in pg.pageprops)) { log(spec + ": sayfa yok, atlandı"); return null; }
   const url = pg.fullurl || "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(pg.title.replace(/ /g, "_"));
   const ph = pg.original ? pg.original.source : pg.thumbnail ? pg.thumbnail.source : "";
-  return { category: cat, id: (lang === "en" ? "" : lang + "-") + pg.title, title: pg.title, summary: (pg.extract || "").slice(0, 4000), url,
-    photos: ph ? [ph] : [], seasons: [], tags: ["Wikipedia"],
-    sources: [{ url, title: "Wikipedia: " + pg.title }] };
+  const W = wikiSections(pg.extract), facts = await wikiFacts(lang, pg.title);
+  const all = W.intro + "\n" + W.sections.map((x) => x.text).join("\n");
+  return { category: cat, id: (lang === "en" ? "" : lang + "-") + pg.title, title: pg.title, summary: W.intro.slice(0, 2000), url,
+    photos: ph ? [ph] : [], seasons: seasonsIn(all), teams: teamsIn(all), tags: ["Wikipedia"], facts, sections: W.sections,
+    sources: [{ url, title: "Wikipedia: " + pg.title + " (CC BY-SA)" }] };
 }
 async function modWiki() {
   let n = 0;
@@ -388,6 +422,15 @@ async function readPage(url, cat) {
   const root = doc.querySelector("article, main, [role=main], .content, #content") || doc.body;
   const paras = [...root.querySelectorAll("p, li")].map((p) => p.textContent.replace(/\s+/g, " ").trim()).filter((t) => t.length > 40).slice(0, 40);
   const body = paras.join("\n\n").slice(0, 12000);
+  const sections = []; let sc = null;
+  for (const el of root.querySelectorAll("h2, h3, p, li")) {
+    const t = el.textContent.replace(/\s+/g, " ").trim();
+    if (/^H[23]$/.test(el.tagName)) { if (t && t.length < 120) { sc = { title: t, level: el.tagName === "H2" ? 1 : 2, text: "" }; sections.push(sc); } continue; }
+    if (sc && t.length > 20 && sc.text.length < 6000) sc.text += (el.tagName === "LI" ? "• " : "") + t + "\n\n";
+  }
+  const facts = [];
+  for (const tr of root.querySelectorAll("table tr")) { const c2 = tr.querySelectorAll("th, td"); if (c2.length !== 2) continue; const k = c2[0].textContent.replace(/\s+/g, " ").trim(), v = c2[1].textContent.replace(/\s+/g, " ").trim(); if (k && v && k.length < 60 && v.length < 400) facts.push({ k, v }); if (facts.length >= 40) break; }
+  for (const dl of root.querySelectorAll("dl")) for (const dt of dl.querySelectorAll("dt")) { const dd = dt.nextElementSibling; if (dd && dd.tagName === "DD" && facts.length < 40) facts.push({ k: dt.textContent.trim().slice(0, 60), v: dd.textContent.replace(/\s+/g, " ").trim().slice(0, 400) }); }
   const desc = meta("og:description") || meta("description") || paras[0] || "";
   const imgs = [meta("og:image"), ...[...root.querySelectorAll("img")].filter((i) => !/logo|icon|sprite|avatar|pixel/i.test(i.getAttribute("src") || "") && (+i.getAttribute("width") || 300) >= 150).map((i) => i.getAttribute("data-src") || i.getAttribute("src"))].filter(Boolean).map((u) => abs(u, r.url || url)).filter((u) => /^https:/.test(u));
   const c = cat && cat !== "auto" ? cat : guessCat(url, title + " " + desc + " " + body.slice(0, 2000));
@@ -396,6 +439,7 @@ async function readPage(url, cat) {
   return { category: c, id: host(url) + "-" + (new URL(url).pathname.split("/").filter(Boolean).slice(-2).join("-") || "ana"), title, summary: desc.slice(0, 900), body,
     url, photos: [...new Set(imgs)].slice(0, 8), seasons: seasonsIn(title + " " + body), teams: teamsIn(body), date: String(date || "").slice(0, 10),
     vendor: c === "parca" ? meta("og:site_name") || host(url) : "", price: price ? price + " " + (meta("product:price:currency") || "") : "",
+    facts, sections: sections.filter((x) => x.text.trim()).slice(0, 40).map((x) => Object.assign(x, { text: x.text.trim() })),
     sources: [{ url, title: (meta("og:site_name") || host(url)) + ": " + title }] };
 }
 async function modLinks(list) {
