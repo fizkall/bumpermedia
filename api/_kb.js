@@ -254,15 +254,22 @@ const AI_SYS = "Sen bir FRC (FIRST Robotics Competition) ansiklopedisi editörü
   "\"facts\":[{\"k\":\"Türkçe etiket\",\"v\":\"değer\"}] (en fazla 10; kuruluş yılı, ülke, üretici, sezon, kişi rolü gibi kayıtta geçen önemli bilgiler),\n" +
   "\"seasons\":[metinde FRC sezonu olarak geçen yıllar], \"teams\":[metinde geçen FRC takım numaraları], \"vendor\":\"parça ise üretici\", \"tags\":[\"en fazla 6 kısa Türkçe etiket\"]}\n" +
   "Kategoriler: kural=oyun kuralları/kılavuz, veri=istatistik siteleri/API/yazılım kütüphaneleri, yarisma=resmî yarışma etkinliği, offseason=sezon dışı etkinlik, kickoff=sezon oyunu/kickoff, parca=satılan robot parçası, proje=açık kaynak kod/CAD projesi, hibe=hibe/burs/destek programı, kurulus=vakıf/dernek/takım/topluluk/kişi, sirket=şirket/sponsor/üretici, olay=haber/duyuru/forum konusu.";
+const AI_ARTICLE = "\nBu kayıt bir web sitesinden alındı; metinde menü, çerez uyarısı, iletişim formu, 'abone ol', telif satırı gibi site kalıntıları olabilir. " +
+  "Ek olarak \"article\":[{\"title\":\"Türkçe bölüm başlığı\",\"text\":\"Türkçe ansiklopedik paragraflar\"}] alanını yaz: kaynaktaki bilgileri Wikipedia makalesi gibi, üçüncü şahıs ve tarafsız dille (\"biz\", \"vakfımız\" gibi ifadeler olmadan) yeniden düzenle; " +
+  "site kalıntılarını, çerez/form/iletişim formu metinlerini at; yalnızca kaynakta geçen bilgileri kullan; 2-6 bölüm (örn. Tarihçe, Faaliyetler, FRC ile ilişkisi, Misyon ve vizyon). " +
+  "Başlık sayfanın değil kaydın konusunun adı olsun ('Hakkımızda', 'Ana Sayfa', 'About' gibi başlıkları kurumun/ürünün adıyla değiştir).";
+const isWiki = (it) => (it.tags || []).includes("Wikipedia") || /wikipedia\.org/.test(it.url || "");
 function aiInput(it) {
   const o = { title: it.title, category: it.category, url: it.url || "", vendor: it.vendor || "", summary: String(it.summary || "").slice(0, 1500),
     facts: (it.facts || []).slice(0, 15), sections: (it.sections || []).slice(0, 30).map((x) => ({ title: x.title, text: String(x.text || "").slice(0, 300) })),
-    body: String(it.body || "").slice(0, 1500), tags: it.tags || [], seasons: it.seasons || [] };
-  return JSON.stringify(o).slice(0, 14000);
+    body: String(it.body || "").slice(0, isWiki(it) ? 1500 : 6000), tags: it.tags || [], seasons: it.seasons || [] };
+  if (!isWiki(it)) o.sections = (it.sections || []).slice(0, 30).map((x) => ({ title: x.title, text: String(x.text || "").slice(0, 1200) }));
+  return JSON.stringify(o).slice(0, isWiki(it) ? 14000 : 24000);
 }
 async function aiOne(it) {
   const LLM = require("./_llm");
-  const r = await LLM.chat({ messages: [{ role: "system", content: AI_SYS }, { role: "user", content: aiInput(it) }], temperature: 0.1, max_tokens: 1400 }, { budgetMs: 25000 });
+  const web = !isWiki(it);
+  const r = await LLM.chat({ messages: [{ role: "system", content: AI_SYS + (web ? AI_ARTICLE : "") }, { role: "user", content: aiInput(it) }], temperature: 0.2, max_tokens: web ? 3500 : 1400 }, { budgetMs: 25000 });
   if (r.status !== 200) throw new Error((r.json && r.json.error && (r.json.error.message || r.json.error)) || "HTTP " + r.status);
   const t = String(r.json.choices[0].message.content || "");
   const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
@@ -278,6 +285,7 @@ function aiApply(it, j, provider) {
   const tm = (Array.isArray(j.teams) ? j.teams : []).map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 100000); if (tm.length) o.teams = [...new Set([...(o.teams || []), ...tm])].slice(0, 200);
   if (j.vendor && !o.vendor) o.vendor = str(j.vendor, 120);
   if (Array.isArray(j.tags)) o.tags = [...new Set([...(o.tags || []), ...j.tags.map((x) => str(x, 40)).filter(Boolean).slice(0, 6)])].slice(0, 30);
+  if (Array.isArray(j.article)) { const art = j.article.map((x) => ({ title: str(x && x.title, 120), text: str(x && x.text, 6000) })).filter((x) => x.title && x.text).slice(0, 12); if (art.length) o.article = art; }
   if (j.relevant === false) { o.aiIrrelevant = true; o.tags = [...new Set([...(o.tags || []), "Alakasız olabilir"])]; } else delete o.aiIrrelevant;
   o.aiAt = new Date().toISOString(); o.aiBy = provider || "";
   const cat = CATS[j.category] ? j.category : it.category;
@@ -387,20 +395,22 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const paras = (t) => String(t || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 80).map((p) => /^•/.test(p) ? "<ul>" + p.split(/\n+/).map((l) => "<li>" + esc(l.replace(/^•\s*/, "")) + "</li>").join("") + "</ul>" : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
       const body = linkHtml(L, paras(it.body), { self, used });
       const sum = linkHtml(L, it.summaryTr ? paras(it.summaryTr) + (it.summary ? `<details class="sec"><summary><h3>Orijinal metin</h3></summary>${paras(it.summary)}</details>` : "") : it.summary ? paras(it.summary) : "<p>Henüz açıklama yok.</p>", { self, used });
-      let pl = 0; const secs = (it.sections || []).map((x, i) => { const level = Math.min(x.level || 1, pl + 1); pl = level; return { ...x, level, id: "b" + (i + 1) }; });
+      const art = Array.isArray(it.article) && it.article.length ? it.article : null;
+      let pl = 0; const secs = (art ? art.map((x) => ({ title: x.title, level: 1, text: x.text })) : it.sections || []).map((x, i) => { const level = Math.min(x.level || 1, pl + 1); pl = level; return { ...x, level, id: "b" + (i + 1) }; });
       const toc = secs.length >= 3 ? `<nav class="toc"><b>İçindekiler</b><ol>${secs.filter((x) => x.level === 1).map((x) => `<li><a href="#${x.id}">${esc(x.titleTr || x.title)}</a></li>`).join("")}</ol></nav>` : "";
       const one = (x) => { const H = x.level === 1 ? "h2" : "h3"; return `<details class="sec l${x.level}" id="${x.id}"><summary><${H}>${esc(x.titleTr || x.title)}${x.titleTr && x.titleTr !== x.title ? ` <span class="mu" style="font-size:.6em">(${esc(x.title)})</span>` : ""}</${H}></summary>${linkHtml(L, paras(x.text), { self, used })}`; };
       let secHtml = "", depth = 0;
       for (const x of secs) { while (depth >= x.level) { secHtml += "</details>"; depth--; } secHtml += one(x); depth = x.level; }
       while (depth-- > 0) secHtml += "</details>";
-      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", summaryTr: "Türkçe özet (YZ)", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", sections: "Bölümler", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen", aiAt: "YZ düzenlemesi", aiBy: "YZ sağlayıcı" };
-      const rawVal = (k, v) => k === "sections" ? v.length + " bölüm, " + v.reduce((n, x) => n + x.text.length, 0) + " karakter" : k === "body" ? String(v).length + " karakter" : k === "summary" || k === "summaryTr" ? String(v).slice(0, 300) + (String(v).length > 300 ? "…" : "")
+      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", summaryTr: "Türkçe özet (YZ)", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", sections: "Bölümler", article: "YZ makalesi", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen", aiAt: "YZ düzenlemesi", aiBy: "YZ sağlayıcı" };
+      const rawVal = (k, v) => k === "article" ? v.length + " bölüm" : k === "sections" ? v.length + " bölüm, " + v.reduce((n, x) => n + x.text.length, 0) + " karakter" : k === "body" ? String(v).length + " karakter" : k === "summary" || k === "summaryTr" ? String(v).slice(0, 300) + (String(v).length > 300 ? "…" : "")
         : k === "facts" ? v.length + " satır" : k === "photos" ? v.map((u, i) => `<a rel="nofollow noopener" href="${esc(imgSrc(u) || "#")}">${i + 1}</a>`).join(" ") : k === "links" || k === "sources" ? v.map((l) => `<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>`).join("<br>")
         : k === "url" ? `<a rel="nofollow noopener" href="${esc(v)}">${esc(v)}</a>` : k === "extra" ? Object.entries(v).map(([a, b]) => esc(a) + ": " + esc(b)).join("<br>") : Array.isArray(v) ? esc(v.join(", ")) : k === "by" ? esc(String(v).replace(/^apikey:.*/, "API anahtarı").replace(/^[A-Za-z0-9]{20,}$/, "yönetici")) : esc(v);
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
         `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div><table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
-${sum}${toc}${body}${secHtml}
+${sum}${toc}${art ? "" : body}${secHtml}
+${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
 ${it.tags ? `<p>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>` : ""}
 ${it.links ? `<details class="sec"><summary><h2>Bağlantılar</h2></summary><ul>${it.links.map((l) => `<li><a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a></li>`).join("")}</ul></details>` : ""}

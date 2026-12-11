@@ -430,6 +430,9 @@ async function modWiki() {
 }
 
 // ---------- 7) Genel sayfa okuyucu (eklenen linkler) ----------
+// Site kalintilari: cerez uyarisi, iletisim formu, abonelik, telif satiri
+const JUNK_H = /^(çerez|cookie|gizlilik|privacy|kvkk|iletişim(e geçin)?|contact( us)?|bize ulaşın|newsletter|bülten|abone ol|subscribe|sosyal medya|follow us|bizi takip edin|giriş yap|login|sepet|cart|menü|menu|arama|search|paylaş|share)\b/i;
+const JUNK_P = /(çerez|cookie)(ler)?\s*(kullan|politika|tercih|policy|settings|ayar)|aşağıdaki formu|formu doldur|form(u)? kullanabilirsiniz|all rights reserved|tüm hakları saklıdır|©\s*\d{4}|abone ol|subscribe to our|sign up for our newsletter|javascript (is )?(disabled|required)/i;
 async function readPage(url, cat) {
   if (knownUrl(url)) { skipped(1); return null; }
   // Ozel durumlar: Wikipedia, GitHub, Shopify urunu, RSS
@@ -448,15 +451,20 @@ async function readPage(url, cat) {
   if (/^\s*<\?xml|<rss[\s>]|<feed[\s>]/i.test(r.text.slice(0, 500))) { await readFeed(url); return null; }
   const doc = new DOMParser().parseFromString(r.text, "text/html");
   const meta = (k) => { const e = doc.querySelector('meta[property="' + k + '"],meta[name="' + k + '"]'); return e ? (e.getAttribute("content") || "").trim() : ""; };
-  const title = (meta("og:title") || (doc.querySelector("h1") || {}).textContent || doc.title || host(url)).trim().slice(0, 200);
-  doc.querySelectorAll("script,style,nav,footer,header,noscript,form,aside").forEach((e) => e.remove());
+  const site = meta("og:site_name") || (doc.title || "").split(/\s[|–—-]\s/).pop().trim() || host(url);
+  let title = (meta("og:title") || (doc.querySelector("h1") || {}).textContent || doc.title || host(url)).replace(/\s+/g, " ").trim().slice(0, 200);
+  // "Hakkimizda", "Ana Sayfa", "About us" gibi genel sayfa adlari yerine kurumun adi
+  if (/^(hakk[ıi]m[ıi]zda|ana ?sayfa|anasayfa|home|homepage|about( us)?|biz kimiz|kurumsal|welcome|ho[sş] ?geldiniz)$/i.test(title.replace(/\s*[|–—-].*$/, "").trim())) title = site;
+  else title = title.replace(new RegExp("\\s[|–—-]\\s" + site.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"), "").trim() || title;
+  doc.querySelectorAll("script,style,nav,footer,header,noscript,form,aside,iframe,button,dialog,[role=dialog],[aria-modal],[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=gdpr i],[class*=newsletter i],[class*=popup i],[class*=modal i],[class*=breadcrumb i],[class*=share i],[class*=social i]").forEach((e) => e.remove());
   const root = doc.querySelector("article, main, [role=main], .content, #content") || doc.body;
-  const paras = [...root.querySelectorAll("p, li")].map((p) => p.textContent.replace(/\s+/g, " ").trim()).filter((t) => t.length > 40).slice(0, 40);
+  const paras = [...new Set([...root.querySelectorAll("p, li")].map((p) => p.textContent.replace(/\s+/g, " ").trim()).filter((t) => t.length > 40 && !JUNK_P.test(t)))].slice(0, 40);
   const body = paras.join("\n\n").slice(0, 12000);
   const sections = []; let sc = null;
   for (const el of root.querySelectorAll("h2, h3, p, li")) {
     const t = el.textContent.replace(/\s+/g, " ").trim();
-    if (/^H[23]$/.test(el.tagName)) { if (t && t.length < 120) { sc = { title: t, level: el.tagName === "H2" ? 1 : 2, text: "" }; sections.push(sc); } continue; }
+    if (/^H[23]$/.test(el.tagName)) { sc = null; if (t && t.length < 120 && !JUNK_H.test(t)) { sc = { title: t, level: el.tagName === "H2" ? 1 : 2, text: "" }; sections.push(sc); } continue; }
+    if (JUNK_P.test(t)) continue;
     if (sc && t.length > 20 && sc.text.length < 6000) sc.text += (el.tagName === "LI" ? "• " : "") + t + "\n\n";
   }
   const facts = [];
