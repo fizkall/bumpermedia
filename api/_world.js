@@ -109,12 +109,12 @@ function merge(tbaTeams, tbaSocial, archive, activeBlob) {
 }
 // TBA listesi hic yoksa ya da 26 saatten eskiyse ilk istek onu TBA'den doldurur (cron/yonetici beklenmez).
 // Basarisiz olursa 10 dk tekrar denenmez; ayni anda tek senkron calisir.
-let FILL = null, FILL_FAIL = 0;
+let FILL = null, FILL_FAIL = 0, LAST_ERR = null;
 async function ensureTeams(a) {
   const age = a && a.updatedAt ? Date.now() - Date.parse(a.updatedAt) : Infinity;
   if (age < 26 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 6 * 3600000) return a;
   if (!FILL) FILL = syncTeams().then((teams) => ({ updatedAt: new Date().toISOString(), count: teams.length, teams }))
-    .catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
+    .catch((er) => { FILL_FAIL = Date.now(); LAST_ERR = "teams: " + String((er && er.message) || er).slice(0, 200); console.error("world fill", LAST_ERR); return null; }).finally(() => { FILL = null; });
   return (await FILL) || a;
 }
 // Aktif sezon listeleri ayri Blob'da (world/active.json); yoksa ya da 12 saatten eskiyse TBA'dan yenilenir
@@ -125,7 +125,7 @@ async function ensureActive(v) {
   if (!AFILL) AFILL = seasonLists().then(async (years) => {
     if (!Object.keys(years).length) throw new Error("sezon listesi alinamadi");
     const o = { updatedAt: new Date().toISOString(), rule: ACTIVE_YEARS, years };
-    if (S.enabled()) await writeBlob(BLOB_ACTIVE, o).catch(() => {});
+    if (S.enabled()) await writeBlob(BLOB_ACTIVE, o).catch((er) => { LAST_ERR = "active write: " + String((er && er.message) || er).slice(0, 200); console.error("world active", LAST_ERR); });
     return o;
   }).catch(() => { AFAIL = Date.now(); return null; }).finally(() => { AFILL = null; });
   return (await AFILL) || v;
@@ -217,6 +217,7 @@ function status(d) {
     trTeams: d.teams.filter((t) => t.tr).length,
     activeRule: "Aktif: " + ACTIVE_YEARS.join(" veya ") + " sezonunda katıldı; öncekiler pasif",
     storage: S.backend(),
+    lastError: LAST_ERR,
     activeTeams: d.activeKnown ? d.teams.filter((t) => t.status === "aktif").length : null,
     passiveTeams: d.activeKnown ? d.teams.filter((t) => t.status === "pasif").length : null,
     tbaUpdatedAt: d.tbaUpdatedAt, socialUpdatedAt: d.socialUpdatedAt, socialChecked: d.socialDone,
