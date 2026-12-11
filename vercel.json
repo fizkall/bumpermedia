@@ -126,7 +126,27 @@
         }
       ],
       "destination": "https://bumpermedia.online/:path*",
-      "permanent": false
+      "permanent": true
+    },
+    {
+      "source": "/wrapped.html",
+      "destination": "/wrapped",
+      "permanent": true
+    },
+    {
+      "source": "/privacy.html",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/claude-connector.html",
+      "destination": "/claude",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
     }
   ],
   "rewrites": [
