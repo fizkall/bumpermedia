@@ -415,7 +415,7 @@ async function readWiki(spec, cat) {
   const W = wikiSections(pg.extract), facts = await wikiFacts(lang, pg.title);
   const all = W.intro + "\n" + W.sections.map((x) => x.text).join("\n");
   return { category: cat, id: (lang === "en" ? "" : lang + "-") + pg.title, title: pg.title, summary: W.intro.slice(0, 2000), url,
-    photos: ph ? [ph] : [], seasons: seasonsIn(all), teams: teamsIn(all), tags: ["Wikipedia"], facts, sections: W.sections,
+    photos: ph && !/flag_of|bayra[gğ]|commons-logo|question_book|ambox|wiki_letter|padlock|disambig|map_of|location_map|harita/i.test(ph) ? [ph] : [], seasons: seasonsIn(all), teams: teamsIn(all), tags: ["Wikipedia"], facts, sections: W.sections,
     sources: [{ url, title: "Wikipedia: " + pg.title + " (CC BY-SA)" }] };
 }
 async function modWiki() {
@@ -430,6 +430,26 @@ async function modWiki() {
 }
 
 // ---------- 7) Genel sayfa okuyucu (eklenen linkler) ----------
+// Saçma fotograflari ele: logo/ikon/bayrak/odeme/izleme pikseli/yer tutucu vb.
+const BAD_IMG = /logo|icon|favicon|sprite|avatar|pixel|1x1|spacer|blank|transparent|placeholder|loader|spinner|loading|badge|flag[_-]|flag_of|bayrak|payment|visa|mastercard|paypal|amex|stripe|cookie|arrow|button|emoji|smiley|star-rating|rating|captcha|qr[-_]?code|banner-ad|advert|reklam|tracking|analytics|facebook\.com\/tr|doubleclick|gravatar|wp-includes|commons-logo|wiki_letter|question_book|edit-clear|ambox|padlock|lock-|\.svg(\?|$)|\.gif(\?|$)|data:image/i;
+// Iletisim bilgileri: e-posta, telefon, adres, sosyal medya (footer silinmeden once)
+function contactOf(doc, base) {
+  const txt = (doc.body ? doc.body.textContent : "").replace(/\s+/g, " ");
+  const emails = new Set(), phones = new Set(), social = {};
+  for (const a of doc.querySelectorAll("a[href]")) {
+    const h = a.getAttribute("href") || "";
+    if (/^mailto:/i.test(h)) emails.add(decodeURIComponent(h.slice(7).split("?")[0]).trim().toLowerCase());
+    else if (/^tel:/i.test(h)) phones.add(h.slice(4).replace(/[^\d+]/g, ""));
+    else { const u = abs(h, base); const m = /^https?:\/\/(?:www\.|tr\.|m\.)?(instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|facebook\.com|tiktok\.com|github\.com)\/([^?#]+)/i.exec(u);
+      if (m && !/sharer|share|intent|login|policies|privacy|help/i.test(m[2])) { const k = m[1].replace(/\.com$/, "").replace(/^x$/, "twitter"); if (!social[k]) social[k] = u.split("?")[0]; } }
+  }
+  for (const m of txt.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g)) if (!/\.(png|jpe?g|webp|gif)$/i.test(m[0]) && !/example|sentry|wixpress|domain\.com/i.test(m[0])) emails.add(m[0].toLowerCase());
+  for (const m of txt.matchAll(/(?:\+90|0)\s?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}|\+1[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g)) phones.add(m[0].replace(/[^\d+]/g, ""));
+  const ad = doc.querySelector("address"); let address = ad ? ad.textContent.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  if (!address) { const m = /(?:Adres|Address)\s*:?\s*(.{15,140}?(?:\d{5}|Türkiye|Turkey|USA|İstanbul|Ankara|İzmir)(?:[^.|•]{0,30}?(?:Türkiye|Turkey|USA))?)(?=\s|$)/i.exec(txt); if (m) address = m[1].trim(); }
+  const o = { email: [...emails].slice(0, 5), phone: [...phones].filter((p) => p.replace(/\D/g, "").length >= 10).slice(0, 4), address, social };
+  return o.email.length || o.phone.length || o.address || Object.keys(social).length ? o : undefined;
+}
 // Site kalintilari: cerez uyarisi, iletisim formu, abonelik, telif satiri
 const JUNK_H = /^(çerez|cookie|gizlilik|privacy|kvkk|iletişim(e geçin)?|contact( us)?|bize ulaşın|newsletter|bülten|abone ol|subscribe|sosyal medya|follow us|bizi takip edin|giriş yap|login|sepet|cart|menü|menu|arama|search|paylaş|share)\b/i;
 const JUNK_P = /(çerez|cookie)(ler)?\s*(kullan|politika|tercih|policy|settings|ayar)|aşağıdaki formu|formu doldur|form(u)? kullanabilirsiniz|all rights reserved|tüm hakları saklıdır|©\s*\d{4}|abone ol|subscribe to our|sign up for our newsletter|javascript (is )?(disabled|required)/i;
@@ -456,6 +476,7 @@ async function readPage(url, cat) {
   // "Hakkimizda", "Ana Sayfa", "About us" gibi genel sayfa adlari yerine kurumun adi
   if (/^(hakk[ıi]m[ıi]zda|ana ?sayfa|anasayfa|home|homepage|about( us)?|biz kimiz|kurumsal|welcome|ho[sş] ?geldiniz)$/i.test(title.replace(/\s*[|–—-].*$/, "").trim())) title = site;
   else title = title.replace(new RegExp("\\s[|–—-]\\s" + site.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"), "").trim() || title;
+  const contact = contactOf(doc, r.url || url);
   doc.querySelectorAll("script,style,nav,footer,header,noscript,form,aside,iframe,button,dialog,[role=dialog],[aria-modal],[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[class*=gdpr i],[class*=newsletter i],[class*=popup i],[class*=modal i],[class*=breadcrumb i],[class*=share i],[class*=social i]").forEach((e) => e.remove());
   const root = doc.querySelector("article, main, [role=main], .content, #content") || doc.body;
   const paras = [...new Set([...root.querySelectorAll("p, li")].map((p) => p.textContent.replace(/\s+/g, " ").trim()).filter((t) => t.length > 40 && !JUNK_P.test(t)))].slice(0, 40);
@@ -471,12 +492,14 @@ async function readPage(url, cat) {
   for (const tr of root.querySelectorAll("table tr")) { const c2 = tr.querySelectorAll("th, td"); if (c2.length !== 2) continue; const k = c2[0].textContent.replace(/\s+/g, " ").trim(), v = c2[1].textContent.replace(/\s+/g, " ").trim(); if (k && v && k.length < 60 && v.length < 400) facts.push({ k, v }); if (facts.length >= 40) break; }
   for (const dl of root.querySelectorAll("dl")) for (const dt of dl.querySelectorAll("dt")) { const dd = dt.nextElementSibling; if (dd && dd.tagName === "DD" && facts.length < 40) facts.push({ k: dt.textContent.trim().slice(0, 60), v: dd.textContent.replace(/\s+/g, " ").trim().slice(0, 400) }); }
   const desc = meta("og:description") || meta("description") || paras[0] || "";
-  const imgs = [meta("og:image"), ...[...root.querySelectorAll("img")].filter((i) => !/logo|icon|sprite|avatar|pixel/i.test(i.getAttribute("src") || "") && (+i.getAttribute("width") || 300) >= 150).map((i) => i.getAttribute("data-src") || i.getAttribute("src"))].filter(Boolean).map((u) => abs(u, r.url || url)).filter((u) => /^https:/.test(u));
+  const imgs = [meta("og:image"), ...[...root.querySelectorAll("img")].filter((i) => { const src = i.getAttribute("data-src") || i.getAttribute("src") || "", w = +i.getAttribute("width") || +i.naturalWidth || 300, h = +i.getAttribute("height") || 300;
+      return !BAD_IMG.test(src + " " + (i.getAttribute("alt") || "") + " " + (i.className || "")) && w >= 200 && h >= 120 && !(w / h > 5 || h / w > 5); }).map((i) => i.getAttribute("data-src") || i.getAttribute("src"))]
+    .filter(Boolean).map((u) => abs(u, r.url || url)).filter((u) => /^https:/.test(u) && !BAD_IMG.test(u));
   const c = cat && cat !== "auto" ? cat : guessCat(url, title + " " + desc + " " + body.slice(0, 2000));
   const date = meta("article:published_time") || ((doc.querySelector("time[datetime]") || { getAttribute: () => "" }).getAttribute("datetime"));
   const price = meta("product:price:amount") || meta("og:price:amount");
   return { category: c, id: host(url) + "-" + (new URL(url).pathname.split("/").filter(Boolean).slice(-2).join("-") || "ana"), title, summary: desc.slice(0, 900), body,
-    url, photos: [...new Set(imgs)].slice(0, 8), seasons: seasonsIn(title + " " + body), teams: teamsIn(body), date: String(date || "").slice(0, 10),
+    url, photos: [...new Set(imgs)].slice(0, 6), contact, seasons: seasonsIn(title + " " + body), teams: teamsIn(body), date: String(date || "").slice(0, 10),
     vendor: c === "parca" ? meta("og:site_name") || host(url) : "", price: price ? price + " " + (meta("product:price:currency") || "") : "",
     facts, sections: sections.filter((x) => x.text.trim()).slice(0, 40).map((x) => Object.assign(x, { text: x.text.trim() })),
     sources: [{ url, title: (meta("og:site_name") || host(url)) + ": " + title }] };
