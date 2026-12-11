@@ -66,7 +66,7 @@ function clean(r, cat) {
   if (!o.year && o.seasons.length === 1) o.year = o.seasons[0];
   if (!o.id) o.id = "kayit-" + Date.now().toString(36);
   for (const k of Object.keys(o)) if (o[k] === "" || o[k] == null || (Array.isArray(o[k]) && !o[k].length)) delete o[k];
-  return o;
+  return slim(o);
 }
 // Ustune birlestir: bos alan eskiyi silmez; listeler birlesir; sezonlar birlesir
 function mergeItem(old, add) {
@@ -280,6 +280,56 @@ async function known() {
   for (const it of await all()) out.push([it.category + "/" + it.id, it.url || "", String(it.updatedAt || "").slice(0, 10)]);
   return { count: out.length, items: out };
 }
+// ---- Depo kullanimi ve veri optimizasyonu ----
+const R2_FREE = 10 * 1024 ** 3; // Cloudflare R2 ucretsiz kota: 10 GB
+let STORE_C = null;
+async function storageInfo(fresh) {
+  if (!fresh && STORE_C && Date.now() - STORE_C.t < 600000) return STORE_C.v;
+  let cursor, total = 0, files = 0; const by = {};
+  for (let i = 0; i < 200; i++) {
+    const r = await S.list({ cursor, limit: 1000 });
+    for (const b of r.blobs) { const k = b.pathname.split("/")[0] + (b.pathname.includes("/") ? "/" : ""); by[k] = by[k] || { files: 0, bytes: 0 }; by[k].files++; by[k].bytes += b.size; total += b.size; files++; }
+    if (!r.hasMore) break; cursor = r.cursor;
+  }
+  const gb = (x) => Math.round((x / 1024 ** 3) * 1000) / 1000;
+  const v = { backend: S.backend ? S.backend() : "", files, usedBytes: total, usedMB: Math.round(total / 1024 / 1024 * 10) / 10, usedGB: gb(total), limitGB: 10, freeGB: gb(Math.max(0, R2_FREE - total)), percent: Math.round(total / R2_FREE * 10000) / 100,
+    byFolder: Object.entries(by).sort((a, b) => b[1].bytes - a[1].bytes).map(([k, x]) => ({ folder: k, files: x.files, MB: Math.round(x.bytes / 1024 / 1024 * 100) / 100 })), at: new Date().toISOString() };
+  STORE_C = { t: Date.now(), v };
+  return v;
+}
+// Gereksiz alanlari at: bos degerler, magaza ic etiketleri, ozetin aynisi olan govde, anlamsiz ozetler, tekrar eden foto/link
+const JUNK_TAG = /^(combinedListing|SEARCHANISE|Migrated Product$|View All$|All Products$|hidden$|__|filter[-_:]|meta-|YGroup_|badge[-_:]|_)/i;
+function slim(it) {
+  const o = {};
+  for (const [k, v] of Object.entries(it)) {
+    if (v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) continue;
+    o[k] = v;
+  }
+  if (o.tags) { o.tags = [...new Set(o.tags.filter((t) => t && !JUNK_TAG.test(t)))]; if (!o.tags.length) delete o.tags; }
+  for (const k of ["summary", "body"]) if (/^(documentation|description|details|overview|features|specifications?)$/i.test(String(o[k] || "").trim())) delete o[k];
+  if (o.body && o.summary) { const b = o.body.replace(/\s+/g, " ").trim(), sm = o.summary.replace(/\s+/g, " ").trim(); if (b === sm || sm.startsWith(b) || (b.startsWith(sm) && b.length - sm.length < 80)) delete o.body; }
+  if (o.photos) o.photos = [...new Set(o.photos)];
+  for (const k of ["links", "sources"]) if (o[k]) { const m = new Map(); for (const l of o[k]) if (l && l.url && !m.has(l.url)) m.set(l.url, l); o[k] = [...m.values()]; }
+  if (o.sections) { o.sections = o.sections.filter((x) => x && x.title && String(x.text || "").trim()); if (!o.sections.length) delete o.sections; }
+  if (o.facts) { const m = new Map(); for (const f of o.facts) if (f && f.k && f.v && !m.has(f.k)) m.set(f.k, f); o.facts = [...m.values()]; if (!o.facts.length) delete o.facts; }
+  return o;
+}
+async function optimize() {
+  const out = { before: 0, after: 0, categories: {} };
+  for (const c of Object.keys(CATS)) {
+    const v = await readCat(c, true);
+    const b = JSON.stringify(v).length;
+    for (const [id, it] of Object.entries(v.items)) v.items[id] = slim(fixDeep(it));
+    const a = JSON.stringify(v).length;
+    if (a < b) await writeCat(c, v);
+    out.before += b; out.after += Math.min(a, b);
+    out.categories[c] = { items: Object.keys(v.items).length, KB_before: Math.round(b / 1024), KB_after: Math.round(Math.min(a, b) / 1024) };
+  }
+  out.savedKB = Math.round((out.before - out.after) / 1024); out.before = Math.round(out.before / 1024) + " KB"; out.after = Math.round(out.after / 1024) + " KB";
+  STORE_C = null;
+  return out;
+}
+
 async function stats() {
   const out = {};
   let total = 0, updatedAt = null;
@@ -680,4 +730,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

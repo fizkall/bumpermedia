@@ -41,6 +41,7 @@
       html += '<div class="bd-h">Yapay zekâ ile düzenle</div><div class="bd-s">Her kaydı okuyup doğru kategoriye taşır, başlığı temizler, Türkçe özet ve bölüm başlıkları yazar, bilgi kutusunu doldurur; FRC ile ilgisi olmayanları "Alakasız olabilir" diye işaretler (silmez). Seçili kategoriye ya da tümüne uygulanır.</div>' +
         '<div class="bd-row"><button class="bd-b p" id="bd-ai">✨ Düzenlenmemişleri düzenle</button><label class="bd-s" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="bd-aiforce"> Hepsini yeniden</label><button class="bd-b" id="bd-aistop" disabled>Durdur</button></div><div id="bd-ailog" class="bd-s"></div>' +
         '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button></div>';
+      html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button></div><div id="bd-optlog" class="bd-s"></div>';
       html += '<div class="bd-h">Veri ekle</div><div class="bd-row"><a class="bd-b p" href="/arastirma" target="_blank">Araştırma ekranını aç</a><a class="bd-b" href="/indir/bumper-arastirma.apk">Uygulamayı indir (APK)</a></div>' +
         '<div class="bd-row"><input id="bd-year" type="number" placeholder="Sezon (ör. 2025)" value="' + new Date().getFullYear() + '"><button class="bd-b" id="bd-tba">TBA etkinliklerini çek</button></div>' +
         '<div class="bd-h">Kaynak linkleri</div><div class="bd-s">Araştırma her çalıştığında bu linkler okunur ve sayfaya dönüşür.</div><div class="bd-row"><input id="bd-url" placeholder="https://…"><select id="bd-ucat"><option value="auto">Otomatik</option>' +
@@ -57,6 +58,19 @@
       document.getElementById("bd-add").onclick = async function () {
         var u = document.getElementById("bd-url").value.trim(); if (!/^https?:\/\//.test(u)) return toast("Geçerli bir link gir");
         try { await admin("kb/sources", { add: [{ url: u, category: document.getElementById("bd-ucat").value }] }); document.getElementById("bd-url").value = ""; toast("Link eklendi"); sources(); } catch (e) { toast("Hata: " + e.message); }
+      };
+      (async function () {
+        var el = document.getElementById("bd-store");
+        try { var x = await admin("kb/storage?fresh=1");
+          el.innerHTML = "<b>" + (x.usedGB < 1 ? x.usedMB + " MB" : x.usedGB + " GB") + "</b> kullanılıyor · <b>" + x.freeGB + " GB</b> boş (" + x.limitGB + " GB ücretsiz kotanın %" + x.percent + "'i) · " + x.files + " dosya" +
+            '<div style="margin-top:6px">' + x.byFolder.slice(0, 8).map(function (f) { return h(f.folder) + " " + f.MB + " MB (" + f.files + ")"; }).join(" · ") + "</div>";
+        } catch (e) { el.textContent = "Ölçülemedi: " + e.message; }
+      })();
+      document.getElementById("bd-opt").onclick = async function () {
+        var b = this, lg = document.getElementById("bd-optlog"); b.disabled = true; b.textContent = "Optimize ediliyor…";
+        try { var j = await admin("kb/optimize", {}); lg.innerHTML = "Önce " + j.before + " → sonra " + j.after + " (<b>" + j.savedKB + " KB</b> kazanıldı). Boş alanlar, mağaza iç etiketleri, özetin aynısı olan metinler, tekrarlanan foto/link ve bozuk karakterler temizlendi."; }
+        catch (e) { lg.textContent = "Hata: " + e.message; }
+        b.disabled = false; b.textContent = "🧹 Veriyi optimize et";
       };
       var aiStop = false;
       document.getElementById("bd-aistop").onclick = function () { aiStop = true; this.disabled = true; };

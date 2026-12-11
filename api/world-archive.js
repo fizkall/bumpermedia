@@ -68,9 +68,12 @@ module.exports = async function handler(req, res) {
       }
       if (b === "delete" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron silemez" }); return send(res, 200, await KB.removeItems(body && body.ids)); }
       if (b === "tba-events" && req.method === "POST") return send(res, 200, await KB.tbaEvents((body && body.year) || q.year, { by: who }));
+      if (b === "storage" && req.method === "GET") return send(res, 200, await KB.storageInfo(q.fresh === "1"));
+      if (b === "optimize" && req.method === "POST") return send(res, 200, await KB.optimize());
       if (b === "reclass" && req.method === "POST") return send(res, 200, await KB.reclassPeople());
       if (b === "ai" && req.method === "POST") return send(res, 200, await KB.aiBatch({ category: body && body.category, ids: body && body.ids, force: !!(body && body.force), limit: body && body.limit, budgetMs: 52000 }));
-      if (b === "media" && (req.method === "POST" || (req.method === "GET" && cron))) return send(res, 200, await KB.mediaBatch({ category: body && body.category, budgetMs: 50000 }));
+      if (b === "media" && req.method === "GET" && cron) { const o = await KB.optimize().catch((e) => ({ error: e.message })); return send(res, 200, { optimize: o, media: await KB.mediaBatch({ budgetMs: 40000 }) }); } // gece: once veriyi sadelestir, sonra eksik foto/logo
+      if (b === "media" && req.method === "POST") return send(res, 200, await KB.mediaBatch({ category: body && body.category, budgetMs: 50000 }));
       if (b === "ai" && req.method === "GET" && cron) return send(res, 200, await KB.aiBatch({ budgetMs: 52000 })); // gece: duzenlenmemisleri sirayla duzenle
       if (b === "known" && req.method === "GET") return send(res, 200, await KB.known());
       if (b === "sources" && req.method === "GET") return send(res, 200, await KB.sources());
