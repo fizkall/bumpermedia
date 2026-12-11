@@ -333,20 +333,23 @@ const SEED = [
   ["kurulus", "en:FIRST_(organization)"], ["kurulus", "en:FIRST_Robotics_Competition"], ["kurulus", "en:FIRST_Tech_Challenge"], ["kurulus", "en:FIRST_Lego_League"],
   ["kurulus", "en:Dean_Kamen"], ["kurulus", "en:Woodie_Flowers"], ["kurulus", "en:Chief_Delphi"], ["kurulus", "tr:FIRST_Robotics_Competition"],
   ["sirket", "en:AndyMark"], ["sirket", "en:VEX_Robotics"], ["sirket", "en:National_Instruments"], ["sirket", "en:Gene_Haas"], ["sirket", "en:Qualcomm"], ["sirket", "en:Boeing"],
-  ["veri", "https://www.thebluealliance.com"], ["veri", "https://www.statbotics.io"], ["veri", "https://frc-events.firstinspires.org"], ["veri", "https://docs.wpilib.org/en/stable/"],
+  ["veri", "https://www.thebluealliance.com"], ["veri", "https://frc-events.firstinspires.org"], ["veri", "https://docs.wpilib.org/en/stable/"],
   ["veri", "https://www.chiefdelphi.com"], ["veri", "https://frc-api-docs.firstinspires.org"],
   ["hibe", "https://www.firstinspires.org/robotics/frc/grants"], ["hibe", "https://www.ghaasfoundation.org/"], ["hibe", "https://robotics.nasa.gov/"],
   ["kural", "https://www.firstinspires.org/resource-library/frc/competition-manual-qa-system"], ["kural", "https://frc-qa.firstinspires.org/"],
   ["sirket", "https://www.revrobotics.com"], ["sirket", "https://www.andymark.com"], ["sirket", "https://wcproducts.com"], ["sirket", "https://store.ctr-electronics.com"], ["sirket", "https://www.thethriftybot.com"], ["sirket", "https://www.swervedrivespecialties.com"],
 ];
 async function readWiki(spec, cat) {
-  const [lang, title] = spec.split(":");
-  const j = await getJson("https://" + lang + ".wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title));
-  if (!j.title || j.type === "disambiguation") return null;
-  const url = (j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page) || "https://" + lang + ".wikipedia.org/wiki/" + title;
-  return { category: cat, id: (lang === "en" ? "" : lang + "-") + j.title, title: j.title, summary: j.extract || "", url,
-    photos: j.originalimage ? [j.originalimage.source] : j.thumbnail ? [j.thumbnail.source] : [], seasons: [], tags: ["Wikipedia"],
-    sources: [{ url, title: "Wikipedia: " + j.title }] };
+  const i = spec.indexOf(":"), lang = spec.slice(0, i), title = spec.slice(i + 1);
+  // REST summary ucu kapandı (404); klasik action API kullanılıyor
+  const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=extracts|pageimages|info|pageprops&exintro=1&explaintext=1&piprop=original|thumbnail&pithumbsize=800&inprop=url&titles=" + encodeURIComponent(title.replace(/_/g, " ")));
+  const pg = j.query && j.query.pages && j.query.pages[0];
+  if (!pg || pg.missing || pg.invalid || (pg.pageprops && "disambiguation" in pg.pageprops)) { log(spec + ": sayfa yok, atlandı"); return null; }
+  const url = pg.fullurl || "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(pg.title.replace(/ /g, "_"));
+  const ph = pg.original ? pg.original.source : pg.thumbnail ? pg.thumbnail.source : "";
+  return { category: cat, id: (lang === "en" ? "" : lang + "-") + pg.title, title: pg.title, summary: (pg.extract || "").slice(0, 4000), url,
+    photos: ph ? [ph] : [], seasons: [], tags: ["Wikipedia"],
+    sources: [{ url, title: "Wikipedia: " + pg.title }] };
 }
 async function modWiki() {
   let n = 0;
