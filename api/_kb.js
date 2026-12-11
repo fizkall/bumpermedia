@@ -328,6 +328,27 @@ async function aiBatch(opts) {
   out.left = Math.max(0, todo.length - out.done);
   return out;
 }
+// Sayfa acilinca (takim sayfasi gibi): duzenlenmemis kayit o an yapay zeka ile duzeltilir ve kaydedilir
+const AI_TRY = new Map(), AI_IP = new Map();
+function ipLimited(ip, max) { const now = Date.now(), m = (AI_IP.get(ip) || []).filter((t) => now - t < 3600000); if (m.length >= max) return true; m.push(now); AI_IP.set(ip, m); return false; }
+async function aiFixOne(cat, id, ip) {
+  const key = cat + "/" + id, last = AI_TRY.get(key);
+  if (last && Date.now() - last < 600000) return null; // ayni kayit icin 10 dk icinde tekrar deneme yok
+  if (ipLimited(ip || "x", 30)) return null;
+  AI_TRY.set(key, Date.now());
+  const v0 = await readCat(cat, true), it = v0.items[id];
+  if (!it || it.aiAt) return null;
+  const { j, provider } = await aiOne(it);
+  const r = aiApply(it, j, provider);
+  const v = await readCat(cat, true); if (!v.items[id]) return null;
+  if (r.cat !== cat) {
+    const dst = await readCat(r.cat, true); delete v.items[id];
+    r.item.category = r.cat; dst.items[id] = dst.items[id] ? Object.assign(mergeItem(dst.items[id], r.item), { aiAt: r.item.aiAt }) : r.item;
+    await writeCat(r.cat, dst);
+  } else v.items[id] = r.item;
+  await writeCat(cat, v);
+  return { cat: r.cat, item: r.item };
+}
 // ---- Sayfalar: /kaynaklar, /kaynaklar/<kategori>, /kaynaklar/<kategori>/<id> ----
 const SITE = "https://bumpermedia.online";
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -364,7 +385,7 @@ function card(it) {
 async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
-  let html, code = 200;
+  let html, code = 200, SHORT = false;
   if (!cat) {
     const st = await stats();
     const r = await search({ q: q.q, limit: 24 });
@@ -381,7 +402,12 @@ async function page(req, res, parts) {
 ${ss.length ? `<p>${ss.map((y) => `<a class="chip" href="/kaynaklar/${cat}?sezon=${y}">${y}</a>`).join("")}</p>` : ""}<div class="grid">${r.items.map(card).join("") || '<p class="mu">Henüz kayıt yok.</p>'}</div>
 ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ? "&q=" + encodeURIComponent(q.q) : ""}">Sonraki sayfa →</a></p>` : ""}`);
   } else {
-    const it = CATS[cat] && id ? await get(cat, String(id)) : null;
+    let it = CATS[cat] && id ? await get(cat, String(id)) : null;
+    let aiNow = false; if (it && !it.aiAt) SHORT = true;
+    if (it && !it.aiAt && !q.ham) {
+      const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
+      try { const f = await aiFixOne(cat, String(id), ip); if (f) { aiNow = true; if (f.cat !== cat) { res.setHeader("Location", "/kaynaklar/" + f.cat + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "no-store"); return res.status(302).end(); } it = f.item; SHORT = false; } } catch (e) {}
+    }
     // Kategorisi (yapay zeka ile) degismis kayit: yeni adresine yonlendir
     if (!it && id) { for (const c of Object.keys(CATS)) { if (c !== cat && (await get(c, String(id)))) { res.setHeader("Location", "/kaynaklar/" + c + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } } }
     if (!it) { code = 404; html = shell("Bulunamadı", "Kayıt bulunamadı", "/kaynaklar", `<h1>Kayıt bulunamadı</h1><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); }
@@ -421,7 +447,7 @@ ${kaynakca(it)}
     }
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", code === 200 ? "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400" : "public, max-age=60");
+  res.setHeader("Cache-Control", code === 200 ? (!SHORT ? "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400" : "public, max-age=30, s-maxage=60") : "public, max-age=60");
   return res.status(code).send(html);
 }
 // ---- Wiki baglantilari: metinde gecen kaynak adlari ilgili /kaynaklar sayfasina link olur ----
@@ -469,4 +495,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
