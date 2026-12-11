@@ -175,6 +175,141 @@ const CANON = [
       tags: ["Fikret Yüksel", "kurucu", "FYF", "Türkiye"], country: "Türkiye",
     },
   },
+  {
+    cat: "kurulus", id: "first",
+    ids: ["first-organization", "first-vakfi", "firstinspires-org-ana"],
+    url: /^https?:\/\/((en|tr)\.wikipedia\.org\/wiki\/FIRST_\(organization\)|(www\.)?firstinspires\.org\/?)$/i,
+    seed: {
+      title: "FIRST (For Inspiration and Recognition of Science and Technology)",
+      summary: "FIRST, gençleri bilim ve teknolojiye özendirmek için mucit Dean Kamen'in 1989'da ABD'de kurduğu kâr amacı gütmeyen kuruluştur. FIRST LEGO League (FLL), FIRST Tech Challenge (FTC) ve FIRST Robotics Competition (FRC) programlarını yürütür. Türkiye'de FRC ve FTC'yi Fikret Yüksel Vakfı, FLL'yi Bilim Kahramanları Derneği düzenler.",
+      sections: [
+        { title: "Programlar", text: "FIRST LEGO League (4–16 yaş: Discover, Explore, Challenge), FIRST Tech Challenge (ortaokul ve lise, küçük robotlar, 2'ye 2 ittifak) ve FIRST Robotics Competition (lise, büyük robotlar, 3'e 3 ittifak). Ayrı bir kuruluş olan FIRST Global, ülkeler arası FIRST Global Challenge'ı düzenler." },
+        { title: "Değerler", text: "FIRST'ün temel ilkeleri \"Gracious Professionalism\" (nazik profesyonellik) ve \"Coopertition\" (rekabet içinde iş birliği)dir; Woodie Flowers tarafından yaygınlaştırılmıştır." },
+      ],
+      facts: [{ k: "Kuruluş", v: "1989, ABD" }, { k: "Kurucu", v: "Dean Kamen" }, { k: "Merkez", v: "Manchester, New Hampshire (ABD)" }, { k: "Programlar", v: "FLL, FTC, FRC" }, { k: "Türkiye", v: "FRC/FTC: Fikret Yüksel Vakfı · FLL: Bilim Kahramanları Derneği" }],
+      links: [
+        { url: "https://www.firstinspires.org/", title: "firstinspires.org – resmî site" },
+        { url: "https://bumpermedia.online/kaynaklar/kurulus/first-robotics-competition", title: "FIRST Robotics Competition (FRC)" },
+        { url: "https://bumpermedia.online/kaynaklar/kurulus/first-tech-challenge", title: "FIRST Tech Challenge (FTC)" },
+        { url: "https://bumpermedia.online/kaynaklar/kurulus/first-lego-league", title: "FIRST LEGO League (FLL)" },
+        { url: "https://bumpermedia.online/kaynaklar/kurulus/first-global", title: "FIRST Global" },
+      ],
+      sources: [{ url: "https://en.wikipedia.org/wiki/FIRST_(organization)", title: "FIRST (organization) – Wikipedia" }, { url: "https://www.firstinspires.org/", title: "FIRST" }],
+      tags: ["FIRST", "Dean Kamen", "FRC", "FTC", "FLL"], country: "ABD",
+    },
+  },
+  {
+    cat: "kurulus", id: "first-robotics-competition",
+    ids: ["tr-first-robotik-yarismasi", "frcturkiye-org-ana", "frc", "first-robotik-yarismasi"],
+    url: /^https?:\/\/((en|tr)\.wikipedia\.org\/wiki\/(FIRST_Robotics_Competition|FIRST_Robotik_Yar%C4%B1%C5%9Fmas%C4%B1)|(www\.)?firstinspires\.org\/robotics\/frc\/?|frcturkiye\.org\/?)$/i,
+    seed: {
+      title: "FIRST Robotics Competition (FRC)",
+      summary: "FIRST Robotics Competition (FRC), FIRST'ün lise öğrencilerine yönelik uluslararası robotik yarışmasıdır. Her ocak ayında kickoff'ta yeni oyun açıklanır; takımlar kısa sürede büyük bir robot tasarlayıp üretir ve 3'e 3 ittifaklarla regional, district ve şampiyona maçlarında yarışır. Türkiye'de Fikret Yüksel Vakfı tarafından yürütülür.",
+      sections: [
+        { title: "Tarihçe", text: "İlk FRC yarışması 1992'de New Hampshire'da yapıldı. Program, Dean Kamen ve MIT profesörü Woodie Flowers'ın öncülüğünde büyüdü; bugün dünyanın dört bir yanından binlerce takım katılıyor." },
+        { title: "Sezon", text: "Sezon ocak başında kickoff ile açılır. Takımlar oyun kılavuzunu (Game Manual) inceler, robotu tasarlar ve üretir; şubat–nisan arasında regional ya da district etkinliklerinde yarışır. Başarılı takımlar nisan sonunda Houston'daki FIRST Championship'e gider. Robotlar 3'e 3 ittifaklar halinde, 15 saniyelik otonom ve ardından sürücü kontrollü bölümden oluşan maçlar oynar." },
+        { title: "Ödüller", text: "Sahadaki başarının yanında Impact Award (eski adıyla Chairman's Award), Engineering Inspiration, Rookie All-Star ve teknik ödüller gibi takımın topluluk etkisini ve mühendislik sürecini ödüllendiren ödüller verilir." },
+        { title: "Türkiye'de FRC", text: "Türkiye'de FRC'yi Fikret Yüksel Vakfı yürütür (frcturkiye.org). Vakıf 2009'da ilk FRC sezonunu tamamladı, 2018'de Türkiye'nin ilk resmî regional yarışmasını düzenledi. Bumper Media dünya arşivine göre 2026'da Türkiye'de 34 ilde yaklaşık 264 aktif takım var; en çok takım İstanbul'da." },
+      ],
+      facts: [{ k: "Düzenleyen", v: "FIRST" }, { k: "İlk yarışma", v: "1992" }, { k: "Yaş grubu", v: "Lise (14–18)" }, { k: "Maç biçimi", v: "3'e 3 ittifak" }, { k: "Şampiyona", v: "FIRST Championship, Houston" }, { k: "Türkiye yürütücüsü", v: "Fikret Yüksel Vakfı" }, { k: "Türkiye aktif takım (2026)", v: "≈264 (34 il)" }],
+      links: [
+        { url: "https://www.firstinspires.org/robotics/frc", title: "FRC – firstinspires.org" },
+        { url: "https://frcturkiye.org/", title: "FRC Türkiye" },
+        { url: "https://www.thebluealliance.com/", title: "The Blue Alliance (sonuçlar)" },
+        { url: "https://www.statbotics.io/", title: "Statbotics (EPA)" },
+        { url: "https://bumpermedia.online/kaynaklar/kickoff", title: "Sezonlar ve oyunlar" },
+        { url: "https://bumpermedia.online/kaynaklar/kurulus/fikret-yuksel-vakfi", title: "Fikret Yüksel Vakfı" },
+      ],
+      sources: [{ url: "https://en.wikipedia.org/wiki/FIRST_Robotics_Competition", title: "FIRST Robotics Competition – Wikipedia" }, { url: "https://tr.wikipedia.org/wiki/FIRST_Robotik_Yar%C4%B1%C5%9Fmas%C4%B1", title: "FIRST Robotik Yarışması – Vikipedi" }, { url: "https://frcturkiye.org/", title: "FRC Türkiye" }],
+      tags: ["FRC", "FIRST", "robotik", "lise", "Türkiye"],
+    },
+  },
+  {
+    cat: "kurulus", id: "first-tech-challenge",
+    ids: ["ftc", "tr-first-tech-challenge", "first-tech-challenge-turkiye"],
+    url: /^https?:\/\/((en|tr)\.wikipedia\.org\/wiki\/FIRST_Tech_Challenge|(www\.)?firstinspires\.org\/robotics\/ftc\/?)$/i,
+    seed: {
+      title: "FIRST Tech Challenge (FTC)",
+      summary: "FIRST Tech Challenge (FTC), FIRST'ün ortaokul ve lise öğrencilerine (7–12. sınıf) yönelik robotik yarışmasıdır. Takımlar 18 inçlik küpe sığan robotlar tasarlayıp programlar ve 2'ye 2 ittifaklarla yarışır. Türkiye'de 2025-2026 sezonundan beri Fikret Yüksel Vakfı tarafından resmî olarak düzenlenir.",
+      sections: [
+        { title: "Tarihçe", text: "Program 2004-2005'te FIRST Vex Challenge adıyla pilot olarak başladı, 2008'de FIRST Tech Challenge adını aldı. FRC'ye göre daha küçük ve daha düşük maliyetli bir platform sunar." },
+        { title: "Oyun ve robot", text: "Maçlar 12×12 ft sahada, 30 saniyelik otonom ve 2 dakikalık sürücü bölümüyle oynanır. Robotlar başlangıçta 18×18×18 inçlik bir küpe sığmalıdır. Takımlar REV, goBILDA gibi kitlerle robot yapar, Android tabanlı kontrol sistemiyle Java ya da blok kodla programlar. Teknik defter (Engineering Portfolio) ödüllerde önemli rol oynar." },
+        { title: "Türkiye'de FTC", text: "Fikret Yüksel Vakfı, FTC'yi 2025-2026 DECODE sezonuyla Türkiye'de resmî ve uluslararası katılıma açık olarak başlattı; Türkiye'deki resmî FTC etkinliklerine katılım ortaokul seviyesiyle sınırlandırıldı. Aralık 2025'te FIRST Tech Challenge Türkiye Şampiyonası yapıldı." },
+      ],
+      facts: [{ k: "Düzenleyen", v: "FIRST" }, { k: "Başlangıç", v: "2005 (FIRST Vex Challenge), 2008'den beri FTC" }, { k: "Yaş grubu", v: "7–12. sınıf" }, { k: "Maç biçimi", v: "2'ye 2 ittifak" }, { k: "Robot boyutu", v: "18×18×18 inç" }, { k: "Türkiye", v: "2025-2026'dan beri resmî (Fikret Yüksel Vakfı)" }],
+      links: [
+        { url: "https://www.firstinspires.org/robotics/ftc", title: "FTC – firstinspires.org" },
+        { url: "https://ftc-events.firstinspires.org/", title: "FTC Events (sonuçlar)" },
+        { url: "https://ftcscout.org/", title: "FTCScout (istatistik)" },
+        { url: "https://bumpermedia.online/kaynaklar/kurulus/fikret-yuksel-vakfi", title: "Fikret Yüksel Vakfı" },
+      ],
+      sources: [{ url: "https://en.wikipedia.org/wiki/FIRST_Tech_Challenge", title: "FIRST Tech Challenge – Wikipedia" }, { url: "https://frcturkiye.org/duyurular/28-03-2025/", title: "FTC Türkiye ön talep duyurusu" }, { url: "https://frcturkiye.org/duyurular/25-12-2025/", title: "FTC Türkiye Şampiyonası duyurusu" }],
+      tags: ["FTC", "FIRST", "robotik", "ortaokul", "Türkiye"],
+    },
+  },
+  {
+    cat: "kurulus", id: "first-lego-league",
+    ids: ["firstlegoleague-org-ana", "fll", "first-lego-league-challenge"],
+    url: /^https?:\/\/((en|tr)\.wikipedia\.org\/wiki\/FIRST_Lego_League|(www\.)?firstlegoleague\.org\/?|(www\.)?firstinspires\.org\/robotics\/fll\/?)$/i,
+    seed: {
+      title: "FIRST LEGO League (FLL)",
+      summary: "FIRST LEGO League (FLL), FIRST ile LEGO Group'un 4–16 yaş arası çocuklar için yürüttüğü bilim ve robotik programıdır. Her sezon gerçek bir bilimsel temaya dayanır; takımlar LEGO robotlarıyla masa üstü Robot Oyunu oynar ve bir İnovasyon Projesi sunar. Türkiye'de Bilim Kahramanları Derneği tarafından düzenlenir.",
+      sections: [
+        { title: "Bölümler", text: "Discover (4–6 yaş, LEGO DUPLO), Explore (6–10 yaş, LEGO Education SPIKE Essential) ve Challenge (9–16 yaş, LEGO Education SPIKE Prime ile yarışma). Challenge'da takımlar 2,5 dakikalık Robot Oyunu, İnovasyon Projesi, Robot Tasarımı ve Temel Değerler üzerinden değerlendirilir." },
+        { title: "Sezon temaları", text: "2019-20 CITY SHAPER · 2020-21 RePLAY · 2021-22 CARGO CONNECT · 2022-23 SUPERPOWERED · 2023-24 MASTERPIECE · 2024-25 SUBMERGED · 2025-26 UNEARTHED · 2026-27 BIOGLOW." },
+        { title: "Türkiye'de FLL", text: "Türkiye'de FLL, Bilim Kahramanları Derneği tarafından \"Bilim Kahramanları Buluşuyor\" adıyla düzenlenir. Dernek ayrıca okullara yönelik FIRST LEGO League Future Edition programını yürütür." },
+      ],
+      facts: [{ k: "Düzenleyen", v: "FIRST ve LEGO Group" }, { k: "Kuruluş", v: "1998" }, { k: "Yaş grubu", v: "4–16" }, { k: "Bölümler", v: "Discover, Explore, Challenge" }, { k: "2026-27 teması", v: "BIOGLOW" }, { k: "Türkiye düzenleyicisi", v: "Bilim Kahramanları Derneği" }],
+      links: [
+        { url: "https://www.firstlegoleague.org/", title: "firstlegoleague.org" },
+        { url: "https://www.bilimkahramanlaribulusuyor.org/", title: "Bilim Kahramanları Buluşuyor (FLL Türkiye)" },
+        { url: "https://www.bilimkahramanlari.org/", title: "Bilim Kahramanları Derneği" },
+        { url: "https://bumpermedia.online/kaynaklar/parca?q=FLL", title: "FLL setleri ve masa parçaları" },
+      ],
+      sources: [{ url: "https://en.wikipedia.org/wiki/FIRST_Lego_League", title: "FIRST Lego League – Wikipedia" }, { url: "https://www.firstlegoleague.org/", title: "FIRST LEGO League" }, { url: "https://www.bilimkahramanlaribulusuyor.org/", title: "Bilim Kahramanları Buluşuyor" }],
+      tags: ["FLL", "FIRST", "LEGO", "robotik", "Türkiye"],
+    },
+  },
+  {
+    cat: "kurulus", id: "bilim-kahramanlari-dernegi",
+    ids: ["bilimkahramanlaribulusuyor-org-bilim-kahramanlari-bulusuyor", "bilimkahramanlaribulusuyor-org-ana", "bilimkahramanlari-org-ana"],
+    url: /^https?:\/\/(www\.)?(bilimkahramanlari\.org|bilimkahramanlaribulusuyor\.org)\/?$/i,
+    seed: {
+      title: "Bilim Kahramanları Derneği",
+      summary: "Bilim Kahramanları Derneği, \"Her çocuk mucit doğar\" söylemiyle bilimi toplumun odağına taşımak için gönüllülerin kurduğu, İstanbul merkezli bir dernektir. FIRST LEGO League'i Türkiye'de \"Bilim Kahramanları Buluşuyor\" adıyla düzenler.",
+      sections: [
+        { title: "Faaliyetler", text: "Bilim Kahramanları Buluşuyor / FIRST LEGO League Challenge turnuvaları, okullara yönelik FIRST LEGO League Future Edition programı ve üniversite rektörleriyle birlikte verilen Genç Bilim İnsanı Ödülleri." },
+      ],
+      facts: [{ k: "Merkez", v: "İstanbul" }, { k: "Program", v: "FIRST LEGO League (Türkiye)" }, { k: "Etkinlik adı", v: "Bilim Kahramanları Buluşuyor" }],
+      links: [{ url: "https://www.bilimkahramanlari.org/", title: "bilimkahramanlari.org" }, { url: "https://www.bilimkahramanlaribulusuyor.org/", title: "bilimkahramanlaribulusuyor.org" }, { url: "https://bumpermedia.online/kaynaklar/kurulus/first-lego-league", title: "FIRST LEGO League" }],
+      sources: [{ url: "https://www.bilimkahramanlari.org/", title: "Bilim Kahramanları Derneği" }, { url: "https://www.bilimkahramanlaribulusuyor.org/bilim-kahramanlari-bulusuyor/", title: "Bilim Kahramanları Buluşuyor" }],
+      tags: ["FLL", "Bilim Kahramanları", "dernek", "Türkiye"], country: "Türkiye", city: "İstanbul",
+    },
+  },
+  {
+    cat: "kurulus", id: "first-global",
+    ids: ["first-global-challenge", "first-global-ana"],
+    url: /^https?:\/\/((en|tr)\.wikipedia\.org\/wiki\/FIRST_Global(_Challenge)?|(www\.)?first\.global\/?(fgc\/?)?)$/i,
+    seed: {
+      title: "FIRST Global",
+      summary: "FIRST Global, Dean Kamen'in kurduğu, gençleri bilim ve teknolojiye yönlendirmeyi amaçlayan kâr amacı gütmeyen bir kuruluştur. Her yıl \"robot olimpiyatları\" olarak bilinen FIRST Global Challenge'ı düzenler: her ülke tek bir lise milli takımıyla katılır. Türkiye de milli takımla yarışır.",
+      sections: [
+        { title: "FIRST Global Challenge", text: "İlki 16–18 Temmuz 2017'de Washington D.C.'de (DAR Constitution Hall) yapıldı. Sonraki yıllarda Meksiko, Dubai, Cenevre, Singapur, Atina ve Panama gibi şehirlerde düzenlendi; 2020 ve 2021'de çevrim içi yapıldı. 2026 yarışması 7–10 Ekim 2026'da, 190'dan fazla ülkenin katılımıyla yapılacak. Her yılın teması dünya sorunlarına (su, enerji, okyanuslar, sürdürülebilirlik gibi) odaklanır." },
+        { title: "Biçim", text: "Her ülke bir milli takım gönderir. Takımlar aynı robot kitiyle başlar ve maçları ülkeler arası ittifaklarla oynar; amaç rekabet kadar uluslararası iş birliğidir." },
+        { title: "Yönetim", text: "Kuruluşun 2017'deki ilk başkanı eski ABD Kongre üyesi ve emekli amiral Joe Sestak'tı; 2017 yarışmasından sonra görevden ayrıldı." },
+        { title: "Türkiye", text: "Türkiye, FIRST Global Challenge'a ülkenin farklı bölgelerinden öğrencilerden oluşan \"Team Türkiye\" milli takımıyla katılır (2026 dahil)." },
+      ],
+      facts: [{ k: "Kurucu", v: "Dean Kamen" }, { k: "Yarışma", v: "FIRST Global Challenge (yıllık)" }, { k: "İlk yarışma", v: "16–18 Temmuz 2017, Washington D.C." }, { k: "Katılım", v: "Her ülkeden bir milli takım (190+ ülke)" }, { k: "2026", v: "7–10 Ekim 2026" }, { k: "Türkiye", v: "Team Türkiye" }],
+      links: [{ url: "https://first.global/", title: "first.global – resmî site" }, { url: "https://first.global/fgc/", title: "FIRST Global Challenge" }, { url: "https://first.global/category/2026-nations/", title: "2026 ülke takımları" }, { url: "https://bumpermedia.online/kaynaklar/kurulus/first", title: "FIRST" }],
+      sources: [
+        { url: "https://en.wikipedia.org/wiki/FIRST_Global_Challenge", title: "FIRST Global Challenge – Wikipedia" },
+        { url: "https://first.global/press-releases/first-global-inaugurates-the-worlds-first-international-robot-olympics-at-dar-constitution-hall/", title: "FIRST Global: 2017 ilk yarışma basın bülteni" },
+        { url: "https://first.global/fgc/", title: "FIRST Global Challenge" },
+        { url: "https://first.global/category/2026-nations/", title: "FIRST Global 2026 ülkeleri (Team Türkiye)" },
+      ],
+      tags: ["FIRST Global", "robot olimpiyatları", "milli takım", "Türkiye"], seasons: [2017, 2026],
+    },
+  },
 ];
 function canonFor(it) {
   if (!it) return null;
@@ -206,6 +341,7 @@ async function applyCanon(force) {
         const refs = [].concat(it.url ? [{ url: it.url, title: it.title }] : [], it.sources || []);
         const m = (k, add) => { const mp = new Map((t[k] || []).map((l) => [l.url, l])); for (const l of add) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); };
         m("sources", refs); m("links", it.links || []);
+        if ((!t.photos || !t.photos.length) && it.photos && it.photos.length) t.photos = it.photos.slice(0, 4);
         t.mergedFrom = [...new Set([...(t.mergedFrom || []), cat + "/" + id])].slice(0, 50);
         delete v.items[id]; dirty = true; changed = true; out.absorbed++;
       }
