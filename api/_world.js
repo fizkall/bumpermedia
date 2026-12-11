@@ -309,9 +309,16 @@ async function syncTeams(log) {
     if (empty) break;
   }
   if (all.length < 1000) throw new Error("TBA takım listesi eksik geldi (" + all.length + ")");
-  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: all.length, teams: all });
-  log && log("TBA: " + all.length + " takım yazıldı");
-  return all;
+  // Birikimli: onceki kayitlar silinmez, yeni gelenler ustune yazilir (TBA'dan dusen takim da kalir)
+  const prev = await readBlob(BLOB_TEAMS, null, true).catch(() => null);
+  const byN = new Map();
+  for (const x of (prev && prev.teams) || []) if (x && x.n) byN.set(x.n, x);
+  const before = byN.size;
+  for (const x of all) byN.set(x.n, Object.assign({}, byN.get(x.n) || {}, x));
+  const merged = [...byN.values()].sort((a, b) => a.n - b.n);
+  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: merged.length, teams: merged });
+  log && log("TBA: " + all.length + " takım çekildi, " + (merged.length - before) + " yeni, toplam " + merged.length);
+  return merged;
 }
 async function syncSocial(teams, budgetMs, log) {
   const st = (await readBlob(BLOB_SOCIAL, null, true)) || { cursor: 0, done: 0, social: {} };
