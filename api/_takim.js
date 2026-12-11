@@ -72,8 +72,10 @@ function page(t, w) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${n} ${nm} – Bumper OSINT</title><meta name="description" content="${desc}"><link rel="canonical" href="https://bumpermedia.online/takim/${n}">
 <meta property="og:title" content="${n} ${nm}"><meta property="og:description" content="${desc}"><meta property="og:image" content="https://bumpermedia.online/api/world/team/${n}/logo"><link rel="icon" href="/favicon.ico">
+<script>try{var m=localStorage.getItem("bmMode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
 <style>:root{--bg:#fff;--surf:#f8f9fa;--ink:#202122;--mute:#54595d;--line:#a2a9b1;--soft:#eaecf0;--acc:#3366cc;--ibh:#cedff2;--ser:"Linux Libertine","Georgia","Times",serif}
-@media (prefers-color-scheme:dark){:root{--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c}}
+@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c}}
+:root[data-mode=dark]{--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c;color-scheme:dark}:root[data-mode=light]{color-scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:var(--acc)}
 header{border-bottom:1px solid var(--soft);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header b{font-size:1.05rem}header a{text-decoration:none}
 .wrap{max-width:1180px;margin:0 auto;padding:16px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px}
