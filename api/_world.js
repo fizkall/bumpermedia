@@ -22,6 +22,7 @@ const statusOf = (years) => (years || []).some((y) => ACTIVE_YEARS.includes(Numb
 const BLOB_TEAMS = "world/tba-teams.json";
 const BLOB_SOCIAL = "world/tba-social.json";
 const BLOB_ARCHIVE = "world/archive.json";
+const BLOB_ACTIVE = "world/active.json";
 const OPTS = { access: "public", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60, contentType: "application/json" };
 
 function storeHost() {
@@ -45,7 +46,7 @@ async function writeBlob(name, obj) {
 // ---------- Birlesik veri (sunucu ornegi basina 10 dk onbellek) ----------
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
 let CACHE = null;
-function merge(tbaTeams, tbaSocial, archive) {
+function merge(tbaTeams, tbaSocial, archive, activeBlob) {
   const by = new Map();
   for (const x of (tbaTeams && tbaTeams.teams) || []) {
     if (!(x.n > 0)) continue; // TBA'daki "frc0" yer tutucusu; liste 1'den baslar
@@ -56,7 +57,7 @@ function merge(tbaTeams, tbaSocial, archive) {
     });
   }
   // TBA sezon listeleri (/teams/{yil}) -> aktif sezonlar; liste henuz cekilmediyse durum bilinmez (null)
-  const act = (tbaTeams && tbaTeams.active) || null;
+  const act = (activeBlob && activeBlob.years) || (tbaTeams && tbaTeams.active) || null;
   const actSets = act ? ACTIVE_YEARS.filter((y) => Array.isArray(act[y])).map((y) => [y, new Set(act[y])]) : [];
   const soc = (tbaSocial && tbaSocial.social) || {};
   for (const k in soc) { const t = by.get(Number(k)); if (t) t.social = Object.assign({}, soc[k]); }
@@ -123,26 +124,30 @@ function merge(tbaTeams, tbaSocial, archive) {
 let FILL = null, FILL_FAIL = 0;
 async function ensureTeams(a) {
   const age = a && a.updatedAt ? Date.now() - Date.parse(a.updatedAt) : Infinity;
-  if (module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 600000) return a;
-  if (age < 26 * 3600000) {
-    // Liste taze ama aktif sezon listesi yok (eski kayit): sadece onu cek ve ekle
-    if (a.active || !process.env.BLOB_READ_WRITE_TOKEN) return a;
-    if (!FILL) FILL = seasonLists().then(async (active) => {
-      if (!Object.keys(active).length) throw new Error("sezon listesi yok");
-      const v = Object.assign({}, a, { active }); await writeBlob(BLOB_TEAMS, v); return v;
-    }).catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
-    return (await FILL) || a;
-  }
+  if (age < 26 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 600000) return a;
   if (!FILL) FILL = syncTeams().then((teams) => ({ updatedAt: new Date().toISOString(), count: teams.length, teams }))
     .catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
   return (await FILL) || a;
 }
+// Aktif sezon listeleri ayri Blob'da (world/active.json); yoksa ya da 12 saatten eskiyse TBA'dan yenilenir
+let AFILL = null, AFAIL = 0;
+async function ensureActive(v) {
+  const age = v && v.updatedAt ? Date.now() - Date.parse(v.updatedAt) : Infinity;
+  if (age < 12 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - AFAIL < 600000) return v;
+  if (!AFILL) AFILL = seasonLists().then(async (years) => {
+    if (!Object.keys(years).length) throw new Error("sezon listesi alinamadi");
+    const o = { updatedAt: new Date().toISOString(), rule: ACTIVE_YEARS, years };
+    if (process.env.BLOB_READ_WRITE_TOKEN) await writeBlob(BLOB_ACTIVE, o).catch(() => {});
+    return o;
+  }).catch(() => { AFAIL = Date.now(); return null; }).finally(() => { AFILL = null; });
+  return (await AFILL) || v;
+}
 async function data(opts) {
   // fresh: yonetici duzenlemesinden hemen sonra; yine de 5 sn'de birden sik Blob okunmaz
   if (CACHE && Date.now() - CACHE.t < (opts && opts.fresh ? 5000 : 120000)) return CACHE.v;
-  let [a, b, c] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL), readBlob(BLOB_ARCHIVE)]);
-  a = await ensureTeams(a);
-  const v = merge(a, b, c);
+  let [a, b, c, e] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL), readBlob(BLOB_ARCHIVE), readBlob(BLOB_ACTIVE)]);
+  [a, e] = await Promise.all([ensureTeams(a), ensureActive(e)]);
+  const v = merge(a, b, c, e);
   CACHE = { t: Date.now(), v };
   return v;
 }
@@ -314,8 +319,7 @@ async function syncTeams(log) {
     if (empty) break;
   }
   if (all.length < 1000) throw new Error("TBA takım listesi eksik geldi (" + all.length + ")");
-  const active = await seasonLists();
-  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: all.length, teams: all, active });
+  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: all.length, teams: all });
   log && log("TBA: " + all.length + " takım yazıldı");
   return all;
 }
@@ -344,9 +348,10 @@ async function sync(opts) {
   const age = cur && cur.updatedAt ? Date.now() - Date.parse(cur.updatedAt) : Infinity;
   let teams = cur && cur.teams;
   if (opts.force || !teams || age > 20 * 3600000) teams = await syncTeams(log);
+  await ensureActive(null).catch(() => {});
   const social = await syncSocial(teams, Math.max(5000, budget - (Date.now() - t0)), log);
   _reset();
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE };
+module.exports = { ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };
