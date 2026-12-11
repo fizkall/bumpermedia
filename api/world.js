@@ -11,10 +11,14 @@
 //   GET /api/world/team/{n}/live         sitenin su anki halinden anlik cekilen veri
 //   GET /api/world/team/{n}/wiki         yapay zekanin duzelttigi/ayikladigi takim metinleri (ilk acilista uretilir, kaydedilir)
 //   GET /api/world/countries             ulkeler ve takim sayilari
+//   GET /api/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=30&level=complete|partial|weak&(teams filtreleri)
+//                                        gruplu sayim, alan dolulugu ve tamamlanma (filtreler /teams ile ayni)
+//   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
 "use strict";
 const W = require("./_world");
 const WB = require("./_wayback");
 const WK = require("./_wiki");
+const Q = require("./_query");
 
 const hits = new Map();
 function limited(k, max) {
@@ -38,6 +42,7 @@ async function route(parts, q, opts) {
   if (!a || a === "status") return [200, Object.assign({ name: "Bumper OSINT Dünya", attribution: ATTR }, W.status(d))];
   if (a === "teams" && !b) return [200, Object.assign(W.query(d, Object.assign({}, q, { maxLimit: opts.maxLimit })), { attribution: ATTR })];
   if (a === "countries" && !b) return [200, W.countries(d)];
+  if (a === "stats" && !b) return [200, Object.assign(Q.stats(d, q), { attribution: ATTR })];
   if (a === "team" && /^\d{1,5}$/.test(b || "")) {
     const n = Number(b);
     if (!c || c === "site") {
@@ -45,6 +50,10 @@ async function route(parts, q, opts) {
       if (!t) return [404, { error: "Takım bulunamadı", number: n }];
       if (c === "site") return [200, { number: n, siteContent: t.siteContent || null, website: t.website || null }];
       return [200, Object.assign(t, { attribution: ATTR })];
+    }
+    if (c === "detail") {
+      const x = await Q.detail(d, n, q.include);
+      return x ? [200, Object.assign(x, { attribution: ATTR })] : [404, { error: "Takım bulunamadı", number: n }];
     }
     if (c === "wiki") {
       const t = await W.team(d, n, { site: true });

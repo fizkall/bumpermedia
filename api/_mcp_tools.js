@@ -491,6 +491,39 @@ async function getDistrictRankings(args) {
 }
 
 // ============ Tanimlar ============
+
+// ---------- Dunya arsivi (ayrintili sorgu) ----------
+const WQ = () => require("./_query");
+const WD = () => require("./_world");
+const HASLIST = () => Object.keys(WD().HAS);
+function worldQ(args) {
+  const q = {};
+  for (const k of ["q", "country", "state", "city", "sort", "order", "level"]) if (args[k]) q[k] = String(args[k]);
+  for (const k of ["rookie", "since", "from", "to"]) if (args[k]) q[k] = String(args[k]);
+  const has = [].concat(args.has || [], (args.missing || []).map((x) => "!" + x));
+  if (has.length) q.has = has.join(",");
+  return q;
+}
+async function searchWorldTeams(args) {
+  const d = await WD().data();
+  const q = Object.assign(worldQ(args), { limit: String(Math.min(200, args.limit || 50)), offset: String(args.offset || 0), maxLimit: 200 });
+  if (args.fields && args.fields.length) q.fields = args.fields.join(","); else q.view = "simple";
+  const r = WD().query(d, q);
+  if (args.with_coverage) for (const t of r.teams) t.coverage = WQ().coverage(d.byNumber.get(t.number));
+  return Object.assign(r, { source: "Bumper Media world archive (TBA + OSINT + archive)", has_options: HASLIST() });
+}
+async function getWorldTeamDetail(args) {
+  const d = await WD().data();
+  const x = await WQ().detail(d, args.team_number, (args.include || ["coverage", "wiki"]).join(","));
+  if (!x) throw new ToolError("Takım bulunamadı: " + args.team_number);
+  return x;
+}
+async function getWorldStats(args) {
+  const d = await WD().data();
+  const q = Object.assign(worldQ(args), { group_by: args.group_by || "country", top: String(args.top || 30) });
+  return WQ().stats(d, q);
+}
+
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const YEAR = { type: "integer", minimum: 1992, maximum: 2100, description: "Season year. Defaults to the current FRC season." };
 const TOOLS = [
@@ -652,6 +685,78 @@ const TOOLS = [
     },
     annotations: Object.assign({ title: "District rankings" }, RO),
     run: getDistrictRankings,
+  },
+  {
+    name: "search_world_teams",
+    title: "Search world FRC teams (detailed filters)",
+    description: "Searches the Bumper Media world archive of every FRC team (TBA + Bumper OSINT + uploaded archive) with detailed filters: free text, country/state/city, rookie year range, team number range, fields a team has or is missing (website, instagram, email, sponsors, logo, photos...), data completeness level, sorting and paging. Choose returned fields or get a simple view; optionally add a completeness score per team. Use for lists like 'Turkish teams without a website', 'rookies since 2024 in Canada with Instagram'.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", maxLength: 120, description: "Free text: team number, name, school, city, country" },
+        country: { type: "string", maxLength: 80, description: "Exact country, e.g. Turkey, USA, Canada" },
+        state: { type: "string", maxLength: 80, description: "Exact state/province" },
+        city: { type: "string", maxLength: 80, description: "Exact city" },
+        rookie: { type: "integer", minimum: 1989, maximum: 2100, description: "Only teams with this rookie year" },
+        since: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year >= this" },
+        from: { type: "integer", minimum: 1, maximum: 99999, description: "Team number >= this" },
+        to: { type: "integer", minimum: 1, maximum: 99999, description: "Team number <= this" },
+        has: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams that HAVE all of these" },
+        missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams MISSING all of these" },
+        level: { type: "string", enum: ["complete", "partial", "weak"], description: "Data completeness level (7 fields: website, social, about, sponsors, logo, photos, contact)" },
+        sort: { type: "string", enum: ["number", "name", "rookie", "country"], description: "Sort key (default number)" },
+        order: { type: "string", enum: ["asc", "desc"] },
+        fields: { type: "array", maxItems: 30, items: { type: "string", maxLength: 40 }, description: "Only these fields, e.g. number,name,website,social,email,sponsors,about,logo,photos,rookieYear,city,country" },
+        with_coverage: { type: "boolean", description: "Add completeness score and missing fields per team" },
+        limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
+        offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 },
+      },
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "Search world teams" }, RO),
+    run: searchWorldTeams,
+  },
+  {
+    name: "get_world_team_detail",
+    title: "World team detail (selectable parts)",
+    description: "Returns one team's merged world record plus selected extra parts in a single call: coverage (completeness score and missing fields), site (text and links collected from the team website), wiki (AI-cleaned Turkish encyclopedia text saved by Bumper Media, if generated), wayback (Wayback Machine snapshot count, first/last snapshot, years), tba (live TBA social, seasons and awards).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        team_number: { type: "integer", minimum: 1, maximum: 99999 },
+        include: { type: "array", maxItems: 5, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba"] }, description: "Parts to include (default coverage, wiki)" },
+      },
+      required: ["team_number"],
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "World team detail" }, RO),
+    run: getWorldTeamDetail,
+  },
+  {
+    name: "get_world_stats",
+    title: "World FRC team statistics",
+    description: "Counts world FRC teams grouped by country, state, city, rookie_year, decade, source, completeness level or score, after the same filters as search_world_teams. Also returns how many filtered teams have each field (website, instagram, email, sponsors, logo...), completeness totals and rookie year range. Use for 'how many teams per country', 'how many Turkish teams have Instagram', 'teams founded per decade'.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade", "source", "level", "score"], default: "country" },
+        top: { type: "integer", minimum: 1, maximum: 200, default: 30, description: "Number of groups to return" },
+        q: { type: "string", maxLength: 120, description: "Free text: team number, name, school, city, country" },
+        country: { type: "string", maxLength: 80, description: "Exact country, e.g. Turkey, USA, Canada" },
+        state: { type: "string", maxLength: 80, description: "Exact state/province" },
+        city: { type: "string", maxLength: 80, description: "Exact city" },
+        rookie: { type: "integer", minimum: 1989, maximum: 2100, description: "Only teams with this rookie year" },
+        since: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year >= this" },
+        from: { type: "integer", minimum: 1, maximum: 99999, description: "Team number >= this" },
+        to: { type: "integer", minimum: 1, maximum: 99999, description: "Team number <= this" },
+        has: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams that HAVE all of these" },
+        missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams MISSING all of these" },
+        level: { type: "string", enum: ["complete", "partial", "weak"], description: "Data completeness level (7 fields: website, social, about, sponsors, logo, photos, contact)" },
+      },
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "World stats" }, RO),
+    run: getWorldStats,
   },
 ];
 

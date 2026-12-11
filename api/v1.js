@@ -24,6 +24,8 @@
 //   GET /api/v1/world/teams?q=&country=&state=&city=&rookie=&since=&from=&to=&has=&sort=&order=&fields=&view=simple|full&limit<=1000&offset=
 //   GET /api/v1/world/team/{n}                  tum bilgiler (+TBA canli: sosyal, yillar, oduller)
 //   GET /api/v1/world/team/{n}/site             sitesinden toplanan metin ve linkler
+//   GET /api/v1/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
+//   GET /api/v1/world/stats?group_by=...&top=&level=complete|partial|weak  gruplu sayim + alan dolulugu (teams filtreleriyle)
 //   GET /api/v1/world/export?view=simple|full&country=   filtreye uyan tum takimlar, sayfalamasiz
 //
 // Ham kaynaklar (salt okunur, onbellekli):
@@ -194,7 +196,7 @@ module.exports = async function handler(req, res) {
           ...TOPICS.map((t) => "/api/v1/team/{numara}/" + t), "/api/v1/team/{numara}/photos", "/api/v1/team/{numara}/logo", "/api/v1/team/{numara}/photo", "/api/v1/media/{id}",
           "/api/v1/provinces", "/api/v1/province/{il}/teams", "/api/v1/awards?year=&q=", "/api/v1/rookies/{yil}", "/api/v1/teams/full",
           "/api/v1/world/status", "/api/v1/world/countries", "/api/v1/world/teams?q=&country=&state=&city=&rookie=&has=&sort=&fields=&view=&limit=&offset=",
-          "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/export?view=simple|full",
+          "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/team/{numara}/detail?include=coverage,site,wiki,wayback,tba", "/api/v1/world/team/{numara}/wiki", "/api/v1/world/team/{numara}/wayback", "/api/v1/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=&level=&(teams filtreleri)", "/api/v1/world/export?view=simple|full",
           "/api/v1/tba/{TBA v3 yolu}", "/api/v1/statbotics/{Statbotics v3 yolu}",
         ],
         query: {

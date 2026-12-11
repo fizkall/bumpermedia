@@ -120,4 +120,21 @@ const v1 = require("../api/v1.js");
   r = await call(v1, { p: "teams", fields: "number,name", limit: "1000" }, H); ok(r.code === 200 && r.body.teams.length > 400 && Object.keys(r.body.teams[0]).join() === "number,name", "v1 teams fields/limit");
   r = await call(v1, { p: "world/teams" }, {}); ok(r.code === 401, "anahtarsiz v1 world reddedilmedi"); }
 
+// 7) Ayrintili sorgu: stats, detail (API + v1) ve MCP araclari
+{ const H = { "x-bm-auth-key": "bm_good" };
+  let r = await call(v1, { p: "world/stats", group_by: "country", has: "instagram" }, H);
+  ok(r.code === 200 && r.body.total > 0 && r.body.groups.length >= 1 && r.body.groups.reduce((a, g) => a + g.count, 0) === r.body.total && r.body.field_counts.instagram === r.body.total, "v1 world/stats " + JSON.stringify(r.body && r.body.groups));
+  r = await call(v1, { p: "world/stats", group_by: "level" }, H);
+  ok(r.code === 200 && r.body.completeness.complete + r.body.completeness.partial + r.body.completeness.weak === r.body.total, "stats tamamlanma");
+  r = await call(v1, { p: "world/team/3/detail", include: "coverage,wayback" }, H);
+  ok(r.code === 200 && r.body.coverage && r.body.coverage.of === 7 && Array.isArray(r.body.coverage.missing) && "wayback" in r.body && !("wiki" in r.body), "v1 detail " + JSON.stringify(r.body && r.body.coverage));
+  r = await call(v1, { p: "world/team/99999/detail" }, H); ok(r.code === 404, "detail yok 404");
+  const { TOOLS } = require("../api/_mcp_tools.js"); const T = (n) => TOOLS.find((t) => t.name === n);
+  const s = await T("search_world_teams").run({ country: "USA", missing: ["website"], with_coverage: true, limit: 5, fields: ["number", "name", "website"] });
+  ok(s.teams.length === 5 && s.teams.every((t) => !t.website && t.coverage && t.coverage.missing.includes("website")) && s.total > 5, "mcp search_world_teams " + JSON.stringify(s.teams[0]));
+  const st = await T("get_world_stats").run({ group_by: "decade", top: 3 });
+  ok(st.groups.length <= 3 && st.total > 0, "mcp get_world_stats");
+  const dt = await T("get_world_team_detail").run({ team_number: 4, include: ["coverage"] });
+  ok(dt.number === 4 && dt.coverage && dt.team.number === 4, "mcp get_world_team_detail"); }
+
 console.log(pass + " geçti, " + fail + " kaldı"); if (fail) process.exit(1);
