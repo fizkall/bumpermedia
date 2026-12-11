@@ -70,6 +70,7 @@ module.exports = async function handler(req, res) {
       if (b === "tba-events" && req.method === "POST") return send(res, 200, await KB.tbaEvents((body && body.year) || q.year, { by: who }));
       if (b === "reclass" && req.method === "POST") return send(res, 200, await KB.reclassPeople());
       if (b === "ai" && req.method === "POST") return send(res, 200, await KB.aiBatch({ category: body && body.category, ids: body && body.ids, force: !!(body && body.force), limit: body && body.limit, budgetMs: 52000 }));
+      if (b === "media" && (req.method === "POST" || (req.method === "GET" && cron))) return send(res, 200, await KB.mediaBatch({ category: body && body.category, budgetMs: 50000 }));
       if (b === "ai" && req.method === "GET" && cron) return send(res, 200, await KB.aiBatch({ budgetMs: 52000 })); // gece: duzenlenmemisleri sirayla duzenle
       if (b === "known" && req.method === "GET") return send(res, 200, await KB.known());
       if (b === "sources" && req.method === "GET") return send(res, 200, await KB.sources());

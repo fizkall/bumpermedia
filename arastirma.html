@@ -33,7 +33,7 @@ a{color:var(--acc)}
 .cnt{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.cnt .pill b{color:var(--acc)}
 #feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:52vh;overflow:auto}
 .it{background:var(--bg3);border:1px solid var(--br);border-radius:12px;overflow:hidden;font-size:12.5px;animation:f .4s}@keyframes f{from{opacity:0;transform:translateY(-6px)}}
-.it img{width:100%;height:90px;object-fit:contain;background:#fff;display:block}.it .ph{height:90px;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--bg2)}
+.it img{width:100%;height:90px;object-fit:contain;background:#fff;display:block}.it .ph{height:38px;display:flex;align-items:center;justify-content:flex-start;font-size:20px;background:var(--bg2);padding:0 10px}
 .it div{padding:6px 8px}.it .c{color:var(--acc);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}.it .t{color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.it .s{color:var(--tx2);font-size:11px}.it.live{border-color:#3fb950}.it.live .c::after{content:" ✓ sayfa";color:#3fb950}
 </style>
 </head>
@@ -93,7 +93,7 @@ a{color:var(--acc)}
     <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">Şu kadar günden eskiyse yeniden araştır (0 = hiç)</span><input type="number" id="refreshDays" min="0" max="3650" value="0"></div></div></label>
   <label class="ck" style="border:0;padding:0 0 8px"><input type="checkbox" id="aiAfter" checked><div><b>Bitince yapay zekâ ile düzenle</b><div class="mu">Yeni kayıtları doğru kategoriye taşır, başlıkları temizler, Türkçe özet ve bölüm başlıkları yazar, alakasızları işaretler</div></div></label>
   <div class="row"><button class="pri" id="start">Araştırmayı başlat</button><button id="stop" disabled>Durdur</button></div>
-  <div class="row" style="margin-top:8px"><button id="aiAll">✨ Tüm kayıtları tek tek yapay zekâ ile düzenle</button></div>
+  <div class="row" style="margin-top:8px"><button id="aiAll">✨ Tüm kayıtları tek tek düzenle (fotoğraf/logo + yapay zekâ)</button></div>
   <div class="bar"><i id="prog"></i></div>
   <div class="mu" id="sum"></div>
   <div id="log" style="margin-top:8px"></div>
@@ -323,7 +323,7 @@ function partFromShopify(p, base, vendorName) {
   return {
     category: "parca", id: host(base).split(".")[0] + "-" + (p.handle || p.id), title: p.title, vendor: p.vendor || vendorName,
     partNumber: v.sku || "", price: v.price ? v.price + " USD" : "", summary: text.slice(0, 600), body: text.slice(0, 8000),
-    photos: (p.images || []).map((i) => i.src).filter(Boolean).slice(0, 8), tags: tags.slice(0, 20).concat(p.product_type ? [p.product_type] : []),
+    photos: [...new Set([...(p.images || []).map((i) => i && (i.src || i.url)), p.image && p.image.src, ...(p.media || []).map((m) => m && (m.src || (m.preview_image && m.preview_image.src))), ...(p.variants || []).map((x) => x.featured_image && x.featured_image.src)].filter(Boolean).map((u) => (/^\/\//.test(u) ? "https:" + u : u)))].slice(0, 8), tags: tags.slice(0, 20).concat(p.product_type ? [p.product_type] : []),
     seasons: seasonsIn(p.title + " " + text + " " + tags.join(" ")), url: abs("/products/" + p.handle, base),
     sources: [{ url: abs("/products/" + p.handle, base), title: (p.vendor || vendorName) + ": " + p.title }],
     date: String(p.published_at || p.created_at || "").slice(0, 10),
@@ -792,6 +792,16 @@ async function run() {
 }
 
 // ---------- Yapay zeka duzenlemesi (sunucuda) ----------
+async function mediaFill() {
+  $("stage").textContent = "Fotoğraf ve logolar"; log("🖼 Fotoğrafı/logosu olmayan kayıtlar için siteleri taranıyor…", "ok");
+  let tot = 0, got = 0, idle = 0;
+  while (!STOP) {
+    let j; try { j = await server("media", {}); } catch (e) { log("Fotoğraf: " + e.message, "er"); break; }
+    tot += j.done; got += j.found; $("nowUrl").textContent = "Taranan " + tot + " · bulunan " + got + " · kalan " + j.left;
+    if (!j.left) break; if (!j.done && ++idle >= 3) break;
+  }
+  log("🖼 " + tot + " kayıt tarandı, " + got + " tanesine fotoğraf/logo eklendi", "ok");
+}
 async function aiTidy(always) {
   if ((!always && !$("aiAfter").checked) || STOP) return;
   $("stage").textContent = "Yapay zekâ düzenliyor"; log("✨ Yapay zekâ kayıtları düzenliyor…", "ok");
@@ -877,6 +887,7 @@ $("aiAll").onclick = async () => {
   if (!key()) { log("Önce anahtarı gir", "er"); return; }
   STOP = false; $("start").disabled = true; $("aiAll").disabled = true; $("stop").disabled = false;
   $("live").classList.add("on"); $("live").scrollIntoView({ behavior: "smooth", block: "start" });
+  await mediaFill();
   await aiTidy(true);
   $("start").disabled = false; $("aiAll").disabled = false; $("stop").disabled = true;
   $("stage").textContent = STOP ? "Durduruldu" : "Bitti";

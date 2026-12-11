@@ -22,7 +22,9 @@ const CATS = {
 const MAX_ITEMS = 20000;
 const slug = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i")
   .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-const str = (v, n) => (v == null ? "" : String(v).replace(/\u0000/g, "").trim().slice(0, n));
+// Windows-1252 sayfalarin UTF-8 okunmasindan kalan "�" karakterleri: shouldn�t -> shouldn’t, " � " -> " – "
+const fixEnc = (t) => (t.indexOf("\uFFFD") < 0 ? t : t.replace(/ \uFFFD /g, " – ").replace(/(\p{L})\uFFFD(\p{L})/gu, "$1’$2").replace(/\uFFFD/g, "\""));
+const str = (v, n) => (v == null ? "" : fixEnc(String(v).replace(/\u0000/g, "")).trim().slice(0, n));
 const httpUrl = (u) => { const s = str(u, 1000); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : ""; };
 const years = (v) => [...new Set((Array.isArray(v) ? v : String(v || "").split(/[,\s]+/)).map((x) => parseInt(x, 10)).filter((y) => y >= 1992 && y <= 2100))].sort();
 const isoDate = (v) => { const s = str(v, 40); return /^\d{4}-\d{2}-\d{2}/.test(s) && !isNaN(Date.parse(s)) ? s.slice(0, 10) : ""; };
@@ -54,7 +56,7 @@ function clean(r, cat) {
     facts: (Array.isArray(r.facts) ? r.facts : []).map((f) => ({ k: str(f && (f.k || f.key), 60), v: str(f && (f.v || f.value), 400) })).filter((f) => f.k && f.v).slice(0, 40),
     sections: (Array.isArray(r.sections) ? r.sections : []).map((x) => ({ title: str(x && x.title, 120), level: Math.min(3, Math.max(1, parseInt(x && x.level, 10) || 1)), text: str(x && x.text, 6000) })).filter((x) => x.title).slice(0, 40),
     contact: cleanContact(r.contact),
-    photos: (Array.isArray(r.photos) ? r.photos : []).map((p) => (typeof p === "string" ? p : p && p.url)).filter((p) => /^data:image\//.test(String(p || "")) || httpUrl(p)).slice(0, 20),
+    photos: (Array.isArray(r.photos) ? r.photos : []).map((p) => (typeof p === "string" ? p : p && p.url)).map((p) => (/^\/\//.test(String(p || "")) ? "https:" + p : p)).filter((p) => /^data:image\//.test(String(p || "")) || httpUrl(p)).slice(0, 20),
   };
   if (r.extra && typeof r.extra === "object" && !Array.isArray(r.extra)) {
     const e = {};
@@ -358,15 +360,41 @@ async function siteMedia(url) {
   if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return null;
   return mediaFromHtml((await r.text()).slice(0, 400000), r.url || url);
 }
-const MEDIA_CATS = ["yarisma", "offseason", "kurulus", "hibe", "sirket"];
+const MEDIA_CATS = ["yarisma", "offseason", "kurulus", "hibe", "sirket", "parca"];
+const needMedia = (cat, it) => MEDIA_CATS.includes(cat) && !it.mediaAt && !it.aiIrrelevant && (cat !== "parca" || !(it.photos || []).length);
+function applyMedia(cat, cur, m) {
+  cur.mediaAt = new Date().toISOString();
+  if (!m) return;
+  if (m.logo && !cur.logo && cat !== "parca") cur.logo = m.logo; // parcada sitenin logosu degil urun fotografi istenir
+  if (m.photos.length) cur.photos = [...new Set([...(cur.photos || []), ...m.photos])].slice(0, 30);
+}
 async function ensureMedia(cat, it) {
-  if (!MEDIA_CATS.includes(cat) || it.mediaAt || it.aiIrrelevant) return it;
+  if (!needMedia(cat, it)) return it;
   let m = null; try { m = await siteMedia(it.url); } catch (e) {}
   const v = await readCat(cat, true), cur = v.items[it.id]; if (!cur) return it;
-  cur.mediaAt = new Date().toISOString();
-  if (m) { if (m.logo && !cur.logo) cur.logo = m.logo; if (m.photos.length) cur.photos = [...new Set([...(cur.photos || []), ...m.photos])].slice(0, 30); }
+  applyMedia(cat, cur, m);
   await writeCat(cat, v);
   return Object.assign({}, it, { mediaAt: cur.mediaAt, logo: cur.logo, photos: cur.photos });
+}
+// Toplu: fotografi/logosu olmayan kayitlar icin siteden kapak fotografi ve logo (6 paralel)
+async function mediaBatch({ category, budgetMs = 50000 } = {}) {
+  const t0 = Date.now(), cats = category && MEDIA_CATS.includes(category) ? [category] : MEDIA_CATS;
+  let done = 0, found = 0, left = 0;
+  for (const c of cats) {
+    if (Date.now() - t0 > budgetMs - 8000) { for (const c2 of cats.slice(cats.indexOf(c))) left += Object.values((await readCat(c2, true)).items).filter((x) => needMedia(c2, x)).length; break; }
+    const v = await readCat(c, true);
+    const todo = Object.values(v.items).filter((x) => needMedia(c, x));
+    const res = new Map(); let i = 0;
+    const worker = async () => { while (i < todo.length && Date.now() - t0 < budgetMs - 8000) { const it = todo[i++]; let m = null; try { m = await siteMedia(it.url); } catch (e) {} res.set(it.id, m); } };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    if (res.size) {
+      const v2 = await readCat(c, true);
+      for (const [id, m] of res) { const cur = v2.items[id]; if (!cur) continue; applyMedia(c, cur, m); done++; if (m && (m.photos.length || m.logo)) found++; }
+      await writeCat(c, v2);
+    }
+    left += todo.length - res.size;
+  }
+  return { done, found, left };
 }
 async function aiOne(it) {
   if (CONTACT_CATS.includes(it.category) && it.url && !isWiki(it) && !(it.contact && (it.contact.email || it.contact.phone))) {
@@ -447,7 +475,15 @@ function looksPerson(it) {
     || /\b(türk|amerikalı)?\s*(iş insanı|işinsanı|iş adamı|mühendis|mucit|girişimci|hayırsever|akademisyen|bilim insanı|öğretmen|yazar|siyasetçi)(dir|dır|tir|tır)?[.,]/i.test(sm.slice(0, 200)) && /\(d\.|doğum|\d{4}\)/i.test(sm);
 
 }
+function fixDeep(x) { if (typeof x === "string") return fixEnc(x); if (Array.isArray(x)) return x.map(fixDeep); if (x && typeof x === "object") { const o = {}; for (const k in x) o[k] = fixDeep(x[k]); return o; } return x; }
 async function reclassPeople() {
+  // bakim: eski kayitlardaki bozuk karakterleri duzelt
+  let fixed = 0;
+  for (const c of Object.keys(CATS)) {
+    const v = await readCat(c, true); let ch = false;
+    for (const [id, it] of Object.entries(v.items)) { const j = JSON.stringify(it); if (j.indexOf("\\ufffd") < 0 && j.indexOf("\uFFFD") < 0) continue; v.items[id] = fixDeep(it); ch = true; fixed++; }
+    if (ch) await writeCat(c, v);
+  }
   const dst = await readCat("kisi", true); let moved = 0;
   for (const c of ["kurulus", "sirket", "olay", "veri"]) {
     const v = await readCat(c, true); let ch = false;
@@ -455,7 +491,7 @@ async function reclassPeople() {
     if (ch) await writeCat(c, v);
   }
   if (moved) await writeCat("kisi", dst);
-  return { moved };
+  return { moved, fixed };
 }
 // Sayfa acilinca (takim sayfasi gibi): duzenlenmemis kayit o an yapay zeka ile duzeltilir ve kaydedilir
 const AI_TRY = new Map(), AI_IP = new Map();
@@ -644,4 +680,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

@@ -17,6 +17,8 @@
 //                                        gruplu sayim, alan dolulugu ve tamamlanma (filtreler /teams ile ayni)
 //   GET /api/world/team/{n}/geo          takimin konumu (okul koordinati ya da OpenStreetMap ile sehir/okul) + harita/yol tarifi linkleri
 //   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
+//   GET /api/world/team/{n}/events          takimin yarisma gecmisi (yil, etkinlik, oduller; TBA)
+//   GET /api/world/kb/event/{event_key}     etkinlik: bilgi, logo/foto, katilan takimlar (logolariyla)
 //   GET /api/world/kb | /kb/search?q=&category=&season=&vendor=&tag=&team= | /kb/{kategori} | /kb/{kategori}/{id}   FRC Kaynaklari
 "use strict";
 const W = require("./_world");
@@ -73,12 +75,24 @@ async function route(parts, q, opts) {
     const KB = require("./_kb");
     if (!b) return [200, await KB.stats(), "public, max-age=120, s-maxage=300"];
     if (b === "search") return [200, await KB.search(q), "public, max-age=120, s-maxage=300"];
+    if (b === "event" && /^\d{4}[a-z0-9]{1,16}$/.test(c || "")) {
+      const id = "tba-" + c; let ev = (await KB.get("yarisma", id)) || (await KB.get("offseason", id));
+      if (!ev) ev = await KB.eventItemFromTba(c).catch(() => null);
+      if (!ev) return [404, { error: "Etkinlik bulunamadı", event_key: c }];
+      const teams = await KB.eventTeams(c);
+      return [200, { event: Object.assign({}, ev, { page: "https://bumpermedia.online/kaynaklar/" + ev.category + "/" + id }), teams: (teams || []).map((t) => ({ team_number: t.n, nickname: t.name, location: t.loc, logo: "https://bumpermedia.online/api/world/team/" + t.n + "/logo", page: "https://bumpermedia.online/takim/" + t.n })), team_count: teams ? teams.length : null, attribution: ATTR }, "public, max-age=300, s-maxage=1800"];
+    }
     if (KB.CATS[b] && !c) return [200, await KB.search(Object.assign({}, q, { category: b })), "public, max-age=120, s-maxage=300"];
     if (KB.CATS[b] && c) { const it = await KB.get(b, c); return it ? [200, it, "public, max-age=120, s-maxage=600"] : [404, { error: "Kayıt bulunamadı" }]; }
     return [404, { error: "Bilinmeyen kategori", categories: Object.keys(KB.CATS) }];
   }
   if (a === "team" && /^\d{1,5}$/.test(b || "")) {
     const n = Number(b);
+    if (c === "events") {
+      const h = await require("./_kb").teamHistory(n);
+      if (!h) return [502, { error: "Yarışma geçmişi alınamadı (TBA)", number: n }];
+      return [200, { number: n, seasons: [...new Set(h.map((e) => e.year))].length, events: h.map((e) => ({ year: e.year, event_key: e.key, name: e.name, start_date: e.date || null, type: e.cat === "offseason" ? "offseason" : "official", location: e.place || null, awards: e.awards, page: "https://bumpermedia.online/kaynaklar/" + e.cat + "/tba-" + e.key })), attribution: ATTR }, "public, max-age=300, s-maxage=3600"];
+    }
     if (!c || c === "site") {
       const t = await W.team(d, n, { site: c === "site" || q.site === "1" });
       if (!t) return [404, { error: "Takım bulunamadı", number: n }];

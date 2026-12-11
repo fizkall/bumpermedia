@@ -570,6 +570,18 @@ async function searchFrcResources(args) {
   return Object.assign(r, { source: "Bumper Media FRC Kaynakları (araştırma uygulamasıyla açık kaynaklardan toplanır; her kaydın sources alanı var)" });
 }
 
+async function getEventTeams(args) {
+  const key = String(args.event_key || "").toLowerCase().trim();
+  if (!/^\d{4}[a-z0-9]{1,16}$/.test(key)) throw new ToolError("Geçersiz etkinlik anahtarı (ör. 2026tuis)");
+  const [code, body] = await require("./world").route(["kb", "event", key], {}, {});
+  if (code !== 200) throw new ToolError(body.error || "Etkinlik bulunamadı");
+  return body;
+}
+async function getTeamCompetitionHistory(args) {
+  const [code, body] = await require("./world").route(["team", String(args.team_number), "events"], {}, {});
+  if (code !== 200) throw new ToolError(body.error || "Yarışma geçmişi alınamadı");
+  return body;
+}
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const YEAR = { type: "integer", minimum: 1992, maximum: 2100, description: "Season year. Defaults to the current FRC season." };
 const TOOLS = [
@@ -859,6 +871,22 @@ const TOOLS = [
     },
     annotations: Object.assign({ title: "FRC resources wiki" }, RO),
     run: searchFrcResources,
+  },
+  {
+    name: "get_event_teams",
+    title: "FRC event team list and media",
+    description: "For one FRC event (TBA event key, e.g. 2026tuis or 2027isde2) returns the event record (name, dates, type, week, location, website, logo and cover photo when found) and every registered team with number, nickname, location, team logo URL and Bumper Media team page, like The Blue Alliance event Teams tab.",
+    inputSchema: { type: "object", properties: { event_key: { type: "string", pattern: "^[0-9]{4}[a-zA-Z0-9]{1,16}$", description: "TBA event key, e.g. 2026tuis" } }, required: ["event_key"], additionalProperties: false },
+    annotations: Object.assign({ title: "FRC event teams" }, RO),
+    run: getEventTeams,
+  },
+  {
+    name: "get_team_competition_history",
+    title: "FRC team competition list",
+    description: "Returns a team's competition list like The Blue Alliance team page: every event it attended (year, event key, name, start date, official or off-season, location) with the awards won at each, newest first, plus links to the Bumper Media event pages.",
+    inputSchema: { type: "object", properties: { team_number: { type: "integer", minimum: 1, maximum: 99999, description: "FRC team number, e.g. 2023" } }, required: ["team_number"], additionalProperties: false },
+    annotations: Object.assign({ title: "FRC team competition list" }, RO),
+    run: getTeamCompetitionHistory,
   },
 ];
 

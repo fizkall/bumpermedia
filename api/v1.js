@@ -23,6 +23,9 @@
 //   GET /api/v1/world/status | /world/countries
 //   GET /api/v1/world/teams?q=&country=&state=&city=&rookie=&since=&from=&to=&has=&sort=&order=&fields=&view=simple|full&limit<=1000&offset=
 //   GET /api/v1/world/team/{n}                  tum bilgiler (+TBA canli: sosyal, yillar, oduller)
+//   GET /api/v1/world/team/{n}/events           yarisma gecmisi: yil, etkinlik, oduller (TBA "Competition List" gibi)
+//   GET /api/v1/world/kb | /world/kb/search?q=&category=&season= | /world/kb/{kategori}/{id}   FRC Kaynaklari (kurallar, parcalar, etkinlikler...)
+//   GET /api/v1/world/kb/event/{event_key}      etkinlik + katilan takimlar (logolariyla) + etkinlik logosu/fotografi
 //   GET /api/v1/world/team/{n}/site             sitesinden toplanan metin ve linkler
 //   GET /api/v1/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
 //   GET /api/v1/world/stats?group_by=...&top=&level=complete|partial|weak  gruplu sayim + alan dolulugu (teams filtreleriyle)
