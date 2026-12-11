@@ -32,13 +32,13 @@ async function creds() {
   const k = [e.R2_ACCOUNT_ID, e.R2_ACCESS_KEY_ID, e.R2_API_TOKEN && e.R2_API_TOKEN.slice(-6)].join("|");
   if (CREDS && CKEY === k) return CREDS;
   let account = e.R2_ACCOUNT_ID, id = e.R2_ACCESS_KEY_ID, secret = e.R2_SECRET_ACCESS_KEY;
-  if (!(account && id && secret)) {
-    const t = e.R2_API_TOKEN;
-    if (!account) {
-      const accts = await cfApi("/accounts?per_page=5", t);
-      if (!accts || !accts.length) throw new Error("Cloudflare hesabi bulunamadi");
-      account = accts[0].id;
-    }
+  const t = e.R2_API_TOKEN;
+  if (!account) {
+    const accts = await cfApi("/accounts?per_page=5", t);
+    if (!accts || !accts.length) throw new Error("Cloudflare hesabi bulunamadi");
+    account = accts[0].id;
+  }
+  if (!(id && secret)) {
     let v;
     try { v = await cfApi("/accounts/" + account + "/tokens/verify", t); } catch (er) { v = await cfApi("/user/tokens/verify", t); }
     id = v.id;
