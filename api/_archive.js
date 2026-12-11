@@ -71,7 +71,7 @@ const W = () => require("./_world");
 const BLOB_ARCHIVE = "world/archive.json";
 const siteBlob = (n) => "world/site/" + n + ".json";
 
-async function readArchive() { return (await W().readBlob(BLOB_ARCHIVE)) || { teams: {} }; }
+async function readArchive() { return (await W().readBlob(BLOB_ARCHIVE, null, true)) || { teams: {} }; }
 async function writeArchive(a) { a.updatedAt = new Date().toISOString(); await W().writeBlob(BLOB_ARCHIVE, a); W()._reset(); }
 
 // Ayni anda iki yazma birbirini ezmesin diye bu surec icinde sirali

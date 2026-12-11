@@ -44,7 +44,7 @@ async function lookup(q, fetchImpl) {
   let v = null;
   try { v = await nominatim(q, fetchImpl); } catch (e) { return undefined; } // hata: kaydetme, sonra tekrar denensin
   s[k] = v; DIRTY++;
-  if (DIRTY >= 1) save();
+  if (DIRTY >= 15) save(); // Blob yazma kotasi icin toplu kaydet
   return v;
 }
 

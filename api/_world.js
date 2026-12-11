@@ -29,11 +29,13 @@ function storeHost() {
   const m = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN || "");
   return m ? m[1].toLowerCase() + ".public.blob.vercel-storage.com" : null;
 }
-async function readBlob(name, fetchImpl) {
+// Okumalar CDN onbelleginden gelir (yazarken max-age 60); her okumada ?v= ile onbellegi delmek her okumayi
+// ayri Blob islemi saydirip ucretsiz kotayi bitiriyordu. Sadece oku-degistir-yaz yapan yerler fresh=true verir.
+async function readBlob(name, fetchImpl, fresh) {
   const host = storeHost();
   if (!host) return null;
   try {
-    const r = await (fetchImpl || fetch)("https://" + host + "/" + name + "?v=" + Date.now(), { cache: "no-store" });
+    const r = await (fetchImpl || fetch)("https://" + host + "/" + name + (fresh ? "?v=" + Date.now() : ""), fresh ? { cache: "no-store" } : {});
     if (!r.ok) return null;
     return await r.json();
   } catch (e) { return null; }
@@ -124,7 +126,7 @@ function merge(tbaTeams, tbaSocial, archive, activeBlob) {
 let FILL = null, FILL_FAIL = 0;
 async function ensureTeams(a) {
   const age = a && a.updatedAt ? Date.now() - Date.parse(a.updatedAt) : Infinity;
-  if (age < 26 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 600000) return a;
+  if (age < 26 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 6 * 3600000) return a;
   if (!FILL) FILL = syncTeams().then((teams) => ({ updatedAt: new Date().toISOString(), count: teams.length, teams }))
     .catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
   return (await FILL) || a;
@@ -144,8 +146,9 @@ async function ensureActive(v) {
 }
 async function data(opts) {
   // fresh: yonetici duzenlemesinden hemen sonra; yine de 5 sn'de birden sik Blob okunmaz
-  if (CACHE && Date.now() - CACHE.t < (opts && opts.fresh ? 5000 : 120000)) return CACHE.v;
-  let [a, b, c, e] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL), readBlob(BLOB_ARCHIVE), readBlob(BLOB_ACTIVE)]);
+  if (CACHE && Date.now() - CACHE.t < (opts && opts.fresh ? 5000 : 600000)) return CACHE.v;
+  const f = !!(opts && opts.fresh);
+  let [a, b, c, e] = await Promise.all([readBlob(BLOB_TEAMS), readBlob(BLOB_SOCIAL), readBlob(BLOB_ARCHIVE, null, f), readBlob(BLOB_ACTIVE)]);
   [a, e] = await Promise.all([ensureTeams(a), ensureActive(e)]);
   const v = merge(a, b, c, e);
   CACHE = { t: Date.now(), v };
@@ -324,7 +327,7 @@ async function syncTeams(log) {
   return all;
 }
 async function syncSocial(teams, budgetMs, log) {
-  const st = (await readBlob(BLOB_SOCIAL)) || { cursor: 0, done: 0, social: {} };
+  const st = (await readBlob(BLOB_SOCIAL, null, true)) || { cursor: 0, done: 0, social: {} };
   // Siteli takimlar once; liste sabit sirali, imlec kaldigi yerden devam eder, sona gelince basa doner.
   const order = teams.map((x) => x.n).sort((a, b) => a - b);
   const end = Date.now() + budgetMs;
@@ -344,7 +347,7 @@ async function sync(opts) {
   opts = opts || {};
   const t0 = Date.now(), budget = opts.budgetMs || 50000, logs = [];
   const log = (m) => logs.push(m);
-  let cur = await readBlob(BLOB_TEAMS);
+  let cur = await readBlob(BLOB_TEAMS, null, true);
   const age = cur && cur.updatedAt ? Date.now() - Date.parse(cur.updatedAt) : Infinity;
   let teams = cur && cur.teams;
   if (opts.force || !teams || age > 20 * 3600000) teams = await syncTeams(log);
