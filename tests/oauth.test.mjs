@@ -101,7 +101,7 @@ t("jetonsuz /mcp/team -> 401 + WWW-Authenticate", r.status === 401 && /resource_
 r = await team("bmat_" + "x".repeat(43), { jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
 t("geçersiz jeton -> 401 invalid_token", r.status === 401 && /invalid_token/.test(r.headers["www-authenticate"]));
 r = await call(mcp, { body: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
-t("herkese açık /mcp hâlâ girişsiz ve 13 araç", r.status === 200 && r.body.result.tools.length === 13);
+t("herkese açık /mcp hâlâ girişsiz ve 14 araç", r.status === 200 && r.body.result.tools.length === 14);
 
 // ---------- Istemci kaydi ----------
 console.log("KAYIT");
@@ -151,7 +151,7 @@ console.log("TAKIM ARAÇLARI");
 r = await team(AT, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
 t("girişli initialize", r.status === 200 && r.body.result.serverInfo.name === "bumper-media-team");
 r = await team(AT, { jsonrpc: "2.0", id: 2, method: "tools/list" });
-t("18 araç (13 açık + 5 takım)", r.body.result.tools.length === 18, r.body.result.tools.map((x) => x.name));
+t("19 araç (14 açık + 5 takım)", r.body.result.tools.length === 19, r.body.result.tools.map((x) => x.name));
 let x = await tool(AT, "get_my_teams");
 t("takımlarım: 2 takım, aktif TB", x.data.teams.length === 2 && x.data.teams.find((y) => y.team_code === "TB").active && x.data.user.name === "Ali Veli");
 x = await tool(AT, "get_team_scouting");

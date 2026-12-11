@@ -168,16 +168,45 @@ function shape(t, fields, full) {
   if (!full) { o.hasAbout = !!t.about; o.sponsorCount = (t.sponsors || []).length; }
   return o;
 }
+// Konum: okul koordinati (arsiv) ya da sehir merkezi (GeoNames)
+let GEOC = null;
+function coordsOf(t) {
+  if (!t) return null;
+  if (t.location && t.location.lat != null) return [Number(t.location.lat), Number(t.location.lng ?? t.location.lon)];
+  if (!GEOC) { try { GEOC = require("./_data/world-geo.json").teams || {}; } catch (e) { GEOC = {}; } }
+  const g = GEOC[t.number];
+  return g ? [Number(g[0]), Number(g[1])] : null;
+}
+function km(a, b) {
+  const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Ulke adi esanlamlilari: Turkey = Türkiye, US = USA, UK = United Kingdom ...
+const ALIAS = { turkey: "turkiye", "republic of turkiye": "turkiye", "united states": "usa", "united states of america": "usa", us: "usa", america: "usa",
+  uk: "united kingdom", "great britain": "united kingdom", britain: "united kingdom", england: "united kingdom", kingdom: "united kingdom",
+  taiwan: "chinese taipei", korea: "south korea", "republic of korea": "south korea", holland: "netherlands", "the netherlands": "netherlands",
+  turkiye: "turkiye", azerbaycan: "azerbaijan", almanya: "germany", "amerika": "usa", "abd": "usa", kanada: "canada", cin: "china", "cin halk cumhuriyeti": "china", meksika: "mexico", israil: "israel", avustralya: "australia", brezilya: "brazil", hindistan: "india", japonya: "japan" };
+const canon = (v) => { const f = fold(v).trim(); return ALIAS[f] || f; };
+const multi = (v) => String(v || "").split(/[,|]/).map(canon).filter(Boolean);
+const FACETS = { country: (t) => t.country || "?", state: (t) => t.state || "?", city: (t) => t.city || "?", status: (t) => t.status || "?", rookie_year: (t) => t.rookieYear || "?", source: (t) => (t.sources || []).join("+") || "?" };
 function query(d, q) {
   q = q || {};
   let list = d.teams;
+  // numbers=254,1678,... : tek istekte birden cok takim (en fazla 500)
+  if (q.numbers) {
+    const want = new Set(String(q.numbers).split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((n) => n > 0).slice(0, 500));
+    list = list.filter((t) => want.has(t.number));
+  }
   const words = fold(String(q.q || "").replace(/^#/, "")).split(/\s+/).filter(Boolean).slice(0, 8);
   if (words.length) list = list.filter((t) => words.every((w) => t._h.includes(w)));
+  // country=Turkey,Azerbaijan : virgulle birden cok deger
   for (const [k, f] of [["country", "country"], ["state", "state"], ["city", "city"]]) {
-    const v = fold(q[k]); if (v) list = list.filter((t) => fold(t[f]) === v);
+    const vs = multi(q[k]); if (vs.length) list = list.filter((t) => vs.includes(k === "country" ? canon(t[f]) : fold(t[f])));
   }
   if (q.rookie) { const y = parseInt(q.rookie, 10); list = list.filter((t) => t.rookieYear === y); }
   if (q.since) { const y = parseInt(q.since, 10); list = list.filter((t) => (t.rookieYear || 0) >= y); }
+  if (q.until) { const y = parseInt(q.until, 10); list = list.filter((t) => t.rookieYear && t.rookieYear <= y); }
   if (q.from) { const n = parseInt(q.from, 10); list = list.filter((t) => t.number >= n); }
   if (q.to) { const n = parseInt(q.to, 10); list = list.filter((t) => t.number <= n); }
   if (q.status === "aktif" || q.status === "active") list = list.filter((t) => t.status === "aktif");
@@ -188,7 +217,19 @@ function query(d, q) {
     const neg = h[0] === "!", f = HAS[neg ? h.slice(1) : h];
     if (f) list = list.filter(neg ? (t) => !f(t) : f);
   }
-  const sort = SORT[q.sort] || SORT.number, desc = String(q.order) === "desc";
+  // Yakindakiler: near=enlem,boylam ya da near_team=254, radius_km (varsayilan 100, en fazla 5000)
+  let center = null, dist = null;
+  if (q.near_team) center = coordsOf(d.byNumber.get(parseInt(q.near_team, 10)));
+  else if (q.near) { const m = String(q.near).split(",").map(Number); if (m.length === 2 && m.every(Number.isFinite) && Math.abs(m[0]) <= 90 && Math.abs(m[1]) <= 180) center = m; }
+  if (q.near || q.near_team) {
+    const R = Math.min(5000, Math.max(1, Number(q.radius_km) || 100));
+    dist = new Map();
+    if (center) for (const t of list) { const c = coordsOf(t); if (c) { const x = km(center, c); if (x <= R) dist.set(t.number, Math.round(x * 10) / 10); } }
+    list = list.filter((t) => dist.has(t.number) && t.number !== parseInt(q.near_team, 10));
+  }
+  const sortKey = q.sort === "distance" && dist ? null : q.sort;
+  const sort = sortKey == null && dist ? (a, b) => dist.get(a.number) - dist.get(b.number) || a.number - b.number : SORT[q.sort] || SORT.number;
+  const desc = String(q.order) === "desc";
   // Azalan sirada da bos degerler (yil yok vb.) sona kalir
   const blank = (t) => q.sort === "rookie" ? !t.rookieYear : q.sort === "country" ? !t.country : false;
   list = list.slice().sort((a, b) => (blank(a) - blank(b)) || (desc ? -sort(a, b) : sort(a, b)));
@@ -196,10 +237,26 @@ function query(d, q) {
   const offset = Math.max(0, parseInt(q.offset, 10) || 0);
   const fields = String(q.fields || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 40);
   const simple = String(q.view) === "simple";
-  return {
-    total: list.length, offset, limit,
-    teams: list.slice(offset, offset + limit).map((t) => shape(t, simple ? SIMPLE : fields, String(q.view) === "full")),
+  const out = {
+    total: list.length, offset, limit, hasMore: offset + limit < list.length, nextOffset: offset + limit < list.length ? offset + limit : null,
+    teams: list.slice(offset, offset + limit).map((t) => {
+      const o = shape(t, simple ? SIMPLE : fields, String(q.view) === "full");
+      if (!("number" in o)) o.number = t.number;
+      if (dist) o.distanceKm = dist.get(t.number);
+      return o;
+    }),
   };
+  if (q.near || q.near_team) out.near = center ? { lat: center[0], lon: center[1], radiusKm: Math.min(5000, Math.max(1, Number(q.radius_km) || 100)) } : { error: "Merkez konum bulunamadı" };
+  // facets=country,status : sonuc kumesinin gruplu sayimi (ilk 20)
+  const fc = String(q.facets || "").split(",").map((x) => x.trim()).filter((x) => FACETS[x]).slice(0, 4);
+  if (fc.length) {
+    out.facets = {};
+    for (const f of fc) {
+      const m = new Map(); for (const t of list) { const k = String(FACETS[f](t)); m.set(k, (m.get(k) || 0) + 1); }
+      out.facets[f] = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([key, count]) => ({ key, count }));
+    }
+  }
+  return out;
 }
 function countries(d) {
   const m = new Map();
@@ -354,4 +411,4 @@ async function sync(opts) {
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };
+module.exports = { coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };

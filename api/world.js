@@ -2,7 +2,9 @@
 // Daha yuksek sinir ve TBA'nin tum uclari icin: /api/v1/world/... ve /api/v1/tba/... (API anahtari ile).
 //
 //   GET /api/world                       durum: takim sayilari, son senkron zamanlari
-//   GET /api/world/teams?q=&country=&state=&city=&rookie=&since=&from=&to=&has=website,instagram&sort=number|name|rookie|country&order=desc&fields=a,b&view=simple|full&limit=&offset=
+//   GET /api/world/teams?q=&country=&state=&city=&rookie=&since=&until=&from=&to=&has=website,instagram&sort=number|name|rookie|country|distance&order=desc&fields=a,b&view=simple|full&limit=&offset=
+//        &numbers=254,1678 (toplu) &country=Turkey,Azerbaijan (coklu; Turkey=Türkiye gibi esanlamlilar) &near=enlem,boylam|near_team=254&radius_km=100
+//        &facets=country,status,city (gruplu sayim) &format=csv; cevapta hasMore/nextOffset
 //   GET /api/world/team/{n}              takimin tum bilgileri (+TBA canli: sosyal, yillar, oduller)
 //   GET /api/world/team/{n}/site         takimin sitesinden toplanan metin ve linkler (OSINT)
 //   GET /api/world/team/{n}/logo         takim logosu (arsiv logosu, TBA FIRST avatari ya da site ikonu; yoksa 404)
@@ -36,13 +38,23 @@ function send(res, code, body, cache) {
   res.setHeader("Cache-Control", cache || "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
   res.status(code).send(JSON.stringify(body));
 }
+// Basit CSV (Excel/Sheets icin): ic ice alanlar JSON metni olur
+function toCsv(rows) {
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const cell = (v) => { if (v == null) return ""; const s = typeof v === "object" ? JSON.stringify(v) : String(v); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : "") + s.replace(/"/g, '""') + '"' : s; };
+  return "\ufeff" + [cols.join(",")].concat(rows.map((r) => cols.map((c) => cell(r[c])).join(","))).join("\r\n");
+}
 const ATTR = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" };
 
 async function route(parts, q, opts) {
   const d = await W.data({ fresh: q.fresh === "1" });
   const [a, b, c] = parts;
   if (!a || a === "status") return [200, Object.assign({ name: "Bumper OSINT Dünya", attribution: ATTR }, W.status(d))];
-  if (a === "teams" && !b) return [200, Object.assign(W.query(d, Object.assign({}, q, { maxLimit: opts.maxLimit })), { attribution: ATTR })];
+  if (a === "teams" && !b) {
+    const r = W.query(d, Object.assign({}, q, { maxLimit: opts.maxLimit }));
+    if (q.format === "csv") return [200, { __csv: toCsv(r.teams) }];
+    return [200, Object.assign(r, { attribution: ATTR })];
+  }
   if (a === "countries" && !b) return [200, W.countries(d)];
   // Harita: konumu bilinen tum takimlar [no, enlem, boylam, "s"=okul|"c"=sehir, ad, sehir, ulke, durum]
   if (a === "map" && !b) {
@@ -129,9 +141,17 @@ module.exports = async function handler(req, res) {
     }
     const gen = parts[2] === "wiki" ? !limited(ip + "|wiki", 20) : true;
     const [code, body, cache] = await route(parts, q, { maxLimit: 500, canGenerate: gen });
+    if (body && body.__csv != null) {
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="frc-teams.csv"');
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Cache-Control", "public, max-age=120, s-maxage=600");
+      return res.status(200).send(body.__csv);
+    }
     return send(res, code, body, cache || (code === 200 && q.fresh !== "1" ? undefined : "no-store"));
   } catch (e) {
     return send(res, 500, { error: "Sunucu hatası" }, "no-store");
   }
 };
 module.exports.route = route;
+module.exports.toCsv = toCsv;

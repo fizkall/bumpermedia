@@ -498,8 +498,12 @@ const WD = () => require("./_world");
 const HASLIST = () => Object.keys(WD().HAS);
 function worldQ(args) {
   const q = {};
-  for (const k of ["q", "country", "state", "city", "sort", "order", "level", "status"]) if (args[k]) q[k] = String(args[k]);
-  for (const k of ["rookie", "since", "from", "to"]) if (args[k]) q[k] = String(args[k]);
+  for (const k of ["q", "sort", "order", "level", "status"]) if (args[k]) q[k] = String(args[k]);
+  for (const k of ["country", "state", "city"]) if (args[k]) q[k] = [].concat(args[k]).join(",");
+  for (const k of ["rookie", "since", "until", "from", "to", "near_team", "radius_km"]) if (args[k]) q[k] = String(args[k]);
+  if (Array.isArray(args.numbers) && args.numbers.length) q.numbers = args.numbers.join(",");
+  if (args.near_lat != null && args.near_lon != null) q.near = args.near_lat + "," + args.near_lon;
+  if (Array.isArray(args.facets) && args.facets.length) q.facets = args.facets.join(",");
   const has = [].concat(args.has || [], (args.missing || []).map((x) => "!" + x));
   if (has.length) q.has = has.join(",");
   return q;
@@ -522,6 +526,34 @@ async function getWorldStats(args) {
   const d = await WD().data();
   const q = Object.assign(worldQ(args), { group_by: args.group_by || "country", top: String(args.top || 30) });
   return WQ().stats(d, q);
+}
+
+async function getTeamWayback(args) {
+  const d = await WD().data();
+  const t = d.byNumber.get(args.team_number);
+  if (!t) throw new ToolError("Takım bulunamadı: " + args.team_number);
+  if (!t.website) return { number: t.number, name: t.name, website: null, note: "Takımın kayıtlı web sitesi yok" };
+  const WB = require("./_wayback");
+  const base = { number: t.number, name: t.name, website: t.website, status: t.status || null };
+  if (args.mode === "live") return Object.assign(base, await WB.live(t.website, t.number));
+  const list = await WB.snapshots(t.website);
+  const snaps = (list && list.snapshots) || [];
+  let ts = args.timestamp ? String(args.timestamp).replace(/\D/g, "") : "";
+  if (args.mode === "snapshot" || ts) {
+    // Yil ya da tarih verildiyse en yakin kayit; hic verilmediyse en yeni kayit
+    if (ts.length < 14 && snaps.length) {
+      const pick = ts ? snaps.filter((x) => String(x.ts).startsWith(ts)) : [];
+      const s0 = (pick.length ? pick : snaps).slice().sort((a, b) => String(b.ts).localeCompare(String(a.ts)))[0];
+      ts = s0 ? String(s0.ts) : ts;
+    }
+    if (!ts) return Object.assign(base, { found: false, note: "Wayback Machine'de kayıt yok", error: list && list.error });
+    const x = await WB.snapshot(t.website, ts, t.number);
+    if (x && x.text) x.text = String(x.text).slice(0, 6000);
+    return Object.assign(base, { timestamp: ts }, x);
+  }
+  const sorted = snaps.slice().sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+  return Object.assign(base, { count: sorted.length, first: sorted[0] || null, last: sorted[sorted.length - 1] || null,
+    years: [...new Set(sorted.map((x) => String(x.ts).slice(0, 4)))], snapshots: sorted.slice(-40), error: list && list.error });
 }
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -689,14 +721,20 @@ const TOOLS = [
   {
     name: "search_world_teams",
     title: "Search world FRC teams (detailed filters)",
-    description: "Searches the Bumper Media world archive of every FRC team (TBA + Bumper OSINT + uploaded archive) with detailed filters: free text, country/state/city, rookie year range, team number range, fields a team has or is missing (website, instagram, email, sponsors, logo, photos...), data completeness level, sorting and paging. Choose returned fields or get a simple view; optionally add a completeness score per team. Use for lists like 'Turkish teams without a website', 'rookies since 2024 in Canada with Instagram'.",
+    description: "Searches the Bumper Media world archive of every FRC team (TBA + Bumper OSINT + uploaded archive, ~9500 teams) with detailed filters: free text, batch lookup by team numbers, one or several countries/states/cities, teams near a team or coordinate within a radius (with distance), rookie year range, team number range, fields a team has or is missing (website, instagram, email, sponsors, logo, photos...), data completeness level, sorting and paging. Choose returned fields or get a simple view; optionally add a completeness score per team. Results include hasMore/nextOffset for paging and optional facets. Use for lists like 'Turkish teams without a website', 'rookies since 2024 in Canada with Instagram', 'active teams within 50 km of team 6328', 'details of teams 254, 1678, 118'.",
     inputSchema: {
       type: "object",
       properties: {
         q: { type: "string", maxLength: 120, description: "Free text: team number, name, school, city, country" },
-        country: { type: "string", maxLength: 80, description: "Exact country, e.g. Turkey, USA, Canada" },
-        state: { type: "string", maxLength: 80, description: "Exact state/province" },
-        city: { type: "string", maxLength: 80, description: "Exact city" },
+        country: { type: "string", maxLength: 300, description: "Exact country, or several separated by commas, e.g. Turkey or Turkey,Azerbaijan,Israel" },
+        state: { type: "string", maxLength: 300, description: "Exact state/province, comma-separated for several" },
+        city: { type: "string", maxLength: 300, description: "Exact city, comma-separated for several" },
+        numbers: { type: "array", maxItems: 200, items: { type: "integer", minimum: 1, maximum: 99999 }, description: "Only these team numbers (batch lookup of many teams in one call)" },
+        until: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year <= this" },
+        near_team: { type: "integer", minimum: 1, maximum: 99999, description: "Teams near this team's location (school or city); results get distanceKm" },
+        near_lat: { type: "number", minimum: -90, maximum: 90, description: "Teams near this latitude (use with near_lon)" },
+        near_lon: { type: "number", minimum: -180, maximum: 180, description: "Teams near this longitude (use with near_lat)" },
+        radius_km: { type: "number", minimum: 1, maximum: 5000, default: 100, description: "Radius for near_team / near_lat+near_lon" },
         rookie: { type: "integer", minimum: 1989, maximum: 2100, description: "Only teams with this rookie year" },
         since: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year >= this" },
         from: { type: "integer", minimum: 1, maximum: 99999, description: "Team number >= this" },
@@ -705,7 +743,8 @@ const TOOLS = [
         missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata", "active", "passive"] }, description: "Only teams MISSING all of these" },
         status: { type: "string", enum: ["aktif", "pasif"], description: "Active/passive rule for all teams: aktif = competed in the 2026 or 2027 season, pasif = last competed before 2026" },
         level: { type: "string", enum: ["complete", "partial", "weak"], description: "Data completeness level (7 fields: website, social, about, sponsors, logo, photos, contact)" },
-        sort: { type: "string", enum: ["number", "name", "rookie", "country"], description: "Sort key (default number)" },
+        sort: { type: "string", enum: ["number", "name", "rookie", "country", "distance"], description: "Sort key (default number; distance by default when near_* is set)" },
+        facets: { type: "array", maxItems: 4, items: { type: "string", enum: ["country", "state", "city", "status", "rookie_year", "source"] }, description: "Also return grouped counts of the whole result set (top 20 per facet)" },
         order: { type: "string", enum: ["asc", "desc"] },
         fields: { type: "array", maxItems: 30, items: { type: "string", maxLength: 40 }, description: "Only these fields, e.g. number,name,website,social,email,sponsors,about,logo,photos,rookieYear,city,country" },
         with_coverage: { type: "boolean", description: "Add completeness score and missing fields per team" },
@@ -743,9 +782,15 @@ const TOOLS = [
         group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade", "source", "status", "level", "score"], default: "country" },
         top: { type: "integer", minimum: 1, maximum: 200, default: 30, description: "Number of groups to return" },
         q: { type: "string", maxLength: 120, description: "Free text: team number, name, school, city, country" },
-        country: { type: "string", maxLength: 80, description: "Exact country, e.g. Turkey, USA, Canada" },
-        state: { type: "string", maxLength: 80, description: "Exact state/province" },
-        city: { type: "string", maxLength: 80, description: "Exact city" },
+        country: { type: "string", maxLength: 300, description: "Exact country, or several separated by commas, e.g. Turkey or Turkey,Azerbaijan,Israel" },
+        state: { type: "string", maxLength: 300, description: "Exact state/province, comma-separated for several" },
+        city: { type: "string", maxLength: 300, description: "Exact city, comma-separated for several" },
+        numbers: { type: "array", maxItems: 200, items: { type: "integer", minimum: 1, maximum: 99999 }, description: "Only these team numbers (batch lookup of many teams in one call)" },
+        until: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year <= this" },
+        near_team: { type: "integer", minimum: 1, maximum: 99999, description: "Teams near this team's location (school or city); results get distanceKm" },
+        near_lat: { type: "number", minimum: -90, maximum: 90, description: "Teams near this latitude (use with near_lon)" },
+        near_lon: { type: "number", minimum: -180, maximum: 180, description: "Teams near this longitude (use with near_lat)" },
+        radius_km: { type: "number", minimum: 1, maximum: 5000, default: 100, description: "Radius for near_team / near_lat+near_lon" },
         rookie: { type: "integer", minimum: 1989, maximum: 2100, description: "Only teams with this rookie year" },
         since: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year >= this" },
         from: { type: "integer", minimum: 1, maximum: 99999, description: "Team number >= this" },
@@ -759,6 +804,23 @@ const TOOLS = [
     },
     annotations: Object.assign({ title: "World stats" }, RO),
     run: getWorldStats,
+  },
+  {
+    name: "get_team_wayback",
+    title: "Team website history (Wayback Machine)",
+    description: "Looks at a team's website history in the Internet Archive Wayback Machine. mode list (default): snapshot count, first/last snapshot, years and the latest monthly snapshots. mode snapshot: text, links, sponsors and social accounts read from one archived copy (give timestamp as YYYYMMDDhhmmss, YYYYMMDD or just a year like 2019; without it the newest copy). mode live: read the site as it is now. Useful for teams whose site is down, inactive (pasif) teams, or what a team looked like in a past season.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        team_number: { type: "integer", minimum: 1, maximum: 99999 },
+        mode: { type: "string", enum: ["list", "snapshot", "live"], default: "list" },
+        timestamp: { type: "string", maxLength: 14, pattern: "^[0-9]{4,14}$", description: "Archive date: YYYY, YYYYMM, YYYYMMDD or YYYYMMDDhhmmss" },
+      },
+      required: ["team_number"],
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "Team website history" }, RO),
+    run: getTeamWayback,
   },
 ];
 

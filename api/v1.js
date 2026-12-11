@@ -26,7 +26,8 @@
 //   GET /api/v1/world/team/{n}/site             sitesinden toplanan metin ve linkler
 //   GET /api/v1/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
 //   GET /api/v1/world/stats?group_by=...&top=&level=complete|partial|weak  gruplu sayim + alan dolulugu (teams filtreleriyle)
-//   GET /api/v1/world/export?view=simple|full&country=   filtreye uyan tum takimlar, sayfalamasiz
+//   GET /api/v1/world/export?view=simple|full&country=&format=csv   filtreye uyan tum takimlar, sayfalamasiz (CSV de olur)
+//   teams/export/stats filtreleri: numbers=, country=A,B, until=, near=enlem,boylam | near_team=N, radius_km=, facets=country,status
 //
 // Ham kaynaklar (salt okunur, onbellekli):
 //   GET /api/v1/tba/{TBA v3 yolu}               orn. /api/v1/tba/event/2026tuis/matches
@@ -151,6 +152,12 @@ function paginate(req, list, max) {
   return { total: list.length, offset, limit, items: list.slice(offset, offset + limit) };
 }
 
+function csv(res, text) {
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="frc-teams.csv"');
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(200).send(text);
+}
 module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") {
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -248,9 +255,11 @@ module.exports = async function handler(req, res) {
       if (b === "export" && !c) {
         const d = await require("./_world").data();
         const r = require("./_world").query(d, Object.assign({}, q, { limit: 1e6, maxLimit: 1e6, offset: 0, view: q.view || "simple" }));
-        return send(res, 200, { total: r.total, teams: r.teams });
+        if (q.format === "csv") return csv(res, WR.toCsv(r.teams));
+        return send(res, 200, { total: r.total, teams: r.teams, facets: r.facets });
       }
       const [code, body] = await WR.route(all.slice(1, 4), q, { maxLimit: 1000 });
+      if (code === 200 && body && body.__csv != null) return csv(res, body.__csv);
       return code === 200 ? send(res, 200, body) : err(res, code, body.error, body);
     }
     // ----- Ham TBA / Statbotics (salt okunur) -----

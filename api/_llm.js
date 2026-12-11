@@ -11,7 +11,8 @@
 //   OPENAI_API_KEY      OPENAI_MODEL     (varsayilan gpt-4o-mini)
 //   AI_PROVIDER_ORDER   istege bagli, ornek: "groq,cerebras,gemini,openrouter,mistral,openai"
 
-const GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
+// llama-3.1-8b-instant Groq'tan kaldirildi (model yok hatasi veriyordu)
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b'];
 
 const PROVIDERS = {
   groq: { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY', models: (asked) => [asked, ...GROQ_MODELS.filter((m) => m !== asked)].filter(Boolean) },
@@ -99,8 +100,9 @@ async function chat(body, opts) {
     const calls = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.tool_calls;
     if (r.ok && (content || (Array.isArray(calls) && calls.length))) return { status: 200, json: Object.assign(j, { provider: step.name, model: j.model || step.model }) };
     if (r.ok && !content) { last = { status: 502, json: { error: { message: step.name + ': boş cevap' } } }; continue; }
-    last = { status: r.status, json: j };
-    if (!shouldFallback(r.status)) return last; // 400 gibi istek hatasi: baska saglayicida da olur
+    // 'model yok' (404) hatasi, daha anlamli bir hatanin (kota vb.) ustune yazilmasin
+    if (!(r.status === 404 && last)) last = { status: r.status, json: j };
+    if (!shouldFallback(r.status)) return { status: r.status, json: j }; // 400 gibi istek hatasi: baska saglayicida da olur
     cooldown.set(step.id, Date.now() + coolFor(r.status, j, r.headers));
   }
   if (last) return last;
