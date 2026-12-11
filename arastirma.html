@@ -393,9 +393,51 @@ async function sitemapProducts(base, max) {
   await visit(base + "/sitemap.xml", 0);
   return out;
 }
+// Unlu parcalar: her magazada once bunlar aranir (ilk N urune girmeseler de eksik kalmasinlar)
+const FAMOUS = ["roboRIO", "SystemCore", "Kraken X60", "Kraken X44", "Falcon 500", "Minion", "Talon FX", "Talon FXS", "Talon SRX", "Victor SPX", "CANcoder", "Pigeon 2", "CANivore", "CANdle", "CANrange",
+  "NEO Brushless", "NEO 550", "NEO Vortex", "SPARK MAX", "SPARK Flex", "Power Distribution Hub", "Pneumatic Hub", "Through Bore Encoder", "MAXSwerve", "MAXPlanetary", "UltraPlanetary",
+  "MK4i", "MK4n", "MK5", "Swerve X", "Limelight", "Vivid Hosting radio", "VH-109", "Radio Power Module", "Robot Signal Light", "CIM motor", "Mini CIM", "775pro", "Pulsar", "Kitbot", "Battery 12V", "Main Breaker",
+  "ThriftyBot", "Thrifty Nova", "Thrifty Swerve", "Gyro", "navX", "Climber in a Box", "Sport Gearbox", "Toughbox", "Versaplanetary", "MAXTube", "Greyt Elevator"];
+const FAMOUS_STORES = ["https://www.limelightvision.io"];
+const FAMOUS_REV = { "REV-21-1650": "NEO Brushless Motor V1.1", "REV-21-1651": "NEO 550 Brushless Motor", "REV-21-1652": "NEO Vortex Brushless Motor", "REV-11-2158": "SPARK MAX Motor Controller", "REV-11-2159": "SPARK Flex Motor Controller",
+  "REV-11-1850": "Power Distribution Hub", "REV-11-1852": "Pneumatic Hub", "REV-11-1271": "Through Bore Encoder", "REV-31-1500": "Control Hub" };
+async function famousShopify(base) {
+  let n = 0; const seen = new Set();
+  for (const q of FAMOUS) {
+    if (STOP) break;
+    try {
+      const j = await getJson(base + "/search/suggest.json?q=" + encodeURIComponent(q) + "&resources[type]=product&resources[limit]=4");
+      const ps = (((j || {}).resources || {}).results || {}).products || [];
+      for (const p of ps) {
+        const h = p.handle || String(p.url || "").split("/products/")[1]?.split(/[?#]/)[0]; if (!h || seen.has(h)) continue; seen.add(h);
+        const full = await getJson(base + "/products/" + h + ".json").catch(() => null);
+        if (full && full.product) { const it = partFromShopify(full.product, base, host(base)); it.tags = [...new Set([...(it.tags || []), "Ünlü parça", q])]; await add([it]); n++; }
+        await sleep(250);
+      }
+    } catch (e) { if (/HTTP 4/.test(e.message)) return n; } // arama ucu yoksa bu magazayi gec
+    await sleep(300);
+  }
+  return n;
+}
+async function famousRev() {
+  let n = 0;
+  for (const [pn, name] of Object.entries(FAMOUS_REV)) {
+    if (STOP) break;
+    const u = "https://www.revrobotics.com/" + pn.toLowerCase() + "/";
+    const it = await readPage(u, "parca").catch(() => null);
+    if (it) { it.category = "parca"; it.vendor = it.vendor || "REV Robotics"; it.partNumber = it.partNumber || pn; if (!it.title || it.title.length < 3) it.title = name; it.tags = [...new Set([...(it.tags || []), "Ünlü parça"])]; await add([it]); n++; }
+    else log("REV " + pn + " (" + name + ") okunamadı", "er");
+    await sleep(400);
+  }
+  return n;
+}
 async function modParts() {
   const stores = $("stores").value.split(/\s+/).map((s) => s.trim()).filter((s) => /^https?:\/\//.test(s));
   const max = Math.max(10, +$("maxParts").value || 400);
+  $("stage").textContent = "Ünlü parçalar (roboRIO, SystemCore, Kraken, NEO…)";
+  for (const b of [...new Set(stores.concat(FAMOUS_STORES))]) { if (STOP) break; if (/revrobotics\.com/.test(b)) continue; const n = await famousShopify(b.replace(/\/+$/, "")); log(host(b) + ": ünlü parça araması " + n + " ürün", n ? "ok" : ""); }
+  if (!STOP && stores.some((b) => /revrobotics\.com/.test(b))) log("REV: ünlü parçalar " + (await famousRev()) + " ürün", "ok");
+  $("stage").textContent = STAGE.parts;
   for (let i = 0; i < stores.length && !STOP; i++) { const n = await readStore(stores[i], max); log(host(stores[i]) + ": " + n + " parça tamam", n ? "ok" : "er"); }
 }
 
