@@ -214,7 +214,7 @@ async function eventTeams(key) {
 function eventTeamsHtml(list) {
   if (!list) return '<p class="mu">Takım listesi şu an alınamadı (The Blue Alliance).</p>';
   if (!list.length) return '<p class="mu">Bu etkinliğe henüz takım kaydı yok.</p>';
-  return `<div class="tt">${list.map((t) => `<a class="tr" href="/takim/${t.n}"><b>${t.n}</b><span>${esc(t.name)}</span><small>${esc(t.loc)}</small></a>`).join("")}</div>`;
+  return `<div class="tt">${list.map((t) => `<a class="tr wl" href="/takim/${t.n}"><img loading="lazy" src="/api/world/team/${t.n}/logo" alt="" onerror="this.style.visibility='hidden'"><b>${t.n}</b><span>${esc(t.name)}</span><small>${esc(t.loc)}</small></a>`).join("")}</div>`;
 }
 async function teamHistory(n) {
   const T = require("./_tba");
@@ -251,6 +251,7 @@ function brief(it) {
   if (it.aiIrrelevant) o.aiIrrelevant = true;
   if (it.aiAt) o.aiAt = it.aiAt;
   if (it.photos && it.photos.length) o.photo = it.photos[0];
+  if (it.logo && !it.aiIrrelevant) { o.logo = it.logo; if (!o.photo) o.photo = it.logo; }
   return o;
 }
 async function search(q) {
@@ -339,6 +340,33 @@ async function siteContact(url) {
   const link = a.contactLink && a.contactLink.startsWith(home) ? a.contactLink : "";
   if ((!c.email || !c.phone) && link) { const b = contactFromHtml(await get(link).catch(() => ""), link); if (b.c) c = Object.assign({}, b.c, c, { social: Object.assign({}, b.c.social || {}, c.social || {}) }); }
   return cleanContact(c);
+}
+// Etkinlik/kurum sitesinden kapak fotografi (og:image) ve logo
+const BAD_MEDIA = /favicon|sprite|pixel|1x1|spacer|blank|placeholder|loader|spinner|flag|payment|gravatar|wp-includes|emoji|\.svg(\?|$)|data:/i;
+function mediaFromHtml(html, base) {
+  const abs = (u) => { try { const x = new URL(String(u || "").replace(/&amp;/g, "&").trim(), base).href; return /^https?:/.test(x) ? x : ""; } catch (e) { return ""; } };
+  const meta = (n) => { const m = new RegExp('<meta[^>]+(?:property|name)=["\']' + n + '["\'][^>]*>', "i").exec(html); const c = m && /content=["\']([^"\']+)/i.exec(m[0]); return c ? abs(c[1]) : ""; };
+  const photos = [meta("og:image"), meta("og:image:url"), meta("twitter:image")].filter((u) => u && !BAD_MEDIA.test(u));
+  let logo = "";
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) { const t = m[0]; if (!/logo/i.test(t)) continue; const s2 = /\s(?:data-src|src)=["\']([^"\']+)/i.exec(t); const u = s2 && abs(s2[1]); if (u && !/data:/.test(u)) { logo = u; break; } }
+  if (!logo) { const m = /<link[^>]+rel=["\'](?:apple-touch-icon|apple-touch-icon-precomposed)["\'][^>]*>/i.exec(html); const h = m && /href=["\']([^"\']+)/i.exec(m[0]); if (h) logo = abs(h[1]); }
+  return { photos: [...new Set(photos)].slice(0, 3), logo };
+}
+async function siteMedia(url) {
+  if (!httpUrl(url) || /thebluealliance\.com|firstinspires\.org|frc-events|wikipedia\.org|youtube\.com|facebook\.com|instagram\.com/i.test(url)) return null;
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; BumperMediaBot/1.0)" }, signal: AbortSignal.timeout(5000), redirect: "follow" });
+  if (!r.ok || !/html/i.test(r.headers.get("content-type") || "")) return null;
+  return mediaFromHtml((await r.text()).slice(0, 400000), r.url || url);
+}
+const MEDIA_CATS = ["yarisma", "offseason", "kurulus", "hibe", "sirket"];
+async function ensureMedia(cat, it) {
+  if (!MEDIA_CATS.includes(cat) || it.mediaAt || it.aiIrrelevant) return it;
+  let m = null; try { m = await siteMedia(it.url); } catch (e) {}
+  const v = await readCat(cat, true), cur = v.items[it.id]; if (!cur) return it;
+  cur.mediaAt = new Date().toISOString();
+  if (m) { if (m.logo && !cur.logo) cur.logo = m.logo; if (m.photos.length) cur.photos = [...new Set([...(cur.photos || []), ...m.photos])].slice(0, 30); }
+  await writeCat(cat, v);
+  return Object.assign({}, it, { mediaAt: cur.mediaAt, logo: cur.logo, photos: cur.photos });
 }
 async function aiOne(it) {
   if (CONTACT_CATS.includes(it.category) && it.url && !isWiki(it) && !(it.contact && (it.contact.email || it.contact.phone))) {
@@ -465,6 +493,7 @@ body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;backgr
 ol.refs{font-size:.9em}ol.refs li{margin:4px 0}form input{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);width:260px;max-width:100%}.gal{display:flex;flex-wrap:wrap;gap:8px}.gal img{height:140px;background:#fff;border-radius:6px}.info .ib{font-weight:700;text-align:center;padding:4px;background:var(--ln);margin:-10px -10px 8px}.info table{width:100%;border-collapse:collapse}.info tr{border-top:1px solid var(--ln)}.info th,.info td{padding:5px 4px}
 details.sec{border-bottom:1px solid var(--ln);clear:none}details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::before{content:"›";display:inline-block;font-size:1.4em;color:var(--mu);transition:transform .15s;width:14px}details.sec[open]>summary::before{transform:rotate(90deg)}details.sec>summary h2,details.sec>summary h3{border:0;margin:12px 0}details.sec details.sec{margin-left:14px;border-bottom:0}
 .toc{display:inline-block;border:1px solid var(--ln);background:var(--card);padding:8px 14px;margin:10px 0;font-size:.92em}.toc ol{margin:4px 0;padding-left:20px}.rt{width:100%;border-collapse:collapse;font-size:.88em}.rt th{text-align:left;width:150px;vertical-align:top;padding:5px 8px 5px 0;color:var(--mu)}.rt td{padding:5px 0;word-break:break-word}.rt tr{border-top:1px solid var(--ln)}
+.info .lg{text-align:center;padding:6px 0}.info .lg img{max-width:160px;max-height:110px;width:auto;object-fit:contain;background:#fff;border-radius:6px;padding:4px}.tt .tr img{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:6px;grid-row:span 2}.tt .tr.wl{grid-template-columns:40px 56px 1fr}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));border-top:1px solid var(--ln)}.tt .tr{display:grid;grid-template-columns:62px 1fr;column-gap:8px;padding:7px 4px;border-bottom:1px solid var(--ln);color:var(--fg)}.tt .tr:hover{background:var(--card)}.tt .tr b{color:var(--a);grid-row:span 2}.tt .tr small{color:var(--mu)}
 @media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
 <body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/takimlar">Takımlar</a></p>${body}
@@ -480,7 +509,7 @@ function kaynakca(it) {
   return `<h2>Kaynakça</h2><ol class="refs">${refs.map((l) => `<li>"<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>". <i>${esc(host(l.url))}</i>.${l.date ? " " + esc(l.date) + "." : ""}${day ? " Erişim tarihi: " + esc(day) + "." : ""}</li>`).join("")}</ol>`;
 }
 function card(it) {
-  const ph = it.photos && it.photos.map(imgSrc).find(Boolean);
+  const ph = (it.photos && it.photos.map(imgSrc).find(Boolean)) || (it.logo && httpUrl(it.logo));
   const meta = [it.vendor, it.year || (it.seasons && it.seasons.join(", ")), it.date, [it.city, it.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   return `<div class="card">${ph ? `<a href="/kaynaklar/${it.category}/${esc(it.id)}"><img loading="lazy" src="${esc(ph)}" alt="${esc(it.title)}"></a>` : ""}<h3><a href="/kaynaklar/${it.category}/${esc(it.id)}">${esc(it.title)}</a></h3>${meta ? `<div class="mu">${esc(meta)}</div>` : ""}${it.summary ? `<div>${esc(String(it.summary).slice(0, 180))}${it.summary.length > 180 ? "…" : ""}</div>` : ""}</div>`;
 }
@@ -528,6 +557,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
     }
     if (!it) { code = 404; html = shell("Bulunamadı", "Kayıt bulunamadı", "/kaynaklar", `<h1>Kayıt bulunamadı</h1><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); }
     else {
+      if (!it.mediaAt && it.updatedAt) { it = await withTimeout(ensureMedia(cat, it).catch(() => it), 7000) || it; }
       const ph = it.aiIrrelevant ? [] : (it.photos || []).map(imgSrc).filter(Boolean);
       const rows = [["Kategori", `<a href="/kaynaklar/${cat}">${esc(CATS[cat].one)}</a>`], ["Üretici", esc(it.vendor || "")], ["Parça no", esc(it.partNumber || "")], ["Fiyat", esc(it.price || "")], ["Miktar", esc(it.amount || "")],
         ["Sezon", (it.seasons || (it.year ? [it.year] : [])).map((y) => `<a href="/kaynaklar/${cat}?sezon=${y}">${y}</a>`).join(", ")], ["Tarih", esc([it.date, it.endDate].filter(Boolean).join(" – "))], ["Son başvuru", esc(it.deadline || "")],
@@ -546,13 +576,13 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       let secHtml = "", depth = 0;
       for (const x of secs) { while (depth >= x.level) { secHtml += "</details>"; depth--; } secHtml += one(x); depth = x.level; }
       while (depth-- > 0) secHtml += "</details>";
-      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", summaryTr: "Türkçe özet (YZ)", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", contact: "İletişim", photosRemoved: "Elenen fotoğraflar", sections: "Bölümler", article: "YZ makalesi", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen", aiAt: "YZ düzenlemesi", aiBy: "YZ sağlayıcı" };
+      const RAW = { category: "Kategori", title: "Başlık", summary: "Özet", summaryTr: "Türkçe özet (YZ)", url: "Adres", vendor: "Üretici", partNumber: "Parça no", price: "Fiyat", amount: "Miktar", year: "Yıl", seasons: "Sezonlar", date: "Tarih", endDate: "Bitiş", deadline: "Son başvuru", city: "Şehir", country: "Ülke", location: "Yer", teams: "Takımlar", tags: "Etiketler", logo: "Logo", mediaAt: "Görsel tarama", photos: "Fotoğraflar", links: "Bağlantılar", sources: "Kaynaklar", extra: "Ek alanlar", facts: "Bilgi kutusu", contact: "İletişim", photosRemoved: "Elenen fotoğraflar", sections: "Bölümler", article: "YZ makalesi", body: "Metin", addedAt: "İlk eklenme", updatedAt: "Son güncelleme", by: "Ekleyen", aiAt: "YZ düzenlemesi", aiBy: "YZ sağlayıcı" };
       const rawVal = (k, v) => k === "contact" ? contactRows(v).map(([a, b]) => a + ": " + b).join("<br>") : k === "photosRemoved" ? v.length + " fotoğraf (alakasız diye elendi)" : k === "article" ? v.length + " bölüm" : k === "sections" ? v.length + " bölüm, " + v.reduce((n, x) => n + x.text.length, 0) + " karakter" : k === "body" ? String(v).length + " karakter" : k === "summary" || k === "summaryTr" ? String(v).slice(0, 300) + (String(v).length > 300 ? "…" : "")
         : k === "facts" ? v.length + " satır" : k === "photos" ? v.map((u, i) => `<a rel="nofollow noopener" href="${esc(imgSrc(u) || "#")}">${i + 1}</a>`).join(" ") : k === "links" || k === "sources" ? v.map((l) => `<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>`).join("<br>")
         : k === "url" ? `<a rel="nofollow noopener" href="${esc(v)}">${esc(v)}</a>` : k === "extra" ? Object.entries(v).map(([a, b]) => esc(a) + ": " + esc(b)).join("<br>") : Array.isArray(v) ? esc(v.join(", ")) : k === "by" ? esc(String(v).replace(/^apikey:.*/, "API anahtarı").replace(/^[A-Za-z0-9]{20,}$/, "yönetici")) : esc(v);
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
-        `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div><table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
+        `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları</p><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
 ${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}
 ${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
