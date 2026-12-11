@@ -388,6 +388,35 @@ async function closures(d, q) {
   if (q.list === "1") out.list = teams.filter((t) => { const ly = lastYear.get(t.number); return ly && ly < last - 1; }).map((t) => ({ number: t.number, name: t.name, city: t.city, state: t.state, first: firstYear.get(t.number), last: lastYear.get(t.number) }));
   return out;
 }
+// Sponsorlar: TBA tam adi "Sponsor1/Sponsor2&Okul" bicimindedir; okul kesilir, sponsorlar sayilir.
+const SP_ALIAS = [[/^nasa\b|national aeronautics/, "NASA"], [/boeing/, "Boeing"], [/haas/, "Gene Haas Foundation"], [/lockheed/, "Lockheed Martin"], [/^gm\b|general motors/, "General Motors"], [/ford\b/, "Ford"], [/raytheon|^rtx\b/, "RTX (Raytheon)"], [/john deere|deere/, "John Deere"], [/bae systems/, "BAE Systems"], [/qualcomm/, "Qualcomm"], [/google/, "Google"], [/microsoft/, "Microsoft"], [/apple\b/, "Apple"], [/intel\b/, "Intel"], [/texas instruments/, "Texas Instruments"], [/dupont/, "DuPont"], [/^3m\b/, "3M"], [/caterpillar/, "Caterpillar"], [/medtronic/, "Medtronic"], [/northrop/, "Northrop Grumman"], [/general dynamics/, "General Dynamics"], [/honeywell/, "Honeywell"], [/fiat chrysler|^fca\b|stellantis/, "Stellantis (FCA)"], [/siemens/, "Siemens"], [/bezos/, "Bezos Family Foundation"], [/^amazon/, "Amazon"], [/solidworks|dassault/, "Dassault / SolidWorks"], [/autodesk/, "Autodesk"], [/ptc\b/, "PTC"], [/tubitak|tübitak/, "TÜBİTAK"], [/bosch/, "Bosch"], [/^ge\b|general electric/, "GE"], [/chevron/, "Chevron"], [/exxon/, "ExxonMobil"], [/toyota/, "Toyota"], [/abbott/, "Abbott"], [/j\.?\s?&?\s?j\b|johnson & johnson|johnson and johnson/, "Johnson & Johnson"], [/nvidia/, "NVIDIA"], [/sap\b/, "SAP"], [/argosy/, "Argosy Foundation"], [/first\b.*(robotics)?$/, "FIRST"]];
+function sponsorsOf(t) {
+  let s = String(t.fullName || "").trim(); if (!s) return [];
+  const sc = String(t.school || "").trim();
+  if (sc && s.toLowerCase().endsWith(sc.toLowerCase())) s = s.slice(0, s.length - sc.length);
+  else if (s.includes("&")) s = s.slice(0, s.lastIndexOf("&"));
+  else if (!s.includes("/")) return [];
+  s = s.replace(/[&/\s]+$/, "");
+  return [...new Set(s.split("/").map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x.length > 1 && x.length < 90 && !/high school|school|academy|lisesi|college|university|üniversite/i.test(x)))];
+}
+function spKey(x) {
+  const l = x.toLowerCase().replace(/^the /, "").replace(/[.,]/g, "").trim();
+  for (const [re, n] of SP_ALIAS) if (re.test(l)) return n;
+  return l.replace(/\b(inc|llc|corp|corporation|company|co|ltd|lp|plc)\b/g, "").replace(/\s+/g, " ").trim();
+}
+function sponsorStats(d, q) {
+  const cf = q.country ? fold(q.country) : null, act = q.status !== "all";
+  const teams = d.teams.filter((t) => (!cf || fold(t.country || "") === cf) && (!act || t.status === "aktif"));
+  const by = new Map(); let withSp = 0;
+  for (const t of teams) {
+    const sp = sponsorsOf(t); if (sp.length) withSp++;
+    const seen = new Set();
+    for (const x of sp) { const k = spKey(x); if (!k || seen.has(k)) continue; seen.add(k); const e = by.get(k) || { n: 0, names: {} }; e.n++; e.names[x] = (e.names[x] || 0) + 1; by.set(k, e); }
+  }
+  const top = Math.min(200, parseInt(q.top, 10) || 30);
+  const list = [...by.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, top).map(([k, e]) => ({ sponsor: SP_ALIAS.some((a) => a[1] === k) ? k : Object.entries(e.names).sort((a, b) => b[1] - a[1])[0][0], teams: e.n }));
+  return { country: q.country || null, scope: act ? "aktif" : "tümü", teams: teams.length, teamsWithSponsor: withSp, uniqueSponsors: by.size, top: list, note: "TBA takım tam adındaki sponsor listesi (okul hariç)" };
+}
 async function seasonLists() {
   const out = {};
   for (const y of ACTIVE_YEARS) {
@@ -457,4 +486,4 @@ async function sync(opts) {
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { closures, allSeasons, coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };
+module.exports = { sponsorStats, sponsorsOf, closures, allSeasons, coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };

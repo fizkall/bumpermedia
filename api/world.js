@@ -69,6 +69,7 @@ async function route(parts, q, opts) {
     }
     return [200, { count: rows.length, total: d.teams.length, fields: ["number", "lat", "lon", "precision", "name", "city", "country", "active"], teams: rows, attribution: ATTR, geoSource: "Okul konumu: Bumper OSINT · Şehir merkezi: GeoNames (CC-BY 4.0)" }, "public, max-age=600, s-maxage=3600"];
   }
+  if (a === "sponsors" && !b) return [200, Object.assign(W.sponsorStats(d, q), { attribution: ATTR }), "public, max-age=600, s-maxage=3600"];
   if (a === "closures" && !b) return [200, Object.assign(await W.closures(d, q), { attribution: ATTR }), "public, max-age=600, s-maxage=3600"];
   if (a === "stats" && !b) return [200, Object.assign(Q.stats(d, q), { attribution: ATTR })];
   // FRC Kaynaklari: /kb (sayilar), /kb/search?q=&category=&season=, /kb/<kategori>?..., /kb/<kategori>/<id>
