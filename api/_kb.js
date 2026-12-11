@@ -1,0 +1,346 @@
+// FRC Kaynaklari: kurallar, veriler, yarismalar, off-season'lar, kickoff/sezonlar, parcalar (fotografli),
+// projeler, hibeler, kuruluslar, sirketler, olaylar. Arastirma APK'si (/arastirma) toplar, buraya yukler.
+// Depo: kb/<kategori>.json = { updatedAt, items: { <id>: kayit } }  (birikimli: eski kayit silinmez, ustune yazilir)
+//       kb/sources.json   = kullanicinin ekledigi kaynak linkleri (APK her taramada bunlari da gezer)
+"use strict";
+const S = require("./_store");
+
+const CATS = {
+  kural: { tr: "Kurallar", one: "Kural", d: "Oyun kılavuzları, kural değişiklikleri, Team Update'ler" },
+  veri: { tr: "Veriler", one: "Veri", d: "FRC veri kaynakları, istatistik siteleri ve API'ler" },
+  yarisma: { tr: "Yarışmalar", one: "Yarışma", d: "Resmî FRC regional, district ve şampiyona yarışmaları" },
+  offseason: { tr: "Off-season'lar", one: "Off-season", d: "Sezon dışı yarışmalar ve etkinlikler" },
+  kickoff: { tr: "Kickoff'lar ve sezonlar", one: "Sezon", d: "Her sezonun oyunu, kickoff tarihi ve temel kuralları" },
+  parca: { tr: "Parçalar", one: "Parça", d: "Robot parçaları: fotoğraf, açıklama, üretici ve kullanıldığı sezonlar" },
+  proje: { tr: "Projeler", one: "Proje", d: "Takımların açık kaynak kod, CAD ve teknik projeleri" },
+  hibe: { tr: "Hibeler", one: "Hibe", d: "Takımlara verilen hibeler, burslar ve destek programları" },
+  kurulus: { tr: "Kuruluşlar", one: "Kuruluş", d: "FIRST ve FRC ile ilgili vakıflar, dernekler, topluluklar" },
+  sirket: { tr: "Şirketler", one: "Şirket", d: "FRC parça üreticileri, sponsorlar ve tedarikçiler" },
+  olay: { tr: "Olaylar ve haberler", one: "Olay", d: "FRC dünyasındaki duyurular, haberler ve önemli olaylar" },
+};
+const MAX_ITEMS = 20000;
+const slug = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i")
+  .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+const str = (v, n) => (v == null ? "" : String(v).replace(/\u0000/g, "").trim().slice(0, n));
+const httpUrl = (u) => { const s = str(u, 1000); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : ""; };
+const years = (v) => [...new Set((Array.isArray(v) ? v : String(v || "").split(/[,\s]+/)).map((x) => parseInt(x, 10)).filter((y) => y >= 1992 && y <= 2100))].sort();
+const isoDate = (v) => { const s = str(v, 40); return /^\d{4}-\d{2}-\d{2}/.test(s) && !isNaN(Date.parse(s)) ? s.slice(0, 10) : ""; };
+
+// Gelen kaydi temizle (bilinmeyen alanlar atilir; extra en fazla 30 basit alan)
+function clean(r, cat) {
+  const title = str(r.title || r.name || r.baslik, 200);
+  if (!title) return null;
+  const o = {
+    id: slug(r.id || title) || null, category: cat, title,
+    summary: str(r.summary || r.about || r.hakkinda, 2000), body: str(r.body || r.text, 20000),
+    seasons: years(r.seasons || r.sezonlar), year: parseInt(r.year, 10) || null,
+    date: isoDate(r.date), endDate: isoDate(r.endDate),
+    city: str(r.city, 100), country: str(r.country, 80), location: str(r.location, 200),
+    url: httpUrl(r.url), vendor: str(r.vendor || r.manufacturer || r.uretici, 120), partNumber: str(r.partNumber || r.sku, 80),
+    price: str(r.price, 40), amount: str(r.amount, 80), deadline: isoDate(r.deadline),
+    tags: [...new Set((Array.isArray(r.tags) ? r.tags : []).map((x) => str(x, 40)).filter(Boolean))].slice(0, 30),
+    teams: [...new Set((Array.isArray(r.teams) ? r.teams : []).map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 100000))].slice(0, 200),
+    links: (Array.isArray(r.links) ? r.links : []).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160) })).filter((l) => l.url).slice(0, 40),
+    sources: (Array.isArray(r.sources) ? r.sources : [r.source]).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160), date: isoDate(l && l.date) || undefined })).filter((l) => l && l.url).slice(0, 20),
+    photos: (Array.isArray(r.photos) ? r.photos : []).map((p) => (typeof p === "string" ? p : p && p.url)).filter((p) => /^data:image\//.test(String(p || "")) || httpUrl(p)).slice(0, 20),
+  };
+  if (r.extra && typeof r.extra === "object" && !Array.isArray(r.extra)) {
+    const e = {};
+    for (const [k, v] of Object.entries(r.extra).slice(0, 30)) if (/^[A-Za-z0-9_]{1,40}$/.test(k) && ["string", "number", "boolean"].includes(typeof v)) e[k] = typeof v === "string" ? str(v, 500) : v;
+    if (Object.keys(e).length) o.extra = e;
+  }
+  if (!o.year && o.seasons.length === 1) o.year = o.seasons[0];
+  if (!o.id) o.id = "kayit-" + Date.now().toString(36);
+  for (const k of Object.keys(o)) if (o[k] === "" || o[k] == null || (Array.isArray(o[k]) && !o[k].length)) delete o[k];
+  return o;
+}
+// Ustune birlestir: bos alan eskiyi silmez; listeler birlesir; sezonlar birlesir
+function mergeItem(old, add) {
+  const o = Object.assign({}, old || {});
+  for (const [k, v] of Object.entries(add)) {
+    if (k === "seasons") o.seasons = [...new Set([...(o.seasons || []), ...v])].sort();
+    else if (["tags", "teams"].includes(k)) o[k] = [...new Set([...(o[k] || []), ...v])];
+    else if (["photos"].includes(k)) o[k] = [...new Set([...(o[k] || []), ...v])].slice(0, 30);
+    else if (["links", "sources"].includes(k)) { const m = new Map((o[k] || []).map((l) => [l.url, l])); for (const l of v) m.set(l.url, Object.assign({}, m.get(l.url) || {}, l)); o[k] = [...m.values()].slice(0, 40); }
+    else if (k === "extra") o.extra = Object.assign({}, o.extra || {}, v);
+    else o[k] = v;
+  }
+  return o;
+}
+
+// Bellek onbellegi (her ornek icin 5 dk); yazmadan sonra sifirlanir
+const MEM = new Map();
+async function readCat(cat, fresh) {
+  const c = MEM.get(cat);
+  if (!fresh && c && Date.now() - c.t < 300000) return c.v;
+  const v = (await S.getJson("kb/" + cat + ".json", { fresh }).catch(() => null)) || { items: {} };
+  if (!v.items) v.items = {};
+  MEM.set(cat, { t: Date.now(), v });
+  return v;
+}
+async function writeCat(cat, v) {
+  v.updatedAt = new Date().toISOString();
+  await S.putJson("kb/" + cat + ".json", v);
+  MEM.set(cat, { t: Date.now(), v });
+  LINKER = null;
+}
+
+async function putPhoto(cat, id, i, dataUrl) {
+  const m = /^data:image\/(webp|png|jpe?g);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], "base64");
+  if (buf.length < 100 || buf.length > 1500000) return null;
+  const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const name = "kb-media/" + cat + "/" + id.slice(0, 60) + "/" + i + "-" + Date.now().toString(36) + "." + ext;
+  return S.putBuffer(name, buf, "image/" + (ext === "jpg" ? "jpeg" : ext), { maxAge: 86400 * 30 });
+}
+
+// { items: [{ category, title, ... }] }  -> kategori basina oku-birlestir-yaz
+async function importItems(list, opts) {
+  opts = opts || {};
+  const out = { ok: 0, skipped: 0, photos: 0, byCategory: {}, ids: [] };
+  const groups = new Map();
+  for (const r of (Array.isArray(list) ? list : []).slice(0, 500)) {
+    const cat = CATS[r && r.category] ? r.category : null;
+    const c = cat && clean(r, cat);
+    if (!c) { out.skipped++; continue; }
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat).push(c);
+  }
+  for (const [cat, items] of groups) {
+    const v = await readCat(cat, true);
+    for (const it of items) {
+      // Veri adresli fotograflar R2'ye yuklenir, yerine /m/ adresi yazilir
+      if (it.photos) {
+        const ph = [];
+        for (let i = 0; i < it.photos.length; i++) {
+          const p = it.photos[i];
+          if (/^data:/.test(p)) { const u = await putPhoto(cat, it.id, i, p).catch(() => null); if (u) { ph.push(u); out.photos++; } }
+          else ph.push(p);
+        }
+        it.photos = ph;
+        if (!ph.length) delete it.photos;
+      }
+      const old = v.items[it.id];
+      if (!old && Object.keys(v.items).length >= MAX_ITEMS) { out.skipped++; continue; }
+      v.items[it.id] = Object.assign(mergeItem(old, it), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: opts.by || undefined });
+      out.ok++; out.byCategory[cat] = (out.byCategory[cat] || 0) + 1; out.ids.push(cat + "/" + it.id);
+    }
+    await writeCat(cat, v);
+  }
+  out.ids = out.ids.slice(0, 500);
+  return out;
+}
+async function removeItems(ids) {
+  const by = new Map();
+  for (const x of (Array.isArray(ids) ? ids : []).slice(0, 500)) { const [c, id] = String(x).split("/"); if (CATS[c] && id) { if (!by.has(c)) by.set(c, []); by.get(c).push(id); } }
+  let n = 0;
+  for (const [c, list] of by) { const v = await readCat(c, true); for (const id of list) if (v.items[id]) { delete v.items[id]; n++; } await writeCat(c, v); }
+  return { removed: n };
+}
+
+// Kullanicinin ekledigi kaynak linkleri
+async function sources() { return (await S.getJson("kb/sources.json", { fresh: true }).catch(() => null)) || { list: [] }; }
+async function editSources(body) {
+  const v = await sources();
+  const m = new Map((v.list || []).map((x) => [x.url, x]));
+  for (const x of (Array.isArray(body.add) ? body.add : []).slice(0, 200)) {
+    const url = httpUrl(x && (x.url || x));
+    if (!url) continue;
+    m.set(url, { url, category: CATS[x.category] ? x.category : "auto", note: str(x.note, 200), addedAt: (m.get(url) || {}).addedAt || new Date().toISOString() });
+  }
+  for (const u of Array.isArray(body.remove) ? body.remove : []) m.delete(String(u));
+  v.list = [...m.values()].slice(0, 1000);
+  v.updatedAt = new Date().toISOString();
+  await S.putJson("kb/sources.json", v);
+  return v;
+}
+
+// TBA'dan bir sezonun tum etkinlikleri -> yarisma / offseason kayitlari (sunucuda, TBA anahtari burada)
+const ETYPE = { 0: "Regional", 1: "District", 2: "District Championship", 3: "Championship Division", 4: "Championship Finals", 5: "District Championship Division", 6: "Festival of Champions", 7: "Remote", 99: "Off-season", 100: "Preseason" };
+async function tbaEvents(year, opts) {
+  const T = require("./_tba");
+  const y = parseInt(year, 10);
+  if (!(y >= 1992 && y <= 2100)) throw new Error("Geçersiz yıl");
+  const evs = (await T.tba("/events/" + y, 3600000)) || [];
+  const items = evs.map((e) => ({
+    id: "tba-" + e.key, category: e.event_type === 99 || e.event_type === 100 ? "offseason" : "yarisma",
+    title: (e.name || e.key) + (String(e.name || "").includes(String(y)) ? "" : " " + y), year: y, seasons: [y],
+    date: e.start_date, endDate: e.end_date, city: e.city, country: e.country,
+    location: [e.location_name, e.address].filter(Boolean).join(", "),
+    summary: [ETYPE[e.event_type] || e.event_type_string || "Etkinlik", e.district && e.district.display_name ? e.district.display_name + " bölgesi" : "", e.week != null ? "Hafta " + (e.week + 1) : "", [e.city, e.country].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
+    url: e.website || "https://www.thebluealliance.com/event/" + e.key,
+    tags: [ETYPE[e.event_type] || "", e.district ? e.district.abbreviation : "", "TBA"].filter(Boolean),
+    links: [{ url: "https://www.thebluealliance.com/event/" + e.key, title: "The Blue Alliance" }].concat(e.gmaps_url ? [{ url: e.gmaps_url, title: "Harita" }] : []),
+    sources: [{ url: "https://www.thebluealliance.com/event/" + e.key, title: "The Blue Alliance: " + (e.name || e.key) }],
+    extra: { eventKey: e.key, eventCode: e.event_code, eventType: e.event_type, week: e.week == null ? -1 : e.week + 1 },
+  }));
+  if (opts && opts.dry) return { year: y, count: items.length, items };
+  let ok = 0;
+  for (let i = 0; i < items.length; i += 400) ok += (await importItems(items.slice(i, i + 400), opts)).ok;
+  return { year: y, events: items.length, imported: ok, offseason: items.filter((x) => x.category === "offseason").length };
+}
+
+// ---- Okuma / arama ----
+const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+const hay = (it) => fold([it.title, it.summary, it.vendor, it.partNumber, it.city, it.country, (it.tags || []).join(" ")].join(" "));
+async function all(cats) {
+  const out = [];
+  for (const c of cats || Object.keys(CATS)) { const v = await readCat(c); for (const it of Object.values(v.items)) out.push(it); }
+  return out;
+}
+function brief(it) {
+  const o = { id: it.id, category: it.category, title: it.title };
+  for (const k of ["summary", "year", "seasons", "date", "endDate", "city", "country", "vendor", "partNumber", "price", "amount", "deadline", "url", "tags"]) if (it[k] != null) o[k] = k === "summary" ? String(it[k]).slice(0, 400) : it[k];
+  if (it.photos && it.photos.length) o.photo = it.photos[0];
+  return o;
+}
+async function search(q) {
+  q = q || {};
+  const cats = String(q.category || "").split(",").filter((c) => CATS[c]);
+  let list = await all(cats.length ? cats : null);
+  const words = fold(q.q).split(/\s+/).filter(Boolean).slice(0, 8);
+  if (words.length) list = list.filter((it) => { const h = hay(it); return words.every((w) => h.includes(w)); });
+  const season = parseInt(q.season || q.year, 10);
+  if (season) list = list.filter((it) => it.year === season || (it.seasons || []).includes(season));
+  if (q.vendor) { const v = fold(q.vendor); list = list.filter((it) => fold(it.vendor).includes(v)); }
+  if (q.tag) { const t = fold(q.tag); list = list.filter((it) => (it.tags || []).some((x) => fold(x) === t)); }
+  if (q.team) { const n = parseInt(q.team, 10); list = list.filter((it) => (it.teams || []).includes(n)); }
+  if (q.has === "photo") list = list.filter((it) => it.photos && it.photos.length);
+  const sort = q.sort === "title" ? (a, b) => a.title.localeCompare(b.title, "tr") : q.sort === "date" ? (a, b) => String(b.date || b.year || "").localeCompare(String(a.date || a.year || "")) : (a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+  list.sort(sort);
+  const limit = Math.min(200, Math.max(1, parseInt(q.limit, 10) || 50)), offset = Math.max(0, parseInt(q.offset, 10) || 0);
+  return { total: list.length, offset, limit, hasMore: offset + limit < list.length, items: list.slice(offset, offset + limit).map(q.full ? (x) => x : brief), categories: Object.keys(CATS) };
+}
+async function get(cat, id) { if (!CATS[cat]) return null; const v = await readCat(cat); return v.items[id] || null; }
+async function stats() {
+  const out = {};
+  let total = 0, updatedAt = null;
+  for (const c of Object.keys(CATS)) {
+    const v = await readCat(c); const n = Object.keys(v.items).length;
+    out[c] = { name: CATS[c].tr, count: n, updatedAt: v.updatedAt || null }; total += n;
+    if (v.updatedAt && (!updatedAt || v.updatedAt > updatedAt)) updatedAt = v.updatedAt;
+  }
+  return { total, updatedAt, categories: out };
+}
+
+// ---- Sayfalar: /kaynaklar, /kaynaklar/<kategori>, /kaynaklar/<kategori>/<id> ----
+const SITE = "https://bumpermedia.online";
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const imgSrc = (u) => (/^\/m\//.test(u) || httpUrl(u) ? u : "");
+function shell(title, desc, canon, body) {
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} – Bumper Media</title><meta name="description" content="${esc(String(desc).slice(0, 300))}"><link rel="canonical" href="${SITE + canon}"><link rel="icon" href="/favicon.ico">
+<script>try{var m=localStorage.getItem("bmMode");if(m)document.documentElement.setAttribute("data-mode",m)}catch(e){}</script>
+<style>:root{--bg:#fff;--fg:#202122;--mu:#54595d;--ln:#a2a9b1;--a:#3366cc;--card:#f8f9fa}@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#101418;--fg:#eaecf0;--mu:#a2a9b1;--ln:#3a3f45;--a:#88a3e8;--card:#1a1f24}}:root[data-mode=dark]{--bg:#101418;--fg:#eaecf0;--mu:#a2a9b1;--ln:#3a3f45;--a:#88a3e8;--card:#1a1f24}
+body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}main{max-width:1100px;margin:0 auto;padding:16px}a{color:var(--a);text-decoration:none}h1{font:400 2rem Georgia,serif;border-bottom:1px solid var(--ln);margin:.4em 0}h2{font:400 1.35rem Georgia,serif;border-bottom:1px solid var(--ln);margin-top:26px}.mu{color:var(--mu);font-size:.88em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px;overflow:hidden}.card img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:6px}.card h3{margin:.3em 0;font-size:1.02rem}
+.chip{display:inline-block;border:1px solid var(--ln);border-radius:20px;padding:1px 9px;margin:2px;font-size:.82em}.info{float:right;width:300px;max-width:100%;margin:0 0 12px 16px;border:1px solid var(--ln);background:var(--card);padding:10px;font-size:.9em}.info img{width:100%;background:#fff}.info th{text-align:left;padding-right:8px;vertical-align:top}
+ol.refs{font-size:.9em}ol.refs li{margin:4px 0}form input{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--fg);width:260px;max-width:100%}.gal{display:flex;flex-wrap:wrap;gap:8px}.gal img{height:140px;background:#fff;border-radius:6px}@media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
+<body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/takimlar">Takımlar</a></p>${body}
+<p class="mu" style="margin-top:30px">Bu sayfalar Bumper Media araştırma uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynak bağlantısı altında verilir.</p></main></body></html>`;
+}
+// Kaynakca: numarali, site adi ve erisim tarihiyle (Vikipedi bicimine yakin)
+function kaynakca(it) {
+  const seen = new Set(), refs = [];
+  for (const l of [].concat(it.sources || [], it.url ? [{ url: it.url, title: it.title + " – resmî sayfa" }] : [])) { if (l && l.url && !seen.has(l.url)) { seen.add(l.url); refs.push(l); } }
+  if (!refs.length) return "";
+  const day = String(it.updatedAt || it.addedAt || "").slice(0, 10);
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  return `<h2>Kaynakça</h2><ol class="refs">${refs.map((l) => `<li>"<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>". <i>${esc(host(l.url))}</i>.${l.date ? " " + esc(l.date) + "." : ""}${day ? " Erişim tarihi: " + esc(day) + "." : ""}</li>`).join("")}</ol>`;
+}
+function card(it) {
+  const ph = it.photos && it.photos.map(imgSrc).find(Boolean);
+  const meta = [it.vendor, it.year || (it.seasons && it.seasons.join(", ")), it.date, [it.city, it.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  return `<div class="card">${ph ? `<a href="/kaynaklar/${it.category}/${esc(it.id)}"><img loading="lazy" src="${esc(ph)}" alt="${esc(it.title)}"></a>` : ""}<h3><a href="/kaynaklar/${it.category}/${esc(it.id)}">${esc(it.title)}</a></h3>${meta ? `<div class="mu">${esc(meta)}</div>` : ""}${it.summary ? `<div>${esc(String(it.summary).slice(0, 180))}${it.summary.length > 180 ? "…" : ""}</div>` : ""}</div>`;
+}
+async function page(req, res, parts) {
+  const [cat, id] = parts;
+  const q = req.query || {};
+  let html, code = 200;
+  if (!cat) {
+    const st = await stats();
+    const r = await search({ q: q.q, limit: 24 });
+    html = shell("FRC Kaynakları", "FRC kuralları, yarışmalar, off-season'lar, kickoff'lar, robot parçaları, projeler, hibeler, kuruluşlar, şirketler ve olaylar.", "/kaynaklar",
+      `<h1>FRC Kaynakları</h1><p class="mu">${st.total} kayıt${st.updatedAt ? " · son güncelleme " + esc(st.updatedAt.slice(0, 10)) : ""}</p>
+<form action="/kaynaklar"><input name="q" value="${esc(q.q || "")}" placeholder="Ara: swerve, 2024, REV, hibe…"></form>
+<h2>Kategoriler</h2><div class="grid">${Object.entries(CATS).map(([k, c]) => `<div class="card"><h3><a href="/kaynaklar/${k}">${esc(c.tr)}</a> <span class="mu">(${st.categories[k].count})</span></h3><div class="mu">${esc(c.d)}</div></div>`).join("")}</div>
+<h2>${q.q ? "Arama sonuçları (" + r.total + ")" : "Son eklenenler"}</h2><div class="grid">${r.items.map(card).join("") || '<p class="mu">Henüz kayıt yok.</p>'}</div>`);
+  } else if (CATS[cat] && !id) {
+    const r = await search({ category: cat, q: q.q, season: q.sezon, limit: 200, offset: q.offset, sort: ["yarisma", "offseason", "kickoff", "olay"].includes(cat) ? "date" : "title" });
+    const ss = [...new Set((await all([cat])).flatMap((x) => x.seasons || (x.year ? [x.year] : [])))].sort((a, b) => b - a).slice(0, 30);
+    html = shell(CATS[cat].tr + " – FRC Kaynakları", CATS[cat].d, "/kaynaklar/" + cat,
+      `<h1>${esc(CATS[cat].tr)}</h1><p class="mu">${esc(CATS[cat].d)} · ${r.total} kayıt</p><form action="/kaynaklar/${cat}"><input name="q" value="${esc(q.q || "")}" placeholder="Bu kategoride ara"></form>
+${ss.length ? `<p>${ss.map((y) => `<a class="chip" href="/kaynaklar/${cat}?sezon=${y}">${y}</a>`).join("")}</p>` : ""}<div class="grid">${r.items.map(card).join("") || '<p class="mu">Henüz kayıt yok.</p>'}</div>
+${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ? "&q=" + encodeURIComponent(q.q) : ""}">Sonraki sayfa →</a></p>` : ""}`);
+  } else {
+    const it = CATS[cat] && id ? await get(cat, String(id)) : null;
+    if (!it) { code = 404; html = shell("Bulunamadı", "Kayıt bulunamadı", "/kaynaklar", `<h1>Kayıt bulunamadı</h1><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); }
+    else {
+      const ph = (it.photos || []).map(imgSrc).filter(Boolean);
+      const rows = [["Kategori", `<a href="/kaynaklar/${cat}">${esc(CATS[cat].one)}</a>`], ["Üretici", esc(it.vendor || "")], ["Parça no", esc(it.partNumber || "")], ["Fiyat", esc(it.price || "")], ["Miktar", esc(it.amount || "")],
+        ["Sezon", (it.seasons || (it.year ? [it.year] : [])).map((y) => `<a href="/kaynaklar/${cat}?sezon=${y}">${y}</a>`).join(", ")], ["Tarih", esc([it.date, it.endDate].filter(Boolean).join(" – "))], ["Son başvuru", esc(it.deadline || "")],
+        ["Yer", esc([it.location, it.city, it.country].filter(Boolean).join(", "))], ["Takımlar", (it.teams || []).slice(0, 30).map((n) => `<a href="/takim/${n}">${n}</a>`).join(", ")], ["Site", it.url ? `<a rel="nofollow noopener" href="${esc(it.url)}">${esc(it.url.replace(/^https?:\/\//, "").slice(0, 40))}</a>` : ""]].filter((r) => r[1]);
+      const L = await linker().catch(() => null), self = "/kaynaklar/" + cat + "/" + it.id, used = new Set();
+      const body = linkHtml(L, String(it.body || "").split(/\n{2,}/).filter(Boolean).slice(0, 60).map((p) => "<p>" + esc(p) + "</p>").join(""), { self, used });
+      const sum = linkHtml(L, esc(it.summary || "Henüz açıklama yok."), { self, used });
+      html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
+        `<h1>${esc(it.title)}</h1><div class="info">${ph[0] ? `<img src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
+<h2>Hakkında</h2><p>${sum}</p>${body}
+${ph.length > 1 ? `<h2>Fotoğraflar</h2><div class="gal">${ph.map((u) => `<img loading="lazy" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div>` : ""}
+${it.tags ? `<p>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>` : ""}
+${it.links ? `<h2>Bağlantılar</h2><ul>${it.links.map((l) => `<li><a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a></li>`).join("")}</ul>` : ""}
+${kaynakca(it)}
+<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}</p>`);
+    }
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", code === 200 ? "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400" : "public, max-age=60");
+  return res.status(code).send(html);
+}
+// ---- Wiki baglantilari: metinde gecen kaynak adlari ilgili /kaynaklar sayfasina link olur ----
+let LINKER = null;
+async function linker() {
+  if (LINKER && Date.now() - LINKER.t < 300000) return LINKER;
+  const items = await all();
+  const byKey = new Map();
+  for (const it of items) {
+    const t = String(it.title || "").trim();
+    if (t.length < 4 || t.length > 80 || /^\d+$/.test(t)) continue;
+    const k = t.toLocaleLowerCase("tr");
+    if (!byKey.has(k)) byKey.set(k, { url: "/kaynaklar/" + it.category + "/" + it.id, title: t, it });
+  }
+  const keys = [...byKey.keys()].sort((a, b) => b.length - a.length).slice(0, 4000);
+  const rx = keys.length ? new RegExp("(?<![\\p{L}\\p{N}])(" + keys.map((k) => esc(k).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![\\p{L}\\p{N}])", "giu") : null;
+  LINKER = { t: Date.now(), byKey, rx, items };
+  return LINKER;
+}
+// HTML icindeki duz metne (etiket ve <a> icleri haric) link ekler; her ad sayfada bir kez baglanir
+function linkHtml(L, html, opts) {
+  if (!L || !L.rx || !html) return html;
+  opts = opts || {};
+  const used = opts.used || new Set();
+  let inA = 0;
+  return String(html).split(/(<[^>]+>)/).map((part) => {
+    if (part[0] === "<") { if (/^<a[\s>]/i.test(part)) inA++; else if (/^<\/a>/i.test(part)) inA = Math.max(0, inA - 1); return part; }
+    if (inA || !part.trim()) return part;
+    return part.replace(L.rx, (m) => {
+      const k = m.toLocaleLowerCase("tr").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+      const e = L.byKey.get(k);
+      if (!e || used.has(k) || e.url === opts.self) return m;
+      used.add(k);
+      if (opts.found) opts.found.set(e.url, e);
+      return '<a class="kbl" href="' + e.url + '" title="' + esc(e.title) + '">' + m + "</a>";
+    });
+  }).join("");
+}
+// Bir takimla ilgili kayitlar: kayitta takim numarasi gecenler
+function forTeam(L, n) { return (L && L.items ? L.items : []).filter((it) => (it.teams || []).includes(n)).slice(0, 60); }
+
+async function sitemapUrls() {
+  const out = ["/kaynaklar", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
+  for (const it of await all()) out.push("/kaynaklar/" + it.category + "/" + it.id);
+  return out;
+}
+
+module.exports = { tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

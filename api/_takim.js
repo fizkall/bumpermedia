@@ -20,7 +20,7 @@ function limited(k, max) {
   return ++h.c > max;
 }
 
-function page(t, w) {
+function page(t, w, kb) {
   const n = t.number, nm = esc(t.name || "Team " + n), L = [t.city, t.state].filter(Boolean).join(", "), Lc = [L, t.country].filter(Boolean).join(", ");
   const A = t.awards || [], Y = t.yearsParticipated || [], S = t.social || {}, ai = w && w.ai;
   const photos = (t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u));
@@ -66,6 +66,15 @@ function page(t, w) {
   safe(t.website) && sec.push(["Sitenin eski halleri (Wayback Machine)", '<p class="mu">Takımın web sitesinin Internet Archive kayıtları. Bir tarihe basınca o günkü sayfadan veri anlık çekilir.</p><div class="qa"><button class="qb" id="wbl">Arşiv kayıtlarını getir</button><button class="qb" id="wblive">Sitenin şu anki halinden veri çek</button></div><div id="wbo"></div><div id="wbd" aria-live="polite"></div>']);
   const hasPlace = !!(t.city || t.country || (t.location && t.location.lat));
   hasPlace && sec.push(["Konum", '<p class="mu" id="geocap">Konum aranıyor…</p><div id="bigmap" class="map" hidden></div><div class="qa" id="geob" hidden><a class="qb pri" id="g-dir" target="_blank" rel="noopener">🧭 Yol tarifi al</a><a class="qb" id="g-gm" target="_blank" rel="noopener">Google Haritalar</a><a class="qb" id="g-am" target="_blank" rel="noopener">Apple Haritalar</a><a class="qb" id="g-osm" target="_blank" rel="noopener">OpenStreetMap</a><button class="qb" id="g-me" type="button">📍 Bana uzaklığı</button><button class="qb" id="g-cp" type="button">Konumu kopyala</button></div><p class="mu" id="gdist"></p>']);
+  // FRC Kaynaklari: metinde gecen kaynak adlari wiki linki olur; takimla ilgili kayitlar ayri bolumde
+  if (kb && kb.L) {
+    const KB = require("./_kb"), found = new Map(), used = new Set();
+    for (const s of sec) if (["Hakkında", "Başarılar", "Notlar", "İletişim"].includes(s[0]) || /^Sponsorlar/.test(s[0])) s[1] = KB.linkHtml(kb.L, s[1], { used, found });
+    const rel = new Map();
+    for (const it of KB.forTeam(kb.L, n)) rel.set("/kaynaklar/" + it.category + "/" + it.id, { url: "/kaynaklar/" + it.category + "/" + it.id, title: it.title, it });
+    for (const [u, e] of found) rel.set(u, e);
+    if (rel.size) sec.push(["FRC Kaynakları (" + rel.size + ")", "<ul>" + [...rel.values()].slice(0, 60).map((e) => '<li><a href="' + e.url + '">' + esc(e.title) + '</a> <span class="mu">· ' + esc((KB.CATS[e.it.category] || {}).one || "") + (e.it.year ? " " + e.it.year : "") + "</span></li>").join("") + "</ul>"]);
+  }
   sec.push(["Kaynaklar", "<ul><li>" + lk("https://www.thebluealliance.com/team/" + n, "The Blue Alliance") + "</li><li>" + lk("https://www.statbotics.io/team/" + n, "Statbotics") + "</li><li>" + lk("https://frc-events.firstinspires.org/team/" + n, "FRC Events") + "</li>" + (safe(t.website) ? "<li>" + lk(t.website, "Takımın web sitesi") + "</li>" : "") + '<li><a href="/api/world/team/' + n + '">Ham veri (JSON)</a> · <a href="/api/world/team/' + n + '/wiki">Düzenlenmiş veri (JSON)</a></li></ul><p class="mu">Veri kaynakları: ' + esc((t.sources || []).join(", ")) + (ai ? " · Metinler yapay zekâ ile düzeltilip ayıklandı (" + esc(String(w.at).slice(0, 10)) + ")" : "") + " · Powered by The Blue Alliance</p>"]);
 
   const toc = sec.map((s, i) => '<li><a href="#s' + i + '">' + esc(s[0]) + "</a></li>").join("");
@@ -141,7 +150,8 @@ module.exports = async function handler(req, res) {
     let w = null;
     try { w = await WK.wikiFor(t, { generate: !limited(ip, 20) }); } catch (e) { w = await WK.wikiFor(t, { generate: false }).catch(() => null); }
     res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
-    return res.status(200).send(page(t, w));
+    const L = await require("./_kb").linker().catch(() => null);
+    return res.status(200).send(page(t, w, { L }));
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");

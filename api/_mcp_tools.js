@@ -556,6 +556,20 @@ async function getTeamWayback(args) {
     years: [...new Set(sorted.map((x) => String(x.ts).slice(0, 4)))], snapshots: sorted.slice(-40), error: list && list.error });
 }
 
+async function searchFrcResources(args) {
+  const KB = require("./_kb");
+  if (args.category && args.id) {
+    const it = await KB.get(args.category, args.id);
+    if (!it) throw new ToolError("Kayıt bulunamadı: " + args.category + "/" + args.id);
+    return Object.assign({}, it, { page: "https://bumpermedia.online/kaynaklar/" + it.category + "/" + it.id });
+  }
+  const q = { q: args.q, category: (args.categories || (args.category ? [args.category] : [])).join(","), season: args.season, vendor: args.vendor, tag: args.tag, team: args.team_number, sort: args.sort, limit: Math.min(100, args.limit || 30), offset: args.offset || 0 };
+  const r = await KB.search(q);
+  for (const it of r.items) it.page = "https://bumpermedia.online/kaynaklar/" + it.category + "/" + it.id;
+  if (!args.q && !q.category) r.stats = await KB.stats();
+  return Object.assign(r, { source: "Bumper Media FRC Kaynakları (araştırma uygulamasıyla açık kaynaklardan toplanır; her kaydın sources alanı var)" });
+}
+
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const YEAR = { type: "integer", minimum: 1992, maximum: 2100, description: "Season year. Defaults to the current FRC season." };
 const TOOLS = [
@@ -821,6 +835,30 @@ const TOOLS = [
     },
     annotations: Object.assign({ title: "Team website history" }, RO),
     run: getTeamWayback,
+  },
+  {
+    name: "search_frc_resources",
+    title: "FRC resources wiki (rules, parts, events, grants...)",
+    description: "Searches Bumper Media's FRC resources wiki: kural (game manuals, rules), veri (data sites/APIs), yarisma (official competitions), offseason (off-season events), kickoff (seasons, games, kickoff dates), parca (robot parts with photos, vendor, part number, seasons used), proje (open-source code/CAD projects), hibe (grants and funding), kurulus (organizations), sirket (companies, vendors, sponsors), olay (news and events). Filter by text, category, season, vendor, tag or team number; give category+id for one full record with body text, photos and bibliography. Each result has a page link.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", maxLength: 120, description: "Free text, e.g. swerve, NEO, Chief Delphi, robotics grant" },
+        category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "sirket", "olay"] },
+        categories: { type: "array", maxItems: 11, items: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "sirket", "olay"] } },
+        id: { type: "string", maxLength: 80, description: "Record id (with category) to get one full record" },
+        season: { type: "integer", minimum: 1992, maximum: 2100, description: "Season/year the item belongs to or was used in" },
+        vendor: { type: "string", maxLength: 80, description: "Part vendor/manufacturer, e.g. REV, AndyMark, WCP, CTRE" },
+        tag: { type: "string", maxLength: 40 },
+        team_number: { type: "integer", minimum: 1, maximum: 99999, description: "Items linked to this team" },
+        sort: { type: "string", enum: ["updated", "date", "title"] },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 30 },
+        offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 },
+      },
+      additionalProperties: false,
+    },
+    annotations: Object.assign({ title: "FRC resources wiki" }, RO),
+    run: searchFrcResources,
   },
 ];
 

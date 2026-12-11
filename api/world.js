@@ -17,6 +17,7 @@
 //                                        gruplu sayim, alan dolulugu ve tamamlanma (filtreler /teams ile ayni)
 //   GET /api/world/team/{n}/geo          takimin konumu (okul koordinati ya da OpenStreetMap ile sehir/okul) + harita/yol tarifi linkleri
 //   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
+//   GET /api/world/kb | /kb/search?q=&category=&season=&vendor=&tag=&team= | /kb/{kategori} | /kb/{kategori}/{id}   FRC Kaynaklari
 "use strict";
 const W = require("./_world");
 const WB = require("./_wayback");
@@ -67,6 +68,15 @@ async function route(parts, q, opts) {
     return [200, { count: rows.length, total: d.teams.length, fields: ["number", "lat", "lon", "precision", "name", "city", "country", "active"], teams: rows, attribution: ATTR, geoSource: "Okul konumu: Bumper OSINT · Şehir merkezi: GeoNames (CC-BY 4.0)" }, "public, max-age=600, s-maxage=3600"];
   }
   if (a === "stats" && !b) return [200, Object.assign(Q.stats(d, q), { attribution: ATTR })];
+  // FRC Kaynaklari: /kb (sayilar), /kb/search?q=&category=&season=, /kb/<kategori>?..., /kb/<kategori>/<id>
+  if (a === "kb") {
+    const KB = require("./_kb");
+    if (!b) return [200, await KB.stats(), "public, max-age=120, s-maxage=300"];
+    if (b === "search") return [200, await KB.search(q), "public, max-age=120, s-maxage=300"];
+    if (KB.CATS[b] && !c) return [200, await KB.search(Object.assign({}, q, { category: b })), "public, max-age=120, s-maxage=300"];
+    if (KB.CATS[b] && c) { const it = await KB.get(b, c); return it ? [200, it, "public, max-age=120, s-maxage=600"] : [404, { error: "Kayıt bulunamadı" }]; }
+    return [404, { error: "Bilinmeyen kategori", categories: Object.keys(KB.CATS) }];
+  }
   if (a === "team" && /^\d{1,5}$/.test(b || "")) {
     const n = Number(b);
     if (!c || c === "site") {
@@ -110,10 +120,15 @@ module.exports = async function handler(req, res) {
   const pg = String((req.query || {}).p || "");
   if (pg === "sitemap") return require("./_seo").sitemap(req, res);
   if (pg === "takimlar") return require("./_seo").index(req, res);
+  // FRC Kaynaklari wiki sayfalari: /kaynaklar, /kaynaklar/<kategori>, /kaynaklar/<kategori>/<id>
+  if (pg === "kb-page" || pg.startsWith("kb-page/")) {
+    try { return await require("./_kb").page(req, res, pg.split("/").slice(1, 3)); }
+    catch (e) { res.setHeader("Cache-Control", "no-store"); return res.status(500).send("Sayfa oluşturulamadı"); }
+  }
   // R2'deki takim medyasi: /m/team-media/<no>/<ad>.<uzanti> (CDN'de uzun onbellek; fonksiyon nadiren calisir)
   if (pg.startsWith("media/")) {
     const k = pg.slice(6);
-    if (!/^team-media\/\d{1,5}\/[A-Za-z0-9_-]{1,40}\.(webp|png|jpg)$/.test(k)) return res.status(404).end();
+    if (!/^team-media\/\d{1,5}\/[A-Za-z0-9_-]{1,40}\.(webp|png|jpg)$/.test(k) && !/^kb-media\/[a-z]{3,12}\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,30}\.(webp|png|jpg)$/.test(k)) return res.status(404).end();
     try {
       const o = await require("./_store").getRaw(k);
       if (!o) { res.setHeader("Cache-Control", "public, max-age=300"); return res.status(404).end(); }

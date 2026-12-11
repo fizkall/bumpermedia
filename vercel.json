@@ -163,6 +163,22 @@
       "destination": "/api/world?p=takimlar"
     },
     {
+      "source": "/kaynaklar",
+      "destination": "/api/world?p=kb-page"
+    },
+    {
+      "source": "/kaynaklar/:cat([a-z]{3,12})",
+      "destination": "/api/world?p=kb-page/:cat"
+    },
+    {
+      "source": "/kaynaklar/:cat([a-z]{3,12})/:id([a-z0-9-]{1,80})",
+      "destination": "/api/world?p=kb-page/:cat/:id"
+    },
+    {
+      "source": "/arastirma",
+      "destination": "/arastirma.html"
+    },
+    {
       "source": "/takim/:n(\\d{1,5})",
       "destination": "/api/world?p=takim-page/:n"
     },

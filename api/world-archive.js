@@ -6,6 +6,9 @@
 //   POST /api/world-archive/team/{n}        takimi duzenle: { name, website, social:{instagram,...}, about, sponsors, email, ... }
 //   POST /api/world-archive/scan/{n}        sunucu botu bu takimi tarasin (TBA + site/Wayback + arama + yapay zeka)
 //   GET  /api/world-archive/scan            (cron) aranmamis takimlari sure dolana kadar tara
+//   POST /api/world-archive/kb/import       FRC Kaynaklari: { items: [{ category, title, summary, photos, seasons, ... }] }
+//   POST /api/world-archive/kb/tba-events   { year: 2026 }  TBA'dan o sezonun yarisma ve off-season'lari
+//   POST /api/world-archive/kb/delete       { ids: ["parca/neo"] }   ·   GET|POST /api/world-archive/kb/sources  kullanici kaynak linkleri
 //
 // Yetki: yonetici Firebase oturumu (Authorization: Bearer <ID token>), ARCHIVE_KEY (APK/otomasyon icin) ya da CRON_SECRET.
 "use strict";
@@ -46,6 +49,22 @@ module.exports = async function handler(req, res) {
       const ar = await A.readArchive();
       const t = Object.values(ar.teams || {});
       return send(res, 200, { teams: t.length, searched: t.filter((x) => x.searchedAt).length, edited: t.filter((x) => x.editedAt).length, aiPending: t.filter((x) => x.aiPending).length, updatedAt: ar.updatedAt || null, search: !!process.env.BRAVE_SEARCH_API_KEY });
+    }
+    // FRC Kaynaklari (arastirma APK'si): kb/import { items: [...] }, kb/delete { ids: ["parca/neo"] }, kb/sources (GET | POST { add, remove })
+    if (a === "kb") {
+      const KB = require("./_kb");
+      if (b === "import" && req.method === "POST") {
+        const list = body && (body.items || body.kayitlar);
+        if (!Array.isArray(list)) return send(res, 400, { error: "Beklenen: { items: [...] }", categories: Object.keys(KB.CATS) });
+        const r = await KB.importItems(list, { by: who });
+        return send(res, 200, Object.assign(r, { pages: r.ids.slice(0, 200).map((x) => "https://bumpermedia.online/kaynaklar/" + x) }));
+      }
+      if (b === "delete" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron silemez" }); return send(res, 200, await KB.removeItems(body && body.ids)); }
+      if (b === "tba-events" && req.method === "POST") return send(res, 200, await KB.tbaEvents((body && body.year) || q.year, { by: who }));
+      if (b === "sources" && req.method === "GET") return send(res, 200, await KB.sources());
+      if (b === "sources" && req.method === "POST") return send(res, 200, await KB.editSources(body || {}));
+      if (!b && req.method === "GET") return send(res, 200, Object.assign(await KB.stats(), { categoryInfo: KB.CATS }));
+      return send(res, 404, { error: "Bilinmeyen uç nokta" });
     }
     if (a === "report" && req.method === "GET") return send(res, 200, await A.report({ fresh: !!q.fresh }));
     if (a === "import" && req.method === "POST") {
