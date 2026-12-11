@@ -354,6 +354,10 @@ function canonRedirect(id) { for (const c of CANON) if (c.ids.includes(String(id
 // Hedef kayitlari olustur, daginik kopyalari icine kat (bir kez; sonra yalnizca yeni gelenler)
 // Tohum metni degisince kayit yeniden yazilir (surum = metnin kisa ozeti)
 function canonVer(c) { const j = JSON.stringify(c.seed); let h = 0; for (let i = 0; i < j.length; i++) h = (h * 31 + j.charCodeAt(i)) | 0; return "v" + (h >>> 0).toString(36); }
+// Cop kayitlar: giris/oturum ekranlari ve elle silinmesi istenenler (iceri alinmaz, varsa silinir)
+const JUNK_IDS = new Set(["frc-qa-firstinspires-org-ana"]);
+const JUNK_TITLE = /^(sign in|sign-in|log ?in|login|giriş yap|oturum aç|access denied|403 forbidden|404 not found|just a moment)\b/i;
+function isJunk(it) { return !!it && (JUNK_IDS.has(it.id) || JUNK_TITLE.test(String(it.title || "").trim())); }
 let CANON_AT = 0;
 async function applyCanon(force) {
   if (!force && Date.now() - CANON_AT < 10 * 60e3) return { skipped: true };
@@ -379,6 +383,7 @@ async function applyCanon(force) {
   }
   for (const cat of Object.keys(CATS)) {
     for (const [id, it] of Object.entries(V[cat].items)) {
+      if (isJunk(Object.assign({}, it, { id }))) { delete V[cat].items[id]; dirty.add(cat); out.junk = (out.junk || 0) + 1; continue; }
       const c = canonFor(Object.assign({}, it, { category: cat, id }));
       if (!c) continue;
       const t = T.get(c);
@@ -407,7 +412,7 @@ async function importItems(list, opts) {
     const r = src[k];
     const cat = CATS[r && r.category] ? r.category : null;
     let c = cat && clean(r, cat);
-    if (!c) { out.skipped++; continue; }
+    if (!c || isJunk(c)) { out.skipped++; continue; }
     const cn = canonFor(c);
     if (cn) { const lk = c.links; c = { id: cn.id, category: cn.cat, title: cn.seed.title, sources: [].concat(c.url ? [{ url: c.url, title: c.title }] : [], c.sources || []).slice(0, 20) }; if (lk && lk.length) c.links = lk; }
     const ccat = cn ? cn.cat : cat;
