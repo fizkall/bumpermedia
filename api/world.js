@@ -44,6 +44,16 @@ async function route(parts, q, opts) {
   if (!a || a === "status") return [200, Object.assign({ name: "Bumper OSINT Dünya", attribution: ATTR }, W.status(d))];
   if (a === "teams" && !b) return [200, Object.assign(W.query(d, Object.assign({}, q, { maxLimit: opts.maxLimit })), { attribution: ATTR })];
   if (a === "countries" && !b) return [200, W.countries(d)];
+  // Harita: konumu bilinen tum takimlar [no, enlem, boylam, "s"=okul|"c"=sehir, ad, sehir, ulke, durum]
+  if (a === "map" && !b) {
+    let G = {}; try { G = require("./_data/world-geo.json").teams || {}; } catch (e) {}
+    const rows = [];
+    for (const t of d.teams) {
+      const L = t.location && t.location.lat ? [t.location.lat, t.location.lng ?? t.location.lon, "s"] : G[t.number] ? [G[t.number][0], G[t.number][1], "c"] : null;
+      if (L) rows.push([t.number, L[0], L[1], L[2], t.name || "", t.city || "", t.country || "", t.status === "aktif" ? 1 : t.status === "pasif" ? 0 : null]);
+    }
+    return [200, { count: rows.length, total: d.teams.length, fields: ["number", "lat", "lon", "precision", "name", "city", "country", "active"], teams: rows, attribution: ATTR, geoSource: "Okul konumu: Bumper OSINT · Şehir merkezi: GeoNames (CC-BY 4.0)" }, "public, max-age=600, s-maxage=3600"];
+  }
   if (a === "stats" && !b) return [200, Object.assign(Q.stats(d, q), { attribution: ATTR })];
   if (a === "team" && /^\d{1,5}$/.test(b || "")) {
     const n = Number(b);

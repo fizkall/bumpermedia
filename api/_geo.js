@@ -55,11 +55,14 @@ async function locate(t, opts) {
   const L = t.location;
   if (L && typeof L.lat === "number" && typeof (L.lng ?? L.lon) === "number") return { lat: L.lat, lon: L.lng ?? L.lon, precision: "school", label: [t.school, t.city, t.country].filter(Boolean).join(", "), source: "Bumper OSINT" };
   const place = [t.city, t.state, t.country].filter(Boolean).join(", ");
+  // Hazir sehir koordinati (GeoNames): once okul aranir, bulunamazsa Nominatim'e sehir sorulmadan bu kullanilir
+  let G = null; try { G = (require("./_data/world-geo.json").teams || {})[t.number] || null; } catch (e) {}
   const tries = [];
   if (t.school && t.city) tries.push(["school", t.school + ", " + [t.city, t.country].filter(Boolean).join(", ")]);
   if (t.city) tries.push(["city", place]);
   else if (t.country) tries.push(["country", t.country]);
   for (const [precision, q] of tries) {
+    if (precision !== "school" && G) return { lat: G[0], lon: G[1], precision: "city", label: place, source: "GeoNames" };
     const v = await lookup(q, opts.fetch);
     if (v) return { lat: v[0], lon: v[1], precision, label: precision === "school" ? t.school + ", " + place : place, source: "OpenStreetMap Nominatim" };
   }
