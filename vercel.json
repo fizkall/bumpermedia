@@ -131,6 +131,14 @@
   ],
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/world?p=sitemap"
+    },
+    {
+      "source": "/takimlar",
+      "destination": "/api/world?p=takimlar"
+    },
+    {
       "source": "/takim/:n(\\d{1,5})",
       "destination": "/api/world?p=takim-page/:n"
     },

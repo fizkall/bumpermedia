@@ -93,7 +93,7 @@ ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;g
 .map{width:100%;height:320px;border:1px solid var(--line);border-radius:4px;background:var(--soft);z-index:0}.map.mini{height:170px;cursor:pointer}.ibm{border-top:1px solid var(--soft);padding-top:6px;margin-top:4px}.qb.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.leaflet-container{font:inherit}
 .ai{border-left:3px solid var(--acc);padding:2px 10px;font-size:.84rem;color:var(--mute);margin:8px 0}
 @media (max-width:820px){.wrap{grid-template-columns:1fr;gap:0}nav.toc{position:static;border:1px solid var(--soft);padding:10px 14px;margin-bottom:16px;background:var(--surf)}.ib{float:none;width:100%;margin:0 0 16px}}</style></head>
-<body><header><a href="/"><b>Bumper Media</b></a><a href="/#/osint/${n}">‹ Bumper OSINT'te aç</a><span class="mu">FRC takım ansiklopedisi</span></header>
+<body><header><a href="/"><b>Bumper Media</b></a><a href="/#/osint/${n}">‹ Bumper OSINT'te aç</a><a href="/takimlar">Tüm takımlar</a><span class="mu">FRC takım ansiklopedisi</span></header>
 <div class="wrap"><nav class="toc" aria-label="İçindekiler"><h4>İçindekiler</h4><ol>${toc}</ol></nav>
 <main><h1>${nm}</h1><div class="sub">FRC takım ${n}${Lc ? " · " + esc(Lc) : ""}</div>
 <div class="qa">${[safe(t.website) ? lk(t.website, "Web sitesi") : "", ...so.map((k) => lk(S[k], SOC[k])), lk("https://www.thebluealliance.com/team/" + n, "TBA"), lk("https://www.statbotics.io/team/" + n, "Statbotics")].filter(Boolean).map((x) => x.replace("<a ", '<a class="qb" ')).join("")}</div>

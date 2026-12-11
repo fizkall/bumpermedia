@@ -84,6 +84,10 @@ async function route(parts, q, opts) {
 module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") { res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS"); return res.status(204).end(); }
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Sadece GET" }, "no-store");
+  // Arama motoru sayfalari (Hobby 12 fonksiyon siniri: bu fonksiyon icinde)
+  const pg = String((req.query || {}).p || "");
+  if (pg === "sitemap") return require("./_seo").sitemap(req, res);
+  if (pg === "takimlar") return require("./_seo").index(req, res);
   const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
   const isLogo = /^team\/\d+\/logo/.test(String((req.query || {}).p || ""));
   if (isLogo ? limited(ip + "|logo", 1500) : limited(ip, 120)) { res.setHeader("Retry-After", "60"); return send(res, 429, { error: "Çok fazla istek; daha fazlası için /api/v1 anahtarı kullan" }, "no-store"); }
