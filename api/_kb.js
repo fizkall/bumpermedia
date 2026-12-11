@@ -219,6 +219,12 @@ async function search(q) {
   return { total: list.length, offset, limit, hasMore: offset + limit < list.length, items: list.slice(offset, offset + limit).map(q.full ? (x) => x : brief), categories: Object.keys(CATS) };
 }
 async function get(cat, id) { if (!CATS[cat]) return null; const v = await readCat(cat); return v.items[id] || null; }
+// Arastirma uygulamasi icin: zaten olan kayitlar (tekrar arastirmamak icin)
+async function known() {
+  const out = [];
+  for (const it of await all()) out.push([it.category + "/" + it.id, it.url || "", String(it.updatedAt || "").slice(0, 10)]);
+  return { count: out.length, items: out };
+}
 async function stats() {
   const out = {};
   let total = 0, updatedAt = null;
@@ -367,4 +373,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

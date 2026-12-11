@@ -68,6 +68,7 @@ module.exports = async function handler(req, res) {
       }
       if (b === "delete" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron silemez" }); return send(res, 200, await KB.removeItems(body && body.ids)); }
       if (b === "tba-events" && req.method === "POST") return send(res, 200, await KB.tbaEvents((body && body.year) || q.year, { by: who }));
+      if (b === "known" && req.method === "GET") return send(res, 200, await KB.known());
       if (b === "sources" && req.method === "GET") return send(res, 200, await KB.sources());
       if (b === "sources" && req.method === "POST") return send(res, 200, await KB.editSources(body || {}));
       if (!b && req.method === "GET") return send(res, 200, Object.assign(await KB.stats(), { categoryInfo: KB.CATS }));

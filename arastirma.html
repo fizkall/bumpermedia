@@ -88,6 +88,8 @@ a{color:var(--acc)}
 </div>
 
 <div class="card">
+  <label class="ck" style="border:0;padding:0 0 8px"><input type="checkbox" id="skipKnown" checked><div><b>Daha önce araştırılanları atla</b><div class="mu">Sitede zaten olan sayfalar tekrar okunmaz, yalnızca yeniler eklenir</div>
+    <div class="row" style="margin-top:6px"><span class="mu" style="flex:2">Şu kadar günden eskiyse yeniden araştır (0 = hiç)</span><input type="number" id="refreshDays" min="0" max="3650" value="0"></div></div></label>
   <div class="row"><button class="pri" id="start">Araştırmayı başlat</button><button id="stop" disabled>Durdur</button></div>
   <div class="bar"><i id="prog"></i></div>
   <div class="mu" id="sum"></div>
@@ -155,7 +157,25 @@ function show(it) {
   if (it.url) { d.style.cursor = "pointer"; d.onclick = () => window.open(it.url, "_blank"); }
   const f = $("feed"); f.prepend(d); while (f.children.length > 60) f.lastChild.remove();
 }
-async function add(items) { items = items.filter(Boolean); items.forEach(show); queue.push(...items); if (queue.length >= 80) await flush(); }
+// ---------- Daha once arastirilanlar ----------
+let KNOWN = null, SKIPPED = 0;
+const normUrl = (u) => { let x = String(u || "").trim(); try { x = decodeURI(x); } catch (e) {} return x.replace(/^http:/i, "https:").replace(/^https:\/\/www\./i, "https://").replace(/ /g, "_").replace(/\/+$/, "").toLowerCase(); };
+async function loadKnown() {
+  KNOWN = null; SKIPPED = 0;
+  if (!$("skipKnown").checked) return;
+  try {
+    const j = await server("known"); const days = +$("refreshDays").value || 0;
+    const limit = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : "";
+    KNOWN = { urls: new Set(), keys: new Set() };
+    for (const [k, u, d] of j.items || []) { if (limit && d && d < limit) continue; KNOWN.keys.add(k); if (u) KNOWN.urls.add(normUrl(u)); }
+    log("Sitede " + (j.count || 0) + " kayıt var; bunlar" + (days ? " (" + days + " günden yeni olanlar)" : "") + " tekrar araştırılmayacak", "ok");
+  } catch (e) { log("Önceki kayıtlar alınamadı, hepsi yeniden okunacak: " + e.message, "er"); }
+}
+const knownUrl = (u) => !!(KNOWN && u && KNOWN.urls.has(normUrl(u)));
+function isKnown(it) { return !!(KNOWN && (knownUrl(it.url) || KNOWN.keys.has(it.category + "/" + String(it.id || "")))); }
+function skipped(n) { SKIPPED += n; $("sum").textContent = "Siteye eklenen: " + sent + (SKIPPED ? " · zaten olduğu için atlanan: " + SKIPPED : ""); }
+async function add(items) { items = items.filter(Boolean);
+  if (KNOWN) { const before = items.length; items = items.filter((it) => !isKnown(it)); if (before - items.length) skipped(before - items.length); items.forEach((it) => { if (it.url) KNOWN.urls.add(normUrl(it.url)); }); } items.forEach(show); queue.push(...items); if (queue.length >= 80) await flush(); }
 async function flush() {
   while (queue.length) {
     let n = 0, size = 0;
@@ -163,7 +183,7 @@ async function flush() {
     const part = queue.splice(0, n);
     try { const r = await server("import", { items: part }); sent += r.ok || 0;
       (r.refs || []).forEach((ref, i) => { const el = part[i] && part[i]._el; if (!el || !ref) return; const [c, id] = ref.split("/"); const u = "https://bumpermedia.online/kaynaklar/" + c + "/" + encodeURIComponent(id);
-        el.title = "Bumper Media sayfasını aç"; el.style.cursor = "pointer"; el.onclick = () => window.open(u, "_blank"); el.classList.add("live"); }); total += part.length; $("sum").textContent = "Siteye eklenen: " + sent; }
+        el.title = "Bumper Media sayfasını aç"; el.style.cursor = "pointer"; el.onclick = () => window.open(u, "_blank"); el.classList.add("live"); }); total += part.length; $("sum").textContent = "Siteye eklenen: " + sent + (SKIPPED ? " · zaten olduğu için atlanan: " + SKIPPED : ""); }
     catch (e) { log("Yükleme hatası: " + e.message, "er"); if (/Yetki/.test(e.message)) { STOP = true; throw e; } }
   }
 }
@@ -384,6 +404,7 @@ async function wikiFacts(lang, title) {
 }
 async function readWiki(spec, cat) {
   const i = spec.indexOf(":"), lang = spec.slice(0, i), title = spec.slice(i + 1);
+  if (knownUrl("https://" + lang + ".wikipedia.org/wiki/" + title.replace(/ /g, "_"))) { skipped(1); return null; }
   // REST summary ucu kapandi (404); klasik action API: tam metin + bilgi kutusu
   const j = await getJson("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=extracts|pageimages|info|pageprops&explaintext=1&exsectionformat=wiki&piprop=original|thumbnail&pithumbsize=800&inprop=url&titles=" + encodeURIComponent(title.replace(/_/g, " ")));
   const pg = j.query && j.query.pages && j.query.pages[0];
@@ -409,6 +430,7 @@ async function modWiki() {
 
 // ---------- 7) Genel sayfa okuyucu (eklenen linkler) ----------
 async function readPage(url, cat) {
+  if (knownUrl(url)) { skipped(1); return null; }
   // Ozel durumlar: Wikipedia, GitHub, Shopify urunu, RSS
   let m;
   if ((m = /^https?:\/\/(\w+)\.wikipedia\.org\/wiki\/([^#?]+)/.exec(url))) return readWiki(m[1] + ":" + decodeURIComponent(m[2]), cat && cat !== "auto" ? cat : "kurulus");
@@ -468,6 +490,7 @@ async function modLinks(list) {
 const RTYPE = { Game: "Oyun kuralı (G)", Robot: "Robot yapım kuralı (R)", Inspection: "Denetim kuralı (I)", Event: "Etkinlik kuralı (E)", Human: "İnsan/sürücü kuralı (H)", Championship: "Şampiyona kuralı (C)", T: "Turnuva kuralı (T)" };
 async function readManual(year) {
   const url = "https://firstfrc.blob.core.windows.net/frc" + year + "/Manual/HTML/" + year + "GameManual.htm";
+  if (KNOWN) { const pre = normUrl(url) + "#"; let k = 0; for (const u of KNOWN.urls) if (u.startsWith(pre)) k++; if (k >= 50) { skipped(k); log(year + " kılavuzu zaten var (" + k + " kural), atlandı"); return []; } }
   const r = await http(url);
   if (r.status >= 400) throw new Error("HTTP " + r.status + " (bu sezonun HTML kılavuzu yok)");
   const doc = new DOMParser().parseFromString(r.text, "text/html");
@@ -651,6 +674,7 @@ async function run() {
   if (!key()) { log("Önce anahtarı gir", "er"); return; }
   STOP = false; total = 0; sent = 0; queue = [];
   $("start").disabled = true; $("stop").disabled = false;
+  await loadKnown();
   for (const k of Object.keys(COUNT)) delete COUNT[k]; $("feed").innerHTML = ""; $("cnt").innerHTML = "";
   $("live").classList.add("on"); $("live").scrollIntoView({ behavior: "smooth", block: "start" });
   const on = [...document.querySelectorAll("[data-m]")].filter((c) => c.checked).map((c) => c.dataset.m);
@@ -671,12 +695,13 @@ async function run() {
 // ---------- Form ----------
 const DEF_STORES = ["https://www.andymark.com", "https://wcproducts.com", "https://www.revrobotics.com", "https://store.ctr-electronics.com", "https://www.thethriftybot.com", "https://www.swervedrivespecialties.com"];
 const DEF_FEEDS = ["https://www.chiefdelphi.com/latest.rss", "https://www.chiefdelphi.com/c/first/announcements/10.rss"];
-function saveForm() { ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
+function saveForm() { ls.set("bmSkipKnown", $("skipKnown").checked ? "1" : "0"); ls.set("bmRefreshDays", $("refreshDays").value); ls.set("bmMaxWikiFrc", $("maxWikiFrc").value); ls.set("bmWords", $("words").value); ls.set("bmRuleYears", $("ruleYears").value); ls.set("bmMaxWord", $("maxWord").value); ls.set("bmStores", $("stores").value); ls.set("bmFeeds", $("feeds").value); ls.set("bmYears", $("yFrom").value + "-" + $("yTo").value); }
 function loadForm() {
   const y = new Date().getFullYear();
   $("stores").value = ls.get("bmStores", DEF_STORES.join("\n"));
   $("feeds").value = ls.get("bmFeeds", DEF_FEEDS.join("\n"));
   $("maxWikiFrc").value = ls.get("bmMaxWikiFrc", "400");
+  $("skipKnown").checked = ls.get("bmSkipKnown", "1") === "1"; $("refreshDays").value = ls.get("bmRefreshDays", "0");
   $("words").value = ls.get("bmWords", ""); $("maxWord").value = ls.get("bmMaxWord", "5");
   $("ruleYears").value = ls.get("bmRuleYears", [y, y - 1, y - 2].join(" "));
   const yy = (ls.get("bmYears", "") || "").split("-");
@@ -715,14 +740,14 @@ $("addLinks").onclick = async () => {
 $("readNow").onclick = async () => {
   const urls = $("newLinks").value.split(/\s+/).filter((s) => /^https?:\/\//.test(s));
   if (!urls.length || !key()) return;
-  STOP = false; sent = 0; queue = []; $("live").classList.add("on"); $("stage").textContent = "Linkler okunuyor";
+  STOP = false; sent = 0; queue = []; KNOWN = null; SKIPPED = 0; $("live").classList.add("on"); $("stage").textContent = "Linkler okunuyor";
   await modLinks(urls.map((u) => ({ url: u, category: $("newCat").value }))); await flush();
   log("Okundu: " + sent + " kayıt", "ok");
 };
 $("wordsNow").onclick = async (e) => {
   e.preventDefault(); e.stopPropagation();
   if (!key()) { log("Önce anahtarı gir", "er"); return; }
-  saveForm(); STOP = false; sent = 0; queue = [];
+  saveForm(); STOP = false; sent = 0; queue = []; await loadKnown();
   for (const k of Object.keys(COUNT)) delete COUNT[k]; $("feed").innerHTML = ""; $("cnt").innerHTML = "";
   $("live").classList.add("on"); $("live").scrollIntoView({ behavior: "smooth", block: "start" });
   $("start").disabled = true; $("stop").disabled = false;
