@@ -72,7 +72,8 @@ module.exports = async function handler(req, res) {
       if (b === "optimize" && req.method === "POST") return send(res, 200, await KB.optimize());
       if (b === "reclass" && req.method === "POST") return send(res, 200, await KB.reclassPeople());
       if (b === "ai" && req.method === "POST") return send(res, 200, await KB.aiBatch({ category: body && body.category, ids: body && body.ids, force: !!(body && body.force), limit: body && body.limit, budgetMs: 52000 }));
-      if (b === "media" && req.method === "GET" && cron) { const o = await KB.optimize().catch((e) => ({ error: e.message })); return send(res, 200, { optimize: o, media: await KB.mediaBatch({ budgetMs: 40000 }) }); } // gece: once veriyi sadelestir, sonra eksik foto/logo
+      if (b === "media" && req.method === "GET" && cron) { const o = await KB.optimize().catch((e) => ({ error: e.message })); const h = await require("./_team358").run({ budgetMs: 15000 }).catch((e) => ({ error: e.message })); return send(res, 200, { optimize: o, team358: h, media: await KB.mediaBatch({ budgetMs: 25000 }) }); }
+      if (b === "team358" && req.method === "POST") return send(res, 200, await require("./_team358").run({ budgetMs: 45000, force: !!(body && body.force), years: body && body.years })); // gece: once veriyi sadelestir, sonra eksik foto/logo
       if (b === "media" && req.method === "POST") return send(res, 200, await KB.mediaBatch({ category: body && body.category, budgetMs: 50000 }));
       if (b === "ai" && req.method === "GET" && cron) return send(res, 200, await KB.aiBatch({ budgetMs: 52000 })); // gece: duzenlenmemisleri sirayla duzenle
       if (b === "known" && req.method === "GET") return send(res, 200, await KB.known());

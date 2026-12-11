@@ -41,7 +41,7 @@
       html += '<div class="bd-h">Yapay zekâ ile düzenle</div><div class="bd-s">Her kaydı okuyup doğru kategoriye taşır, başlığı temizler, Türkçe özet ve bölüm başlıkları yazar, bilgi kutusunu doldurur; FRC ile ilgisi olmayanları "Alakasız olabilir" diye işaretler (silmez). Seçili kategoriye ya da tümüne uygulanır.</div>' +
         '<div class="bd-row"><button class="bd-b p" id="bd-ai">✨ Düzenlenmemişleri düzenle</button><label class="bd-s" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="bd-aiforce"> Hepsini yeniden</label><button class="bd-b" id="bd-aistop" disabled>Durdur</button></div><div id="bd-ailog" class="bd-s"></div>' +
         '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button></div>';
-      html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button></div><div id="bd-optlog" class="bd-s"></div>';
+      html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
       html += '<div class="bd-h">Veri ekle</div><div class="bd-row"><a class="bd-b p" href="/arastirma" target="_blank">Araştırma ekranını aç</a><a class="bd-b" href="/indir/bumper-arastirma.apk">Uygulamayı indir (APK)</a></div>' +
         '<div class="bd-row"><input id="bd-year" type="number" placeholder="Sezon (ör. 2025)" value="' + new Date().getFullYear() + '"><button class="bd-b" id="bd-tba">TBA etkinliklerini çek</button></div>' +
         '<div class="bd-h">Kaynak linkleri</div><div class="bd-s">Araştırma her çalıştığında bu linkler okunur ve sayfaya dönüşür.</div><div class="bd-row"><input id="bd-url" placeholder="https://…"><select id="bd-ucat"><option value="auto">Otomatik</option>' +
@@ -71,6 +71,12 @@
         try { var j = await admin("kb/optimize", {}); lg.innerHTML = "Önce " + j.before + " → sonra " + j.after + " (<b>" + j.savedKB + " KB</b> kazanıldı). Boş alanlar, mağaza iç etiketleri, özetin aynısı olan metinler, tekrarlanan foto/link ve bozuk karakterler temizlendi."; }
         catch (e) { lg.textContent = "Hata: " + e.message; }
         b.disabled = false; b.textContent = "🧹 Veriyi optimize et";
+      };
+      document.getElementById("bd-t358").onclick = async function () {
+        var b = this, lg = document.getElementById("bd-optlog"); b.disabled = true;
+        try { for (var i = 0; i < 6; i++) { b.textContent = "Çekiliyor… (" + (i + 1) + ")"; var j = await admin("kb/team358", {}); lg.innerHTML = "Eklenen sezonlar: <b>" + (j.years.join(", ") || "-") + "</b> · kalan " + j.left + (j.errors.length ? " · hata: " + h(j.errors.join("; ")) : ""); if (!j.left || !j.years.length) break; } }
+        catch (e) { lg.textContent = "Hata: " + e.message; }
+        b.disabled = false; b.textContent = "📜 Sezon arşivini çek (Team 358)";
       };
       var aiStop = false;
       document.getElementById("bd-aistop").onclick = function () { aiStop = true; this.disabled = true; };
