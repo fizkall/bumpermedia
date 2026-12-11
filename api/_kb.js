@@ -146,7 +146,8 @@ async function importItems(list, opts) {
       if (!old && Object.keys(v.items).length >= MAX_ITEMS) { out.skipped++; continue; }
       const merged = Object.assign(mergeItem(old, it), { updatedAt: new Date().toISOString(), addedAt: (old && old.addedAt) || new Date().toISOString(), by: opts.by || undefined });
       // Yeni icerik geldi: yapay zeka duzenlemesi yeniden yapilsin (Turkce ozet kalir, basliklar tekrar duzenlenir)
-      if (old && old.aiAt) { if (old.title && it.title !== old.title) merged.title = old.title; delete merged.aiAt; }
+      // Sadece ozet/metin gercekten degistiyse yeniden duzenlenir (ayni sayfa tekrar okununca yapay zeka harcanmaz)
+      if (old && old.aiAt) { if (old.title && it.title !== old.title) merged.title = old.title; const ch = (k) => it[k] && String(it[k]).slice(0, 500) !== String(old[k] || "").slice(0, 500); if (ch("summary") || ch("body")) delete merged.aiAt; else merged.aiAt = old.aiAt; }
       v.items[it.id] = merged;
       out.ok++; out.byCategory[cat] = (out.byCategory[cat] || 0) + 1; out.ids.push(cat + "/" + it.id); out.refs[it._k] = cat + "/" + it.id;
     }
@@ -487,7 +488,7 @@ async function aiBatch(opts) {
   const cats = opts.category && CATS[opts.category] ? [opts.category] : Object.keys(CATS);
   const want = new Set((Array.isArray(opts.ids) ? opts.ids : []).map(String));
   const todo = [];
-  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : opts.force ? true : !it.aiAt) todo.push(key); } }
+  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : (c === "parca" && !opts.category && !famousPart(it)) ? false : opts.force ? true : !it.aiAt) todo.push(key); } }
   const out = { done: 0, moved: 0, irrelevant: 0, errors: 0, lastError: null, left: todo.length, changes: [] };
   const queue = todo.slice(0, Math.max(1, Math.min(200, opts.limit || 60)));
   const results = [];
@@ -554,7 +555,7 @@ function ipLimited(ip, max) { const now = Date.now(), m = (AI_IP.get(ip) || []).
 async function aiFixOne(cat, id, ip) {
   const key = cat + "/" + id, last = AI_TRY.get(key);
   if (last && Date.now() - last < 600000) return null; // ayni kayit icin 10 dk icinde tekrar deneme yok
-  if (ipLimited(ip || "x", 30)) return null;
+  if (ipLimited(ip || "x", 5)) return null;
   AI_TRY.set(key, Date.now());
   const v0 = await readCat(cat, true), it = v0.items[id];
   if (!it || it.aiAt) return null;
@@ -636,7 +637,9 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
   } else {
     let it = CATS[cat] && id ? await get(cat, String(id)) : null;
     let aiNow = false; if (it && !it.aiAt) SHORT = true;
-    if (it && !it.aiAt && !q.ham) {
+    // Ziyaretle yapay zeka: botlar/onizlemeler tetiklemez, parcalar tetiklemez (gece toplu duzenlenir), saatlik genel sinir var
+    const ua = String((req.headers || {})["user-agent"] || "");
+    if (it && !it.aiAt && !q.ham && cat !== "parca" && !/bot|crawl|spider|slurp|preview|fetch|curl|wget|python|headless|facebookexternalhit|whatsapp|telegram/i.test(ua) && !ipLimited("__all__", 20)) {
       const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
       try { const f = await aiFixOne(cat, String(id), ip); if (f) { aiNow = true; if (f.cat !== cat) { res.setHeader("Location", "/kaynaklar/" + f.cat + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "no-store"); return res.status(302).end(); } it = f.item; SHORT = false; } } catch (e) {}
     }
