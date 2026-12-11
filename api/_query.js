@@ -53,7 +53,7 @@ function stats(d, q) {
   };
 }
 
-const INCLUDE = ["coverage", "site", "wiki", "wayback", "tba"];
+const INCLUDE = ["coverage", "site", "wiki", "wayback", "tba", "geo"];
 async function detail(d, n, include) {
   const inc = new Set(String(include || "coverage,wiki").split(",").map((s) => s.trim()).filter((x) => INCLUDE.includes(x)));
   const t = await W.team(d, n, { site: inc.has("site") || inc.has("wiki"), live: inc.has("tba") });
@@ -69,6 +69,7 @@ async function detail(d, n, include) {
     const s = ((w && w.snapshots) || []).slice().reverse(); // eskiden yeniye
     out.wayback = { website: t.website || null, count: s.length, first: s[0] || null, last: s[s.length - 1] || null, years: [...new Set(s.map((x) => String(x.ts).slice(0, 4)))], error: (w && w.error) || undefined };
   }).catch(() => { out.wayback = null; }));
+  if (inc.has("geo")) { const G = require("./_geo"); const raw = d.byNumber.get(n) || t; jobs.push(G.locate(raw).then((g) => { out.geo = g ? Object.assign(g, { links: G.links(g, raw) }) : null; }).catch(() => { out.geo = null; })); }
   await Promise.all(jobs);
   return out;
 }

@@ -13,12 +13,14 @@
 //   GET /api/world/countries             ulkeler ve takim sayilari
 //   GET /api/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=30&level=complete|partial|weak&(teams filtreleri)
 //                                        gruplu sayim, alan dolulugu ve tamamlanma (filtreler /teams ile ayni)
+//   GET /api/world/team/{n}/geo          takimin konumu (okul koordinati ya da OpenStreetMap ile sehir/okul) + harita/yol tarifi linkleri
 //   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
 "use strict";
 const W = require("./_world");
 const WB = require("./_wayback");
 const WK = require("./_wiki");
 const Q = require("./_query");
+const GEO = require("./_geo");
 
 const hits = new Map();
 function limited(k, max) {
@@ -50,6 +52,12 @@ async function route(parts, q, opts) {
       if (!t) return [404, { error: "Takım bulunamadı", number: n }];
       if (c === "site") return [200, { number: n, siteContent: t.siteContent || null, website: t.website || null }];
       return [200, Object.assign(t, { attribution: ATTR })];
+    }
+    if (c === "geo") {
+      const t = d.byNumber.get(n);
+      if (!t) return [404, { error: "Takım bulunamadı", number: n }];
+      const g = await GEO.locate(t);
+      return [200, Object.assign({ number: n, name: t.name, found: !!g }, g || {}, { links: GEO.links(g, t) }), g ? "public, max-age=86400, s-maxage=604800" : "public, max-age=600"];
     }
     if (c === "detail") {
       const x = await Q.detail(d, n, q.include);

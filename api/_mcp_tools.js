@@ -719,12 +719,12 @@ const TOOLS = [
   {
     name: "get_world_team_detail",
     title: "World team detail (selectable parts)",
-    description: "Returns one team's merged world record plus selected extra parts in a single call: coverage (completeness score and missing fields), site (text and links collected from the team website), wiki (AI-cleaned Turkish encyclopedia text saved by Bumper Media, if generated), wayback (Wayback Machine snapshot count, first/last snapshot, years), tba (live TBA social, seasons and awards).",
+    description: "Returns one team's merged world record plus selected extra parts in a single call: coverage (completeness score and missing fields), site (text and links collected from the team website), wiki (AI-cleaned Turkish encyclopedia text saved by Bumper Media, if generated), wayback (Wayback Machine snapshot count, first/last snapshot, years), tba (live TBA social, seasons and awards), geo (team location with map and directions links).",
     inputSchema: {
       type: "object",
       properties: {
         team_number: { type: "integer", minimum: 1, maximum: 99999 },
-        include: { type: "array", maxItems: 5, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba"] }, description: "Parts to include (default coverage, wiki)" },
+        include: { type: "array", maxItems: 6, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba", "geo"] }, description: "Parts to include (default coverage, wiki). geo: location (lat/lon, precision) with Google/Apple/OSM map and directions links" },
       },
       required: ["team_number"],
       additionalProperties: false,

@@ -1,0 +1,22 @@
+// Takim konumu: hazir koordinat, Nominatim sorgusu + onbellek, harita linkleri
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+delete process.env.BLOB_READ_WRITE_TOKEN;
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.error("HATA:", m); } };
+const W = require("../api/_world.js"); W.readBlob = async () => null;
+const G = require("../api/_geo.js"); G._reset();
+const a = await G.locate({ number: 6038, school: "Darussafaka", city: "Istanbul", country: "Türkiye", location: { lat: 41.1, lng: 29.0 } });
+ok(a && a.precision === "school" && a.lat === 41.1 && a.lon === 29.0, "hazir konum " + JSON.stringify(a));
+const urls = []; const f = async (u, o) => { urls.push([u, o.headers["User-Agent"]]); return { ok: true, json: async () => /Mountain/.test(decodeURIComponent(u)) ? [] : [{ lat: "37.2611", lon: "-121.9393", display_name: "San Jose, CA" }] }; };
+const t = { number: 254, school: "Mountain School", city: "San Jose", state: "California", country: "USA" };
+const b = await G.locate(t, { fetch: f });
+ok(b && b.precision === "city" && b.lat === 37.2611 && urls.length === 2, "okul yok -> sehir " + JSON.stringify(b) + " " + urls.length);
+ok(!/@|gmail/.test(urls[0][1]) && /BumperMedia/.test(urls[0][1]), "genel User-Agent");
+await G.locate(t, { fetch: f });
+ok(urls.length === 2, "onbellek");
+const e = await G.locate({ city: "Hata" }, { fetch: async () => { throw new Error("x"); } });
+ok(e === null, "hata null");
+const l = G.links(b, t);
+ok(/destination=37.2611,-121.9393/.test(l.directions) && /openstreetmap/.test(l.osm) && /apple/.test(l.apple), "linkler");
+ok(G.links(null, t) === null, "konumsuz link yok");
+console.log(`geo: ${pass} gecti, ${fail} hata`); if (fail) process.exit(1);
