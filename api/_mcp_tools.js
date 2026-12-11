@@ -498,7 +498,7 @@ const WD = () => require("./_world");
 const HASLIST = () => Object.keys(WD().HAS);
 function worldQ(args) {
   const q = {};
-  for (const k of ["q", "country", "state", "city", "sort", "order", "level"]) if (args[k]) q[k] = String(args[k]);
+  for (const k of ["q", "country", "state", "city", "sort", "order", "level", "status"]) if (args[k]) q[k] = String(args[k]);
   for (const k of ["rookie", "since", "from", "to"]) if (args[k]) q[k] = String(args[k]);
   const has = [].concat(args.has || [], (args.missing || []).map((x) => "!" + x));
   if (has.length) q.has = has.join(",");
@@ -701,8 +701,9 @@ const TOOLS = [
         since: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year >= this" },
         from: { type: "integer", minimum: 1, maximum: 99999, description: "Team number >= this" },
         to: { type: "integer", minimum: 1, maximum: 99999, description: "Team number <= this" },
-        has: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams that HAVE all of these" },
-        missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams MISSING all of these" },
+        has: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata", "active", "passive"] }, description: "Only teams that HAVE all of these" },
+        missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata", "active", "passive"] }, description: "Only teams MISSING all of these" },
+        status: { type: "string", enum: ["aktif", "pasif"], description: "Active/passive rule for all teams: aktif = competed in the 2026 or 2027 season, pasif = last competed before 2026" },
         level: { type: "string", enum: ["complete", "partial", "weak"], description: "Data completeness level (7 fields: website, social, about, sponsors, logo, photos, contact)" },
         sort: { type: "string", enum: ["number", "name", "rookie", "country"], description: "Sort key (default number)" },
         order: { type: "string", enum: ["asc", "desc"] },
@@ -739,7 +740,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade", "source", "level", "score"], default: "country" },
+        group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade", "source", "status", "level", "score"], default: "country" },
         top: { type: "integer", minimum: 1, maximum: 200, default: 30, description: "Number of groups to return" },
         q: { type: "string", maxLength: 120, description: "Free text: team number, name, school, city, country" },
         country: { type: "string", maxLength: 80, description: "Exact country, e.g. Turkey, USA, Canada" },
@@ -749,8 +750,9 @@ const TOOLS = [
         since: { type: "integer", minimum: 1989, maximum: 2100, description: "Rookie year >= this" },
         from: { type: "integer", minimum: 1, maximum: 99999, description: "Team number >= this" },
         to: { type: "integer", minimum: 1, maximum: 99999, description: "Team number <= this" },
-        has: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams that HAVE all of these" },
-        missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata"] }, description: "Only teams MISSING all of these" },
+        has: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata", "active", "passive"] }, description: "Only teams that HAVE all of these" },
+        missing: { type: "array", maxItems: 10, items: { type: "string", enum: ["website", "instagram", "youtube", "facebook", "x", "github", "tiktok", "linkedin", "email", "about", "sponsors", "awards", "social", "logo", "photos", "searched", "sitedown", "aipending", "edited", "nodata", "active", "passive"] }, description: "Only teams MISSING all of these" },
+        status: { type: "string", enum: ["aktif", "pasif"], description: "Active/passive rule for all teams: aktif = competed in the 2026 or 2027 season, pasif = last competed before 2026" },
         level: { type: "string", enum: ["complete", "partial", "weak"], description: "Data completeness level (7 fields: website, social, about, sponsors, logo, photos, contact)" },
       },
       additionalProperties: false,

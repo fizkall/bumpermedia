@@ -30,6 +30,7 @@ function page(t, w) {
   L && R.push(["Şehir", esc(L)]);
   t.country && R.push(["Ülke", esc(t.country)]);
   t.rookieYear && R.push(["İlk sezon", t.rookieYear]);
+  t.status && R.push(["Durum", t.status === "aktif" ? "Aktif (" + (t.activeYears || []).join(", ") + ")" : "Pasif (2026 ve 2027'de katılmadı)"]);
   Y.length && R.push(["Sezon sayısı", Y.length + " (" + Math.min(...Y) + "–" + Math.max(...Y) + ")"]);
   A.length && R.push(["TBA ödülü", A.length]);
   safe(t.website) && R.push(["Web sitesi", lk(t.website)]);

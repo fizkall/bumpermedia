@@ -30,7 +30,7 @@ const GROUPS = {
   country: (t) => t.country || "?", state: (t) => [t.state, t.country].filter(Boolean).join(", ") || "?",
   city: (t) => [t.city, t.state, t.country].filter(Boolean).join(", ") || "?", rookie_year: (t) => t.rookieYear || "?",
   decade: (t) => (t.rookieYear ? Math.floor(t.rookieYear / 10) * 10 + "s" : "?"), source: (t) => (t.sources || []).join("+") || "?",
-  level: (t) => coverage(t).level, score: (t) => coverage(t).score,
+  status: (t) => t.status || "?", level: (t) => coverage(t).level, score: (t) => coverage(t).score,
 };
 function stats(d, q) {
   q = q || {};

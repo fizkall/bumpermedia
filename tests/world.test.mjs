@@ -137,4 +137,16 @@ const v1 = require("../api/v1.js");
   const dt = await T("get_world_team_detail").run({ team_number: 4, include: ["coverage"] });
   ok(dt.number === 4 && dt.coverage && dt.team.number === 4, "mcp get_world_team_detail"); }
 
+// 8) Aktif/pasif: 2026 veya 2027'de katilan aktif, digerleri pasif
+{ const d8 = W.merge({ teams: [{ n: 1, nk: "A" }, { n: 2, nk: "B" }, { n: 3, nk: "C" }], active: { 2026: [1], 2027: [1, 2] } }, null, null);
+  const g = (n) => d8.byNumber.get(n);
+  ok(g(1).status === "aktif" && g(1).activeYears.join() === "2026,2027", "2026+2027 aktif");
+  ok(g(2).status === "aktif" && g(3).status === "pasif", "2027 aktif, hic yok pasif");
+  const R3 = { from: 1, to: 3 };
+  ok(W.query(d8, { ...R3, status: "pasif" }).total === 1 && W.query(d8, { ...R3, has: "active" }).total === 2 && W.query(d8, { ...R3, has: "!active" }).total === 1, "durum filtresi");
+  ok(W.status(d8).activeTeams === 2 && W.status(d8).passiveTeams === d8.teams.length - 2, "durum sayilari");
+  const d9 = W.merge({ teams: [{ n: 1, nk: "A" }] }, null, null);
+  ok(d9.byNumber.get(1).status === undefined && W.status(d9).activeTeams === null, "liste yoksa durum bilinmez");
+  ok(W.statusOf([2019, 2025]) === "pasif" && W.statusOf([2027]) === "aktif", "statusOf"); }
+
 console.log(pass + " geçti, " + fail + " kaldı"); if (fail) process.exit(1);

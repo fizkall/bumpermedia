@@ -16,6 +16,9 @@ const COUNTRY = { turkey: "Türkiye", "türkiye": "Türkiye", turkiye: "Türkiye
 let SITE = null; // ham site metni buyuk; sadece istenince yuklenir
 const siteData = () => SITE || (SITE = require("./_data/world-site.json"));
 
+// Aktif/pasif kurali (tum takimlar): bu sezonlardan birinde katilan aktif, oncekiler pasif
+const ACTIVE_YEARS = [2026, 2027];
+const statusOf = (years) => (years || []).some((y) => ACTIVE_YEARS.includes(Number(y))) ? "aktif" : "pasif";
 const BLOB_TEAMS = "world/tba-teams.json";
 const BLOB_SOCIAL = "world/tba-social.json";
 const BLOB_ARCHIVE = "world/archive.json";
@@ -52,6 +55,9 @@ function merge(tbaTeams, tbaSocial, archive) {
       website: x.w || "", social: {}, sources: ["tba"],
     });
   }
+  // TBA sezon listeleri (/teams/{yil}) -> aktif sezonlar; liste henuz cekilmediyse durum bilinmez (null)
+  const act = (tbaTeams && tbaTeams.active) || null;
+  const actSets = act ? ACTIVE_YEARS.filter((y) => Array.isArray(act[y])).map((y) => [y, new Set(act[y])]) : [];
   const soc = (tbaSocial && tbaSocial.social) || {};
   for (const k in soc) { const t = by.get(Number(k)); if (t) t.social = Object.assign({}, soc[k]); }
   for (const s of SEED.teams) {
@@ -98,12 +104,16 @@ function merge(tbaTeams, tbaSocial, archive) {
     if (!t.sources.includes("arsiv")) t.sources = t.sources.concat("arsiv");
     by.set(n, t);
   }
+  if (actSets.length) for (const t of by.values()) {
+    const ys = actSets.filter(([, set]) => set.has(t.number)).map(([y]) => y);
+    t.activeYears = ys; t.status = ys.length ? "aktif" : "pasif";
+  }
   for (const t of by.values()) { const c = COUNTRY[String(t.country || "").toLowerCase()]; if (c) t.country = c; }
   const teams = [...by.values()].sort((a, b) => a.number - b.number);
   for (const t of teams) t._h = fold([t.number, t.name, t.fullName, t.school, t.city, t.state, t.country].join(" "));
   return {
     teams, byNumber: new Map(teams.map((t) => [t.number, t])),
-    tbaUpdatedAt: (tbaTeams && tbaTeams.updatedAt) || null,
+    tbaUpdatedAt: (tbaTeams && tbaTeams.updatedAt) || null, activeKnown: actSets.length > 0,
     socialUpdatedAt: (tbaSocial && tbaSocial.updatedAt) || null,
     socialDone: (tbaSocial && tbaSocial.done) || 0,
   };
@@ -113,7 +123,16 @@ function merge(tbaTeams, tbaSocial, archive) {
 let FILL = null, FILL_FAIL = 0;
 async function ensureTeams(a) {
   const age = a && a.updatedAt ? Date.now() - Date.parse(a.updatedAt) : Infinity;
-  if (age < 26 * 3600000 || module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 600000) return a;
+  if (module.exports.AUTO_FILL === false || Date.now() - FILL_FAIL < 600000) return a;
+  if (age < 26 * 3600000) {
+    // Liste taze ama aktif sezon listesi yok (eski kayit): sadece onu cek ve ekle
+    if (a.active || !process.env.BLOB_READ_WRITE_TOKEN) return a;
+    if (!FILL) FILL = seasonLists().then(async (active) => {
+      if (!Object.keys(active).length) throw new Error("sezon listesi yok");
+      const v = Object.assign({}, a, { active }); await writeBlob(BLOB_TEAMS, v); return v;
+    }).catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
+    return (await FILL) || a;
+  }
   if (!FILL) FILL = syncTeams().then((teams) => ({ updatedAt: new Date().toISOString(), count: teams.length, teams }))
     .catch(() => { FILL_FAIL = Date.now(); return null; }).finally(() => { FILL = null; });
   return (await FILL) || a;
@@ -133,6 +152,7 @@ function _reset() { CACHE = null; }
 const HAS = {
   website: (t) => !!t.website, instagram: (t) => !!t.social.instagram, youtube: (t) => !!t.social.youtube,
   facebook: (t) => !!t.social.facebook, x: (t) => !!t.social.x, github: (t) => !!t.social.github, tiktok: (t) => !!t.social.tiktok,
+  active: (t) => t.status === "aktif", passive: (t) => t.status === "pasif",
   linkedin: (t) => !!t.social.linkedin, email: (t) => !!(t.email && t.email.length), about: (t) => !!t.about,
   sponsors: (t) => !!(t.sponsors && t.sponsors.length), awards: (t) => !!t.awardsText, social: (t) => Object.keys(t.social).length > 0,
   logo: (t) => !!t.logo || !!t.hasLogo, photos: (t) => !!(t.photos && t.photos.length),
@@ -166,6 +186,8 @@ function query(d, q) {
   if (q.since) { const y = parseInt(q.since, 10); list = list.filter((t) => (t.rookieYear || 0) >= y); }
   if (q.from) { const n = parseInt(q.from, 10); list = list.filter((t) => t.number >= n); }
   if (q.to) { const n = parseInt(q.to, 10); list = list.filter((t) => t.number <= n); }
+  if (q.status === "aktif" || q.status === "active") list = list.filter((t) => t.status === "aktif");
+  else if (q.status === "pasif" || q.status === "passive") list = list.filter((t) => t.status === "pasif");
   if (q.source) list = list.filter((t) => t.sources.includes(String(q.source)));
   // has=website,instagram  |  has=!logo (logosu olmayanlar)
   for (const h of String(q.has || "").split(",").map((s) => s.trim())) {
@@ -199,6 +221,9 @@ function status(d) {
     withSocial: d.teams.filter(HAS.social).length,
     countries: new Set(d.teams.map((t) => t.country).filter(Boolean)).size,
     trTeams: d.teams.filter((t) => t.tr).length,
+    activeRule: "Aktif: " + ACTIVE_YEARS.join(" veya ") + " sezonunda katıldı; öncekiler pasif",
+    activeTeams: d.activeKnown ? d.teams.filter((t) => t.status === "aktif").length : null,
+    passiveTeams: d.activeKnown ? d.teams.filter((t) => t.status === "pasif").length : null,
     tbaUpdatedAt: d.tbaUpdatedAt, socialUpdatedAt: d.socialUpdatedAt, socialChecked: d.socialDone,
     seedGeneratedAt: SEED.generatedAt,
   };
@@ -241,6 +266,7 @@ async function team(d, n, opts) {
     if (!r.website && tm.website) r.website = tm.website;
     r.social = Object.assign({}, live.social, r.social);
     r.yearsParticipated = live.years;
+    if (live.years.length) { r.activeYears = live.years.filter((y) => ACTIVE_YEARS.includes(y)); r.status = statusOf(live.years); }
     r.awards = live.awards;
     if (!r.sources.includes("tba")) r.sources = r.sources.concat("tba-live");
   }
@@ -262,6 +288,23 @@ function compact(x) {
   o.n = x.team_number;
   return o;
 }
+// Aktif sezonlarda yarisan takim numaralari (TBA /teams/{yil}/{sayfa}/keys). Bir yil alinamazsa o yil atlanir.
+async function seasonLists() {
+  const out = {};
+  for (const y of ACTIVE_YEARS) {
+    try {
+      const nums = [];
+      for (let p = 0; p < 40; p += 5) {
+        const pages = await Promise.all([0, 1, 2, 3, 4].map((i) => T.tba("/teams/" + y + "/" + (p + i) + "/keys", 3600000)));
+        let empty = false;
+        for (const pg of pages) { if (!pg || !pg.length) { empty = true; continue; } for (const k of pg) { const n = parseInt(String(k).replace(/^frc/, ""), 10); if (n > 0) nums.push(n); } }
+        if (empty) break;
+      }
+      out[y] = [...new Set(nums)].sort((a, b) => a - b);
+    } catch (e) {}
+  }
+  return out;
+}
 async function syncTeams(log) {
   const all = [];
   for (let p = 0; p < 80; p += 6) {
@@ -271,7 +314,8 @@ async function syncTeams(log) {
     if (empty) break;
   }
   if (all.length < 1000) throw new Error("TBA takım listesi eksik geldi (" + all.length + ")");
-  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: all.length, teams: all });
+  const active = await seasonLists();
+  await writeBlob(BLOB_TEAMS, { updatedAt: new Date().toISOString(), count: all.length, teams: all, active });
   log && log("TBA: " + all.length + " takım yazıldı");
   return all;
 }
@@ -305,4 +349,4 @@ async function sync(opts) {
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE };
+module.exports = { ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE };
