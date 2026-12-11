@@ -126,15 +126,25 @@ const CANON = [
       title: "Fikret Yüksel Vakfı",
       summary: "Fikret Yüksel Vakfı (Fikret Yüksel Foundation, FYF), Darüşşafaka mezunu mühendis Fikret Yüksel'in 1998'de kurduğu eğitim vakfıdır. FIRST programlarının Türkiye'deki resmî yürütücüsüdür: FRC ve FTC takımlarını, Türkiye'deki regional yarışmaları, kickoff'ları, hibeleri ve gönüllü ağını yönetir.",
       sections: [
-        { title: "Tarihçe", text: "Vakıf 1998'de Fikret Yüksel tarafından, başta Darüşşafaka mezunları olmak üzere Türk öğrencilerin eğitimine destek amacıyla kuruldu. 2009'da ilk FRC sezonunu Seattle'da tamamladı. 2018'de Türkiye'nin ilk resmî FRC regional yarışmasını düzenledi. Aralık 2025'te \"Fikret Yüksel Eğitim Vakfı\" adıyla Türkiye'de resmî olarak kuruldu." },
-        { title: "FIRST programları", text: "Türkiye'de FIRST Robotics Competition (FRC) ve FIRST Tech Challenge (FTC) programlarının dağıtım ortağıdır. Regional ve off-season etkinlikleri, kickoff düzenleme başvurularını, KOP dağıtımını ve takım kayıtlarını (FYF Portal) yürütür. FTC, 2025-2026 sezonundan itibaren Türkiye'de resmî olarak yapılmaktadır. 2023-2024 sezonunda yaklaşık 5200 öğrenci ve 800'den fazla gönüllü katıldı." },
-        { title: "Destekler", text: "Takımlara sürdürülebilirlik hibeleri verir; LOCTITE, Siemens, Türk-Alman Üniversitesi gibi sponsorluklar ve Cisco Networking Academy iş birliği gibi programlar duyurur. Faaliyetler Yüksel A.Ş.'nin kârları ve kurumsal sponsorluklarla finanse edilir." },
+        { title: "Kuruluş", text: "Vakıf 1998'de, Darüşşafaka mezunu inşaat mühendisi Fikret Yüksel tarafından Türkiye'de eğitime destek amacıyla kuruldu. Fikret Yüksel İTÜ, MIT ve Harvard'da inşaat, yapı ve zemin mühendisliği okumuş; Alaska Boru Hattı'nın yer üstü bölümlerinin tasarımı dahil Türkiye ve ABD'de birçok mühendislik projesinde çalışmıştı." },
+        { title: "Darüşşafaka yılları (2001–2007)", text: "Fikret Yüksel'in 2001'deki vefatından sonra vakfı kızı Susan Burchard ve eşi Gary Burchard yönetmeye başladı. 2007'ye kadar her yıl, Fikret Yüksel'in mezun olduğu ve minnettar olduğu Darüşşafaka'ya bağış yaptılar." },
+        { title: "FIRST ile tanışma: Takım 360", text: "2005'te Burchard ailesinin oğlu Alex Burchard, Tacoma'da (Washington, ABD) liseye başladı ve okulunun FRC takımı 360'a katıldı; CAD, mekanik ve 3D animasyon alanlarında çalıştı. Susan ve Gary Burchard, takımı izlerken FIRST'ün değerlerini ve gençlerin iş birliğiyle nasıl geliştiğini görüp programı Türkiye'ye taşımaya karar verdi." },
+        { title: "İlk Türk takımı: 2905 (2008–2009)", text: "2008'den itibaren Darüşşafaka'ya yapılan bağışların bir kısmı okulda bir FRC takımı kurulması şartına bağlandı. Aynı yıl Darüşşafaka'dan bir öğretmen ve iki öğrenci programı ABD'de yerinde inceledi. Yazın Takım 360'tan bir grup İstanbul'a gelerek Takım 2905'in laboratuvarını kurdu ve yaz kampı düzenledi. Takım 2905 ilk sezonunu 2009'da Seattle'da yarışarak tamamladı; Türkiye'nin bugün hâlâ aktif en eski FRC takımıdır." },
+        { title: "Takımların çoğalması", text: "Sonraki yıllarda Anıl Cici gibi mezunlar farklı okullarda yeni takımlar kurdu (Takım 3390, 3646 ve diğerleri). Gary Burchard her yıl Türkiye'ye gelerek takımlara mentorluk yaptı, vakıf maddi destek sağladı. 2015'te Türkiye'deki takım sayısı 8'e ulaştı." },
+        { title: "Off-season dönemi (2015–2018)", text: "Sponsor bulmayı kolaylaştırmak ve FRC'yi topluma tanıtmak için 2015'te Türkiye'deki ilk off-season etkinliği düzenlendi; Alex Burchard ve Ayşe Selçok Kaya organizasyonu desteklemek için İstanbul'a geldi. Off-season yarışmaları 2018'e kadar büyüyerek sürdü." },
+        { title: "Resmî regional yarışmalar (2018–)", text: "2018'de Türkiye'nin ilk resmî FRC regional yarışması olan İstanbul Regional yapıldı. Takım sayısı arttıkça etkinlik sayısı da arttı: 2026 sezonunda Türkiye'de sekiz ayrı regional etkinlik düzenlendi. Bumper Media dünya arşivine göre 2026'da Türkiye'de 34 ilde yaklaşık 264 aktif FRC takımı var; en çok takım İstanbul'da (143)." },
+        { title: "FIRST Tech Challenge", text: "Vakıf 2024'te, daha fazla çocuğun programla tanışması için FTC'nin Türkiye ayağını yürütmeye başladı ve iki yılda 700'den fazla çocuğa ulaştı. 2025-2026 DECODE sezonundan itibaren FTC Türkiye'de resmî ve uluslararası katılıma açık olarak yapılıyor; Türkiye'deki resmî FTC etkinlikleri ortaokul öğrencilerine ayrılmıştır. Aralık 2025'te ilk FTC Türkiye Şampiyonası düzenlendi." },
+        { title: "Fikret Yüksel Eğitim Vakfı (2025)", text: "Fikret Yüksel Foundation'ın 27 yıllık birikimi, Aralık 2025'te \"Eğitimle Yükselen Gelecek\" lansmanıyla Türkiye'de \"Fikret Yüksel Eğitim Vakfı\" (fyev.org) adıyla resmî bir vakıf olarak kuruldu. Yeni vakfın amacı bilim, teknoloji, sanat, spor ve yapay zekâ gibi alanlarda tüm yaş gruplarına eğitim, yarışma, kamp ve atölye çalışmaları düzenlemek ve gönüllülüğü yaygınlaştırmaktır." },
+        { title: "Rakamlarla", text: "Vakfın verilerine göre programlara 5.750 öğrenci katılıyor ve kadın katılım oranı %47. 2023-2024 sezonunda yaklaşık 5.200 öğrenci ve 800'den fazla gönüllü yer aldı." },
+        { title: "Takımlara destekler", text: "Takımlara sürdürülebilirlik hibeleri verir; kickoff düzenleme başvurularını, KOP (Kit of Parts) dağıtımını, şase (drive base) seçeneklerini ve FYF Portal üzerinden takım/mentor kayıtlarını yürütür. Mentor konferansları, gönüllü programları ve FRC/FTC Planlama Komitesi vakfın yürüttüğü çalışmalardandır. LOCTITE, Siemens, Türk-Alman Üniversitesi gibi sponsorluklar ve Cisco Networking Academy iş birliği gibi programlar duyurur; faaliyetler Yüksel A.Ş.'nin kârları ve kurumsal sponsorluklarla finanse edilir." },
+        { title: "Vizyon ve misyon", text: "Vizyon: Türk gençliğini STEAM alanlarında yetkin, yenilikçi ve problem çözebilen bireyler olarak 21. yüzyıla ve ötesine hazırlamak. Misyon: topluluktan alınan güçle öğrencilere ilham vererek eğitimlerine destek olmak ve Türkiye'nin büyümesine katkıda bulunmak. Vakıf, FIRST'ün \"Bir Robottan Daha Fazlası\" sloganını ve Duyarlı Profesyonellik (Gracious Professionalism) ile İş Birliği İçinde Rekabet (Coopertition) ilkelerini benimser." },
         { title: "Açık kaynak projeler", text: "GitHub'da fikretyukselit hesabı altında FRC/FTC etkinlik fotoğrafçıları için fyf-photo-culler gibi açık kaynak araçlar yayımlar." },
       ],
       facts: [
         { k: "Kuruluş", v: "1998" }, { k: "Kurucu", v: "Fikret Yüksel" }, { k: "Kısaltma", v: "FYF" },
         { k: "Rolü", v: "FIRST Türkiye dağıtım ortağı (FRC, FTC)" }, { k: "İlk FRC sezonu", v: "2009 (Seattle)" },
         { k: "Türkiye'de ilk resmî regional", v: "2018" }, { k: "Türkiye'de vakıf olarak kuruluş", v: "Aralık 2025 (Fikret Yüksel Eğitim Vakfı)" },
+        { k: "İlk Türk FRC takımı", v: "2905 (Darüşşafaka, 2009)" }, { k: "İlk off-season", v: "2015" }, { k: "FTC Türkiye", v: "2024'ten beri (resmî: 2025-2026)" }, { k: "2026 regional sayısı", v: "8" },
       ],
       links: [
         { url: "https://fyf.org.tr/", title: "fyf.org.tr – resmî site" },
@@ -145,13 +155,13 @@ const CANON = [
         { url: "https://bumpermedia.online/kaynaklar/kisi/fikret-yuksel", title: "Kurucu: Fikret Yüksel" },
       ],
       sources: [
-        { url: "https://fyf.org.tr/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Vakfı" },
+        { url: "https://fyf.org.tr/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Vakfı (tarihçe)" },
         { url: "https://www.fikretyukselfoundation.org/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Foundation" },
         { url: "https://frcturkiye.org/fikretyukselvakfi/", title: "Fikret Yüksel Vakfı – FRC Türkiye" },
         { url: "https://frcturkiye.org/duyurular/12-12-2025/", title: "Fikret Yüksel Eğitim Vakfı lansmanı" },
         { url: "https://frcturkiye.org/duyurular/24-06-2024/", title: "2023-2024 sezonu değerlendirmesi" },
       ],
-      photos: ["https://frcturkiye.org/wp-content/uploads/2020/11/fikretyuksel.png"],
+      photos: ["https://frcturkiye.org/wp-content/uploads/2020/11/fikretyuksel.png", "https://fyf.org.tr/wp-content/uploads/2025/07/family.png", "https://fyf.org.tr/wp-content/uploads/2025/07/Members-of-360-along-with-Ayse-and-Anil-standing-along-the-bosphorus-under-the-first-bridge-in-Istanbul-Summer-2008.jpg", "https://fyf.org.tr/wp-content/uploads/2025/07/360-in-Portland-2006-Aim-High.jpg"],
       tags: ["Fikret Yüksel", "FYF", "FIRST Türkiye", "FRC", "FTC", "vakıf", "Türkiye"],
       country: "Türkiye", seasons: [2009, 2018, 2024, 2025, 2026],
     },
@@ -160,14 +170,15 @@ const CANON = [
     cat: "kisi", id: "fikret-yuksel", ids: [], url: null,
     seed: {
       title: "Fikret Yüksel",
-      summary: "Fikret Yüksel, Darüşşafaka mezunu Türk mühendis ve iş insanıdır. 1998'de Fikret Yüksel Vakfı'nı (Fikret Yüksel Foundation) kurdu; vakıf bugün FIRST Robotics Competition ve FIRST Tech Challenge programlarını Türkiye'de yürütmektedir.",
+      summary: "Fikret Yüksel (ö. 2001), Darüşşafaka mezunu Türk inşaat mühendisidir. İTÜ, MIT ve Harvard'da okudu; Alaska Boru Hattı'nın tasarımı dahil Türkiye ve ABD'de birçok projede çalıştı. 1998'de Fikret Yüksel Vakfı'nı kurdu; vakıf bugün FRC ve FTC'yi Türkiye'de yürütmektedir.",
       sections: [
-        { title: "Eğitim ve kariyer", text: "Darüşşafaka'dan (ebeveynlerinden birini ya da ikisini kaybetmiş, maddi durumu yetersiz çocuklar için yatılı okul) mezun oldu. Eğitimini İTÜ, MIT ve Harvard'da sürdürdü, çeşitli mühendislik projelerinde çalıştı. Kurduğu Yüksel şirketinin kârları vakfın faaliyetlerini finanse eder." },
-        { title: "Fikret Yüksel Vakfı", text: "1998'de, kendisi gibi Darüşşafaka mezunları başta olmak üzere Türk öğrencilerin eğitimine destek olmak için vakfı kurdu. Vakıf 2009'da FRC'ye katıldı ve zamanla FIRST programlarının Türkiye'deki resmî yürütücüsü oldu." },
+        { title: "Eğitim ve kariyer", text: "Darüşşafaka'dan (ebeveynlerinden birini ya da ikisini kaybetmiş, maddi durumu yetersiz çocuklar için parasız yatılı okul) mezun oldu. İstanbul Teknik Üniversitesi, Massachusetts Institute of Technology (MIT) ve Harvard'da inşaat, yapı ve zemin mühendisliği okudu. Alaska Boru Hattı'nın yer üstündeki bölümlerinin önemli kısımlarının tasarımı dahil, Türkiye ve ABD'de çeşitli mühendislik projelerinde çalıştı." },
+        { title: "Fikret Yüksel Vakfı", text: "1998'de Türkiye'de eğitime destek amacıyla vakfı kurdu. 2001'deki vefatından sonra vakfı kızı Susan Burchard ve damadı Gary Burchard yönetti; önce Darüşşafaka'ya bağışlarla, 2008'den itibaren de FIRST programlarıyla Türk öğrencilerine destek oldular. Torunu Alex Burchard bugün vakfın Yönetim Kurulu Başkanıdır." },
       ],
-      facts: [{ k: "Okul", v: "Darüşşafaka" }, { k: "Üniversite", v: "İTÜ, MIT, Harvard" }, { k: "Meslek", v: "Mühendis, iş insanı" }, { k: "Kurduğu", v: "Fikret Yüksel Vakfı (1998)" }],
+      facts: [{ k: "Vefat", v: "2001" }, { k: "Okul", v: "Darüşşafaka" }, { k: "Üniversite", v: "İTÜ, MIT, Harvard" }, { k: "Meslek", v: "İnşaat (yapı ve zemin) mühendisi" }, { k: "Önemli proje", v: "Alaska Boru Hattı (yer üstü bölümleri)" }, { k: "Kurduğu", v: "Fikret Yüksel Vakfı (1998)" }, { k: "Ailesi", v: "Kızı Susan Burchard, torunu Alex Burchard" }],
       links: [{ url: "https://bumpermedia.online/kaynaklar/kurulus/fikret-yuksel-vakfi", title: "Fikret Yüksel Vakfı" }],
       sources: [
+        { url: "https://fyf.org.tr/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Vakfı" },
         { url: "https://www.fikretyukselfoundation.org/hakkimizda/", title: "Hakkımızda – Fikret Yüksel Foundation" },
         { url: "https://frcturkiye.org/fikretyukselvakfi/", title: "Fikret Yüksel Vakfı – FRC Türkiye" },
       ],
@@ -341,39 +352,48 @@ function canonFor(it) {
 }
 function canonRedirect(id) { for (const c of CANON) if (c.ids.includes(String(id))) return "/kaynaklar/" + c.cat + "/" + c.id; return null; }
 // Hedef kayitlari olustur, daginik kopyalari icine kat (bir kez; sonra yalnizca yeni gelenler)
+// Tohum metni degisince kayit yeniden yazilir (surum = metnin kisa ozeti)
+function canonVer(c) { const j = JSON.stringify(c.seed); let h = 0; for (let i = 0; i < j.length; i++) h = (h * 31 + j.charCodeAt(i)) | 0; return "v" + (h >>> 0).toString(36); }
 let CANON_AT = 0;
 async function applyCanon(force) {
   if (!force && Date.now() - CANON_AT < 10 * 60e3) return { skipped: true };
   CANON_AT = Date.now();
   const out = { created: 0, absorbed: 0 };
+  // Her kategori bir kez okunur, degisenler bir kez yazilir
+  const V = {}, dirty = new Set();
+  for (const cat of Object.keys(CATS)) V[cat] = await readCat(cat, true);
+  const T = new Map();
   for (const c of CANON) {
-    const tv = await readCat(c.cat, true);
-    let t = tv.items[c.id], changed = false;
-    if (!t || !t.canon) {
+    const tv = V[c.cat];
+    let t = tv.items[c.id];
+    const ver = canonVer(c);
+    if (!t || t.canon !== ver) {
       const sd = clean(Object.assign({ id: c.id }, c.seed), c.cat), old = t || {};
       if (c.soft && t) { const add = Object.assign({}, sd); delete add.title; if (old.summary) delete add.summary; t = mergeItem(old, add); } else
       t = Object.assign({}, old, sd);
       for (const k of ["sources", "links"]) { const mp = new Map((sd[k] || []).map((l) => [l.url, l])); for (const l of old[k] || []) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); }
-      delete t.aiIrrelevant; t.addedAt = old.addedAt || new Date().toISOString(); t.aiAt = new Date().toISOString(); t.aiBy = "elle"; t.canon = true;
-      tv.items[c.id] = t; changed = true; out.created++;
+      delete t.aiIrrelevant; t.addedAt = old.addedAt || new Date().toISOString(); t.updatedAt = new Date().toISOString(); t.aiAt = new Date().toISOString(); t.aiBy = "elle"; t.canon = ver;
+      tv.items[c.id] = t; dirty.add(c.cat); out.created++;
     }
-    for (const cat of Object.keys(CATS)) {
-      const v = cat === c.cat ? tv : await readCat(cat, true);
-      let dirty = false;
-      for (const [id, it] of Object.entries(v.items)) {
-        if (canonFor(Object.assign({}, it, { category: cat, id })) !== c) continue;
-        const refs = [].concat(it.url ? [{ url: it.url, title: it.title }] : [], it.sources || []);
-        const m = (k, add) => { const mp = new Map((t[k] || []).map((l) => [l.url, l])); for (const l of add) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); };
-        m("sources", refs); m("links", it.links || []);
-        if ((!t.photos || !t.photos.length) && it.photos && it.photos.length) t.photos = it.photos.slice(0, 4);
-        t.mergedFrom = [...new Set([...(t.mergedFrom || []), cat + "/" + id])].slice(0, 50);
-        delete v.items[id]; dirty = true; changed = true; out.absorbed++;
-      }
-      if (dirty && v !== tv) await writeCat(cat, v);
-    }
-    if (changed) { t.updatedAt = new Date().toISOString(); await writeCat(c.cat, tv); }
+    T.set(c, t);
   }
-  if (out.created || out.absorbed) { STORE_C = null; DOCS = null; }
+  for (const cat of Object.keys(CATS)) {
+    for (const [id, it] of Object.entries(V[cat].items)) {
+      const c = canonFor(Object.assign({}, it, { category: cat, id }));
+      if (!c) continue;
+      const t = T.get(c);
+      const refs = [].concat(it.url ? [{ url: it.url, title: it.title }] : [], it.sources || []);
+      const m = (k, add) => { const mp = new Map((t[k] || []).map((l) => [l.url, l])); for (const l of add) if (l && l.url && !mp.has(l.url)) mp.set(l.url, l); t[k] = [...mp.values()].slice(0, 40); };
+      m("sources", refs); m("links", it.links || []);
+      if ((!t.photos || !t.photos.length) && it.photos && it.photos.length) t.photos = it.photos.slice(0, 4);
+      t.mergedFrom = [...new Set([...(t.mergedFrom || []), cat + "/" + id])].slice(0, 50);
+      t.updatedAt = new Date().toISOString();
+      delete V[cat].items[id]; dirty.add(cat); dirty.add(c.cat); out.absorbed++;
+    }
+  }
+  for (const cat of dirty) await writeCat(cat, V[cat]);
+  if (dirty.size) { STORE_C = null; DOCS = null; }
+  out.written = [...dirty];
   return out;
 }
 async function importItems(list, opts) {
