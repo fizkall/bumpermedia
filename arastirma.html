@@ -37,8 +37,8 @@ a{color:var(--acc)}
 
 <div class="card" id="keyCard">
   <h2>Anahtar</h2>
-  <div class="mu">Siteye yazmak için ARCHIVE_KEY. Sadece bu cihazda saklanır.</div>
-  <div class="row" style="margin-top:8px"><input type="password" id="key" placeholder="ARCHIVE_KEY" autocomplete="off"><button id="saveKey" style="flex:0">Kaydet</button></div>
+  <div class="mu">Sitede aldığın API anahtarı (<b>bm_</b> ile başlar; Bumper Media → giriş yap → API anahtarı) ya da ARCHIVE_KEY. Sadece bu cihazda saklanır.</div>
+  <div class="row" style="margin-top:8px"><input type="password" id="key" placeholder="bm_... ya da ARCHIVE_KEY" autocomplete="off"><button id="saveKey" style="flex:0">Kaydet</button></div>
   <div class="mu" id="keyState"></div>
 </div>
 
@@ -369,7 +369,7 @@ async function modLinks(list) {
 // ---------- Calistir ----------
 const MODS = { seasons: modSeasons, events: modEvents, parts: modParts, projects: modProjects, news: modNews, wiki: modWiki, links: () => modLinks() };
 async function run() {
-  if (!key()) { log("Önce ARCHIVE_KEY gir", "er"); return; }
+  if (!key()) { log("Önce anahtarı gir", "er"); return; }
   STOP = false; total = 0; sent = 0; queue = [];
   $("start").disabled = true; $("stop").disabled = false;
   const on = [...document.querySelectorAll("[data-m]")].filter((c) => c.checked).map((c) => c.dataset.m);

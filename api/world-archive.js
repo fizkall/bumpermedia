@@ -10,11 +10,11 @@
 //   POST /api/world-archive/kb/tba-events   { year: 2026 }  TBA'dan o sezonun yarisma ve off-season'lari
 //   POST /api/world-archive/kb/delete       { ids: ["parca/neo"] }   ·   GET|POST /api/world-archive/kb/sources  kullanici kaynak linkleri
 //
-// Yetki: yonetici Firebase oturumu (Authorization: Bearer <ID token>), ARCHIVE_KEY (APK/otomasyon icin) ya da CRON_SECRET.
+// Yetki: yonetici Firebase oturumu (Authorization: Bearer <ID token>), ARCHIVE_KEY, yonetici hesabinin site API anahtari (bm_...) ya da CRON_SECRET.
 "use strict";
 const crypto = require("crypto");
 const A = require("./_archive");
-const { adminUser, isCron } = require("./_admin");
+const { adminUser, isCron, SUPER_ADMIN } = require("./_admin");
 
 function send(res, code, body) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -37,7 +37,14 @@ module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Max-Age", "86400");
   if (req.method === "OPTIONS") return res.status(204).end();
   const cron = isCron(req);
-  const who = cron ? "cron" : keyOk(req) ? "anahtar" : ((await adminUser(req)) || {}).sub;
+  // Sitede alinan API anahtari (bm_...) da gecer, ama yalnizca yonetici hesabinin anahtari
+  const siteKey = async () => {
+    const m = /^Bearer\s+(bm_[A-Za-z0-9_-]{43})$/.exec(String((req.headers || {}).authorization || ""));
+    if (!m) return null;
+    const v = await require("./_apikeys").verifyKey(m[1]).catch(() => null);
+    return v && v.uid === SUPER_ADMIN ? "apikey:" + v.id : null;
+  };
+  const who = cron ? "cron" : keyOk(req) ? "anahtar" : (await siteKey()) || ((await adminUser(req)) || {}).sub;
   if (!who) return send(res, 401, { error: "Yetki yok: yönetici olarak giriş yap" });
   if (!require("./_store").enabled()) return send(res, 500, { error: "Depo yapılandırılmamış (R2 ya da Blob)" });
   const q = req.query || {};
