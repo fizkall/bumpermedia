@@ -35,6 +35,13 @@ a{color:var(--acc)}
 .it{background:var(--bg3);border:1px solid var(--br);border-radius:12px;overflow:hidden;font-size:12.5px;animation:f .4s}@keyframes f{from{opacity:0;transform:translateY(-6px)}}
 .it img{width:100%;height:90px;object-fit:contain;background:#fff;display:block}.it .ph{height:38px;display:flex;align-items:center;justify-content:flex-start;font-size:20px;background:var(--bg2);padding:0 10px}
 .it div{padding:6px 8px}.it .c{color:var(--acc);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}.it .t{color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.it .s{color:var(--tx2);font-size:11px}.it.live{border-color:#3fb950}.it.live .c::after{content:" ✓ sayfa";color:#3fb950}
+#wt{display:none;position:fixed;inset:0;z-index:50;background:#000;flex-direction:column}#wt.on{display:flex}
+#wt .h{background:#2b2b2b;color:#fff;padding:10px 12px 8px;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wt .bt{display:flex;gap:6px;padding:0 6px 6px;background:#2b2b2b}#wt .bt button{flex:1;background:#555;color:#fff;border:0;border-radius:3px;padding:10px 0;font-weight:600}
+#wt .bd{flex:1;display:flex;min-height:0}#wt iframe{flex:1.1;border:0;background:#fff;min-width:0}#wt .lg{flex:.9;overflow:auto;background:#000;color:#e6e6e6;font:13px/1.35 system-ui,sans-serif;padding:8px 10px}
+#wt .lg div{margin-bottom:10px}#wt .lg b{font-weight:600}#wt.nolog .lg{display:none}
+#wt.min{inset:auto 8px 8px 8px;height:auto;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px #0008}#wt.min .bd,#wt.min .bt{display:none}
+#wtOpen{position:fixed;right:12px;bottom:12px;z-index:40;display:none}
 </style>
 </head>
 <body>
@@ -100,6 +107,9 @@ a{color:var(--acc)}
 </div>
 <p class="mu">Veriler: The Blue Alliance, Wikipedia (CC BY-SA), GitHub ve üreticilerin herkese açık sayfaları. Her kayıt kaynak linkiyle saklanır.</p>
 </main>
+<div id="wt"><div class="h" id="wtH">Hazırlanıyor…</div><div class="bt"><button id="wtX">Kapat</button><button id="wtM">Küçült</button><button id="wtO">Sayfayı aç</button><button id="wtL">Log</button></div>
+<div class="bd"><iframe id="wtF" sandbox="" referrerpolicy="no-referrer"></iframe><div class="lg" id="wtLog"></div></div></div>
+<button id="wtOpen" class="pri">👁 Canlı izle</button>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -119,20 +129,42 @@ function http(url, o) {
     return new Promise((res, rej) => {
       const id = "r" + (++seq);
       const t = setTimeout(() => { if (pend.has(id)) { pend.delete(id); rej(new Error("zaman aşımı")); } }, 45000);
-      pend.set(id, (r) => { clearTimeout(t); r.status ? res(r) : rej(new Error(r.text || "ağ hatası")); });
+      pend.set(id, (r) => { clearTimeout(t); if (r.status) { wtFeed(url, r); res(r); } else rej(new Error(r.text || "ağ hatası")); });
       window.BMNative.fetch(id, url, o.method || "GET", JSON.stringify(o.headers || {}), o.body || "");
     });
   }
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 45000);
-  return fetch(url, { method: o.method || "GET", headers: o.headers, body: o.body, signal: ctl.signal }).then(async (r) => ({ status: r.status, text: await r.text(), url: r.url })).finally(() => clearTimeout(t));
+  return fetch(url, { method: o.method || "GET", headers: o.headers, body: o.body, signal: ctl.signal }).then(async (r) => { const x = { status: r.status, text: await r.text(), url: r.url }; if (!url.startsWith("/")) wtFeed(url, x); return x; }).finally(() => clearTimeout(t));
+}
+function wtFeed(url, r) { try { const t = r.text || ""; if (r.status < 400 && /^\s*(<!doctype html|<html|<head|<body|<div|<meta)/i.test(t)) wtPage(r.url || url, t); } catch (e) {}
 }
 async function getJson(url, o) { const r = await http(url, o); if (r.status >= 400) throw new Error("HTTP " + r.status); return JSON.parse(r.text); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Kayit ----------
 let STOP = false, total = 0, sent = 0;
-function log(m, c) { const d = document.createElement("div"); if (c) d.className = c; d.textContent = new Date().toLocaleTimeString("tr") + "  " + m; $("log").prepend(d); }
-function prog(x) { const w = Math.round(Math.max(0, Math.min(1, x)) * 100) + "%"; $("prog").style.width = w; $("prog2").style.width = w; }
+function log(m, c) { const d = document.createElement("div"); if (c) d.className = c; d.textContent = new Date().toLocaleTimeString("tr") + "  " + m; $("log").prepend(d);
+  try { const e = document.createElement("div"); e.innerHTML = "<b>" + new Date().toLocaleTimeString("tr") + "</b>&nbsp;&nbsp; "; e.append(String(m)); const L = $("wtLog"); L.prepend(e); while (L.childNodes.length > 300) L.lastChild.remove(); } catch (er) {} }
+function prog(x) { const w = Math.round(Math.max(0, Math.min(1, x)) * 100) + "%"; $("prog").style.width = w; $("prog2").style.width = w; WT.pct = Math.round(Math.max(0, Math.min(1, x)) * 100); }
+// ---------- Canli izleme: okunan sayfa solda, log sagda ----------
+const WT = { url: "", at: 0, closed: false, pct: 0 };
+function wtHead() { const st = ($("stage") || {}).textContent || "", now = ($("nowUrl") || {}).textContent || ""; $("wtH").textContent = (WT.pct ? "%" + WT.pct + "  " : "") + st + (now ? ": " + now : ""); }
+function wtOpen() { if (WT.closed) { $("wtOpen").style.display = "block"; return; } $("wt").classList.add("on"); $("wtOpen").style.display = "none"; wtHead(); }
+function wtPage(url, html) {
+  if (!$("wt").classList.contains("on") || Date.now() - WT.at < 800) return;
+  WT.at = Date.now(); WT.url = url;
+  const base = '<base href="' + url.replace(/"/g, "&quot;") + '"><meta name="viewport" content="width=device-width">';
+  $("wtF").srcdoc = base + String(html).replace(/<script[\s\S]*?<\/script>/gi, "").slice(0, 400000);
+}
+$("wtX").onclick = () => { WT.closed = true; $("wt").classList.remove("on", "min"); $("wtOpen").style.display = "block"; };
+$("wtM").onclick = () => { $("wt").classList.toggle("min"); $("wtM").textContent = $("wt").classList.contains("min") ? "Büyüt" : "Küçült"; };
+$("wtH").onclick = () => { if ($("wt").classList.contains("min")) $("wtM").click(); };
+$("wtO").onclick = () => { if (WT.url) window.open(WT.url, "_blank"); };
+$("wtL").onclick = () => $("wt").classList.toggle("nolog");
+$("wtOpen").onclick = () => { WT.closed = false; wtOpen(); };
+new MutationObserver(() => { if ($("live").classList.contains("on")) wtOpen(); }).observe($("live"), { attributes: true, attributeFilter: ["class"] });
+new MutationObserver(wtHead).observe($("live"), { subtree: true, childList: true, characterData: true });
+
 const STAGE = { seasons: "Sezonlar ve kickoff'lar", events: "Yarışmalar ve off-season'lar", parts: "Parçalar", projects: "Projeler", news: "Olaylar ve haberler", wiki: "Kuruluşlar, şirketler, veriler", links: "Eklediğin linkler", wikifrc: "Wikipedia'daki FRC sayfaları", rules: "Kurallar (oyun kılavuzu)", words: "Kelime araştırması" };
 const key = () => ls.get("bmArchiveKey", "");
 async function server(path, body) {
