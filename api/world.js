@@ -165,6 +165,11 @@ module.exports = async function handler(req, res) {
   const pg = String((req.query || {}).p || "");
   if (pg === "sitemap") return require("./_seo").sitemap(req, res);
   if (pg === "takimlar") return require("./_seo").index(req, res);
+  // Haberler (Google News): /haberler, /haberler/rss.xml, /news-sitemap.xml
+  if (pg === "haberler" || pg === "haberler-rss" || pg === "news-sitemap") {
+    try { const K = require("./_kb"); return await (pg === "haberler" ? K.newsPage(req, res) : pg === "haberler-rss" ? K.newsRss(req, res) : K.newsSitemap(req, res)); }
+    catch (e) { res.setHeader("Cache-Control", "no-store"); return res.status(500).send("Haberler oluşturulamadı"); }
+  }
   // FRC Kaynaklari wiki sayfalari: /kaynaklar, /kaynaklar/<kategori>, /kaynaklar/<kategori>/<id>
   if (pg === "kb-page" || pg.startsWith("kb-page/")) {
     try { return await require("./_kb").page(req, res, pg.split("/").slice(1, 3)); }

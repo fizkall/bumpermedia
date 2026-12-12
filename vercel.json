@@ -227,9 +227,41 @@
       "source": "/hakkimizda.html/",
       "destination": "/hakkimizda",
       "permanent": true
+    },
+    {
+      "source": "/haber",
+      "destination": "/haberler",
+      "permanent": true
+    },
+    {
+      "source": "/news",
+      "destination": "/haberler",
+      "permanent": true
+    },
+    {
+      "source": "/rss",
+      "destination": "/haberler/rss.xml",
+      "permanent": false
+    },
+    {
+      "source": "/feed",
+      "destination": "/haberler/rss.xml",
+      "permanent": false
     }
   ],
   "rewrites": [
+    {
+      "source": "/haberler",
+      "destination": "/api/world?p=haberler"
+    },
+    {
+      "source": "/haberler/rss.xml",
+      "destination": "/api/world?p=haberler-rss"
+    },
+    {
+      "source": "/news-sitemap.xml",
+      "destination": "/api/world?p=news-sitemap"
+    },
     {
       "source": "/m/:path*",
       "destination": "/api/world?p=media/:path*"

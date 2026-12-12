@@ -964,9 +964,9 @@ async function aiFixOne(cat, id, ip) {
 const SITE = "https://bumpermedia.online";
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const imgSrc = (u) => (/^\/m\//.test(u) || httpUrl(u) ? u : "");
-function shell(title, desc, canon, body) {
+function shell(title, desc, canon, body, head) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} – Bumper Media</title><meta name="description" content="${esc(String(desc).slice(0, 300))}"><link rel="canonical" href="${SITE + canon}"><link rel="icon" href="/favicon.ico">
+<title>${esc(title)} – Bumper Media</title><meta name="description" content="${esc(String(desc).slice(0, 300))}"><link rel="canonical" href="${SITE + canon}"><link rel="icon" href="/favicon.ico"><meta name="robots" content="max-image-preview:large"><link rel="alternate" type="application/rss+xml" title="Bumper Media FRC Haberleri" href="${SITE}/haberler/rss.xml">${head || ""}
 <script>try{var m=localStorage.getItem("bmMode");if(m)document.documentElement.setAttribute("data-mode",m)}catch(e){}</script>
 <style>:root{--bg:#fff;--fg:#202122;--mu:#54595d;--ln:#a2a9b1;--a:#3366cc;--card:#f8f9fa}@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#101418;--fg:#eaecf0;--mu:#a2a9b1;--ln:#3a3f45;--a:#88a3e8;--card:#1a1f24}}:root[data-mode=dark]{--bg:#101418;--fg:#eaecf0;--mu:#a2a9b1;--ln:#3a3f45;--a:#88a3e8;--card:#1a1f24}
 body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}main{max-width:1100px;margin:0 auto;padding:16px}a{color:var(--a);text-decoration:none}h1{font:400 2rem Georgia,serif;border-bottom:1px solid var(--ln);margin:.4em 0}h2{font:400 1.35rem Georgia,serif;border-bottom:1px solid var(--ln);margin-top:26px}.mu{color:var(--mu);font-size:.88em}
@@ -978,7 +978,7 @@ details.sec{border-bottom:1px solid var(--ln);clear:none}details.sec>summary{lis
 .info .lg{text-align:center;padding:6px 0}.info .lg img{max-width:160px;max-height:110px;width:auto;object-fit:contain;background:#fff;border-radius:6px;padding:4px}.tt .tr img{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:6px;grid-row:span 2}.tt .tr.wl{grid-template-columns:40px 56px 1fr}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));border-top:1px solid var(--ln)}.tt .tr{display:grid;grid-template-columns:62px 1fr;column-gap:8px;padding:7px 4px;border-bottom:1px solid var(--ln);color:var(--fg)}.tt .tr:hover{background:var(--card)}.tt .tr b{color:var(--a);grid-row:span 2}.tt .tr small{color:var(--mu)}
 @media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
-<body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/kaynaklar/belgeler">Belgeler</a> · <a href="/takimlar">Takımlar</a></p>${body}
+<body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/haberler">Haberler</a> · <a href="/kaynaklar/belgeler">Belgeler</a> · <a href="/takimlar">Takımlar</a></p>${body}
 <p class="mu" style="margin-top:30px">Bu sayfalar <a href="/indir/bumper-arastirma.apk">Bumper Araştırma</a> uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynakçası sayfanın altında verilir.</p></main></body></html>`;
 }
 // Kaynakca: numarali, site adi ve erisim tarihiyle (Vikipedi bicimine yakin)
@@ -1328,8 +1328,9 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
         : k === "facts" ? v.length + " satır" : k === "photos" ? v.map((u, i) => `<a rel="nofollow noopener" href="${esc(imgSrc(u) || "#")}">${i + 1}</a>`).join(" ") : k === "links" || k === "sources" ? v.map((l) => `<a rel="nofollow noopener" href="${esc(l.url)}">${esc(l.title || l.url)}</a>`).join("<br>")
         : k === "url" ? `<a rel="nofollow noopener" href="${esc(v)}">${esc(v)}</a>` : k === "extra" ? Object.entries(v).map(([a, b]) => esc(a) + ": " + esc(b)).join("<br>") : Array.isArray(v) ? esc(v.join(", ")) : k === "by" ? esc(String(v).replace(/^apikey:.*/, "API anahtarı").replace(/^[A-Za-z0-9]{20,}$/, "yönetici")) : esc(v);
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
-      html = shell(it.title + " – " + CATS[cat].one, it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
-        `<h1>${esc(it.title)}</h1><p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları · <a href="/kaynaklar/duzenle?k=${cat}/${encodeURIComponent(it.id)}" rel="nofollow">✏️ Düzenle</a></p><div class="info">${ph[0] ? `<img data-ph="${esc(ph[0])}" src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
+      const NEWS = cat === "olay";
+      html = shell(NEWS ? it.title : it.title + " – " + CATS[cat].one, it.summaryTr || it.summary || it.title, "/kaynaklar/" + cat + "/" + it.id,
+        `<h1>${esc(it.title)}</h1>${NEWS ? newsByline(it) : ""}<p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları · <a href="/kaynaklar/duzenle?k=${cat}/${encodeURIComponent(it.id)}" rel="nofollow">✏️ Düzenle</a></p><div class="info">${ph[0] ? `<img data-ph="${esc(ph[0])}" src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
 ${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}${trList ? `<details class="sec" id="etkinlikler" open><summary><h2>Düzenlediği yarışmalar ve off-season'lar</h2></summary>${trEventsHtml(trList)}<p><a href="/kaynaklar/turkiye">Ayrı sayfada aç →</a></p></details>` : ""}
 ${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" data-ph="${esc(u)}" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
@@ -1344,7 +1345,7 @@ tok().then(function(t){document.querySelectorAll("img[data-ph]").forEach(functio
 x.onclick=function(){if(!confirm("Bu fotoğraf silinsin mi?"))return;x.disabled=true;fetch("/api/world-archive/kb/photo-remove",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({key:K,url:im.getAttribute("data-ph")})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));document.querySelectorAll("img[data-ph]").forEach(function(o){if(o.getAttribute("data-ph")===im.getAttribute("data-ph"))o.parentNode.remove()});H.push(im.getAttribute("data-ph"));try{localStorage.setItem("bmHidPh",JSON.stringify(H.slice(-300)))}catch(e){}})}).catch(function(e){x.disabled=false;alert("Silinemedi: "+e.message)})};w.appendChild(x)})}).catch(function(){})})()</script>
 <script>(function(){function o(){var h=location.hash.slice(1),e=h&&document.getElementById(h);if(e&&e.tagName==="DETAILS"){for(var p=e;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;e.scrollIntoView()}}addEventListener("hashchange",o);o();if(matchMedia("(min-width:900px)").matches)document.querySelectorAll("details.sec:not(.raw)").forEach(function(d){d.open=true})})()</script>
 ${kaynakca(it)}
-<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}${it.aiAt ? " · Başlıklar ve özet yapay zekâ ile düzenlendi (" + esc(String(it.aiAt).slice(0, 10)) + "); kaynaklara göre doğrula." : ""}</p>`);
+<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}${it.aiAt ? " · Başlıklar ve özet yapay zekâ ile düzenlendi (" + esc(String(it.aiAt).slice(0, 10)) + "); kaynaklara göre doğrula." : ""}</p>`, NEWS ? newsHead(it, ph) : "");
     }
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -1387,13 +1388,84 @@ function linkHtml(L, html, opts) {
     });
   }).join("");
 }
+// ---- Google News uyumu: NewsArticle verisi, /haberler, RSS ve haber site haritasi ----
+const absImg = (u) => (!u ? null : /^\/m\//.test(u) ? SITE + u : httpUrl(u) ? u : null);
+const pubOf = (it) => it.addedAt || it.updatedAt || (it.date ? it.date + "T09:00:00Z" : null);
+const trDate = (iso) => { try { return new Date(iso).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return String(iso).slice(0, 10); } };
+const ldj = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
+const PUBLISHER = { "@type": "NewsMediaOrganization", name: "Bumper Media", url: SITE + "/", logo: { "@type": "ImageObject", url: SITE + "/icon-512.png", width: 512, height: 512 }, sameAs: ["https://instagram.com/bumpermedia_tr", "https://instagram.com/bumpermedia_", "https://www.linkedin.com/company/%C3%A7evnet/", "https://www.bumperapi.online/"] };
+function newsByline(it) {
+  const p = pubOf(it), m = it.updatedAt && it.updatedAt !== p ? it.updatedAt : null;
+  return `<p class="mu">Yazan: <a href="/hakkimizda" rel="author">Bumper Media Haber Masası</a>${p ? ` · Yayın: <time datetime="${esc(p)}">${esc(trDate(p))}</time>` : ""}${m ? ` · Güncelleme: <time datetime="${esc(m)}">${esc(trDate(m))}</time>` : ""}</p>`;
+}
+function newsHead(it, ph) {
+  const url = SITE + "/kaynaklar/olay/" + it.id;
+  const imgs = (ph || []).map(absImg).filter(Boolean).slice(0, 3);
+  if (!imgs.length) imgs.push(SITE + "/og.png");
+  const desc = String(it.summaryTr || it.summary || it.title).replace(/\s+/g, " ").slice(0, 300);
+  const pub = pubOf(it), mod = it.updatedAt || pub;
+  const ld = { "@context": "https://schema.org", "@type": "NewsArticle", mainEntityOfPage: { "@type": "WebPage", "@id": url }, url, headline: String(it.title).slice(0, 110), description: desc, image: imgs, inLanguage: "tr",
+    datePublished: pub, dateModified: mod, articleSection: "FRC", keywords: (it.tags || []).join(", ") || undefined,
+    author: [{ "@type": "Organization", name: "Bumper Media Haber Masası", url: SITE + "/hakkimizda" }], publisher: PUBLISHER,
+    contentLocation: it.city || it.location ? { "@type": "Place", name: [it.location, it.city, it.country].filter(Boolean).join(", ") } : undefined };
+  const bc = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Bumper Media", item: SITE + "/" }, { "@type": "ListItem", position: 2, name: "Haberler", item: SITE + "/haberler" }, { "@type": "ListItem", position: 3, name: String(it.title).slice(0, 110), item: url }] };
+  return `<meta property="og:type" content="article"><meta property="og:site_name" content="Bumper Media"><meta property="og:title" content="${esc(it.title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(imgs[0])}"><meta name="twitter:card" content="summary_large_image">${pub ? `<meta property="article:published_time" content="${esc(pub)}">` : ""}${mod ? `<meta property="article:modified_time" content="${esc(mod)}">` : ""}<meta property="article:section" content="FRC"><script type="application/ld+json">${ldj(ld)}</script><script type="application/ld+json">${ldj(bc)}</script>`;
+}
+async function newsItems() {
+  return (await all(["olay"])).filter(approved).map((it) => ({ it, pub: pubOf(it) })).filter((x) => x.pub && !isNaN(Date.parse(x.pub))).sort((a, b) => Date.parse(b.pub) - Date.parse(a.pub));
+}
+async function newsPage(req, res) {
+  const q = req.query || {};
+  const L = await newsItems();
+  const per = 30, pg = Math.max(1, parseInt(q.sayfa, 10) || 1), rows = L.slice((pg - 1) * per, pg * per);
+  const item = ({ it, pub }) => {
+    const ph = (it.photos || []).map(imgSrc).find(Boolean);
+    return `<article class="card" style="margin:10px 0;display:flex;gap:12px">${ph ? `<a href="/kaynaklar/olay/${esc(it.id)}" style="flex:none"><img loading="lazy" src="${esc(ph)}" alt="${esc(it.title)}" style="width:140px;height:96px;object-fit:cover"></a>` : ""}<div><h2 style="margin:0;font-size:1.15rem;border:0"><a href="/kaynaklar/olay/${esc(it.id)}">${esc(it.title)}</a></h2><div class="mu"><time datetime="${esc(pub)}">${esc(trDate(pub))}</time>${it.city ? " · " + esc(it.city) : ""}</div><div>${esc(String(it.summaryTr || it.summary || "").replace(/\s+/g, " ").slice(0, 220))}…</div></div></article>`;
+  };
+  const head = `<meta property="og:type" content="website"><meta property="og:title" content="FRC Haberleri – Bumper Media"><meta property="og:image" content="${SITE}/og.png"><script type="application/ld+json">${ldj({ "@context": "https://schema.org", "@type": "CollectionPage", name: "FRC Haberleri", url: SITE + "/haberler", isPartOf: { "@type": "WebSite", name: "Bumper Media", url: SITE + "/" }, publisher: PUBLISHER })}</script>`;
+  const html = shell("FRC Haberleri", "Bumper Media FRC haberleri: Türkiye ve dünyadan FIRST Robotics Competition duyuruları, off-season'lar, kickoff'lar, atölyeler ve takım haberleri.", "/haberler" + (pg > 1 ? "?sayfa=" + pg : ""),
+    `<h1>FRC Haberleri</h1><p class="mu">Bumper Media Haber Masası · ${L.length} haber · <a href="/haberler/rss.xml">RSS</a></p>
+<div>${rows.map(item).join("") || '<p class="mu">Henüz haber yok.</p>'}</div>
+<p>${pg > 1 ? `<a href="/haberler${pg > 2 ? "?sayfa=" + (pg - 1) : ""}">← Daha yeni</a> ` : ""}${pg * per < L.length ? `<a href="/haberler?sayfa=${pg + 1}">Daha eski →</a>` : ""}</p>`, head);
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
+  return res.status(200).send(html);
+}
+const xesc = (s) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+async function newsRss(req, res) {
+  const L = (await newsItems()).slice(0, 50);
+  const items = L.map(({ it, pub }) => {
+    const u = SITE + "/kaynaklar/olay/" + it.id, im = (it.photos || []).map(absImg).find(Boolean);
+    return `<item><title>${xesc(it.title)}</title><link>${u}</link><guid isPermaLink="true">${u}</guid><pubDate>${new Date(pub).toUTCString()}</pubDate><dc:creator>Bumper Media Haber Masası</dc:creator><description>${xesc(String(it.summaryTr || it.summary || "").slice(0, 1000))}</description>${im ? `<media:content url="${xesc(im)}" medium="image"/>` : ""}</item>`;
+  }).join("\n");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Bumper Media – FRC Haberleri</title><link>${SITE}/haberler</link><atom:link href="${SITE}/haberler/rss.xml" rel="self" type="application/rss+xml"/><description>Türkiye ve dünyadan FIRST Robotics Competition haberleri</description><language>tr</language>${L[0] ? `<lastBuildDate>${new Date(L[0].pub).toUTCString()}</lastBuildDate>` : ""}<image><url>${SITE}/icon-512.png</url><title>Bumper Media – FRC Haberleri</title><link>${SITE}/haberler</link></image>
+${items}
+</channel></rss>`;
+  res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
+  return res.status(200).send(xml);
+}
+// Google News site haritasi: yalnizca son 2 gunun haberleri (Google'in kurali), en fazla 1000
+async function newsSitemap(req, res) {
+  const cut = Date.now() - 2 * 86400000;
+  const L = (await newsItems()).filter((x) => Date.parse(x.pub) >= cut).slice(0, 1000);
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+${L.map(({ it, pub }) => `<url><loc>${SITE}/kaynaklar/olay/${xesc(it.id)}</loc><news:news><news:publication><news:name>Bumper Media</news:name><news:language>tr</news:language></news:publication><news:publication_date>${xesc(new Date(pub).toISOString())}</news:publication_date><news:title>${xesc(it.title)}</news:title></news:news></url>`).join("\n")}
+</urlset>`;
+  res.setHeader("Content-Type", "application/xml; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=600, s-maxage=900");
+  return res.status(200).send(xml);
+}
+
 // Bir takimla ilgili kayitlar: kayitta takim numarasi gecenler
 function forTeam(L, n) { return (L && L.items ? L.items : []).filter((it) => (it.teams || []).includes(n)).slice(0, 60); }
 
 async function sitemapUrls() {
-  const out = ["/kaynaklar", "/kaynaklar/belgeler", "/kaynaklar/turkiye", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
+  const out = ["/haberler", "/kaynaklar", "/kaynaklar/belgeler", "/kaynaklar/turkiye", ...Object.keys(CATS).map((c) => "/kaynaklar/" + c)];
   for (const it of await all()) if (approved(it)) out.push("/kaynaklar/" + it.category + "/" + it.id);
   return out;
 }
 
-module.exports = { removeTeamPhoto, teamPhotosRemoved, removePhoto, newsParse, addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { newsPage, newsRss, newsSitemap, newsItems, removeTeamPhoto, teamPhotosRemoved, removePhoto, newsParse, addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
