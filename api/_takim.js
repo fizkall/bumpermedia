@@ -24,7 +24,8 @@ function page(t, w, kb) {
   const n = t.number, nm = esc(t.name || "Team " + n), L = [t.city, t.state].filter(Boolean).join(", "), Lc = [L, t.country].filter(Boolean).join(", ");
   const A = t.awards || [], Y = t.yearsParticipated || [], S = t.social || {}, ai = w && w.ai;
   const tp = ((kb && kb.tbaPhotos) || []).filter((p) => safe(p.url));
-  const photos = [...new Set((t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u)).concat(tp.map((p) => p.url)))];
+  const hid = new Set((kb && kb.hidden) || []);
+  const photos = [...new Set((t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u)).concat(tp.map((p) => p.url)))].filter((u) => !hid.has(u));
   const sponsors = ai && w.sponsors.length ? w.sponsors : t.sponsors || [];
   const R = [["Takım numarası", "<b>" + n + "</b>"]];
   t.school && R.push(["Okul / kurum", esc(t.school)]);
@@ -63,7 +64,7 @@ function page(t, w, kb) {
   }
   const ach = ai ? w.achievements : (t.achievements || []).concat(t.awardsText ? [t.awardsText] : []);
   ach.length && sec.push(["Başarılar", "<ul>" + ach.map((x) => "<li>" + esc(x).replace(/\n/g, "<br>") + "</li>").join("") + "</ul>"]);
-  photos.length && sec.push(["Fotoğraflar" + (tp.length ? " (" + tp.length + " tanesi The Blue Alliance'tan)" : ""), '<div class="ph">' + photos.slice(0, 30).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>').join("") + "</div>"]);
+  photos.length && sec.push(["Fotoğraflar" + (tp.length ? " (" + tp.length + " tanesi The Blue Alliance'tan)" : ""), '<div class="ph">' + photos.slice(0, 30).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img data-ph="' + esc(u) + '" src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>').join("") + "</div>"]);
   sponsors.length && sec.push(["Sponsorlar (" + sponsors.length + ")", '<ul class="cols">' + sponsors.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>"]);
   Y.length && sec.push(["Sezonlar", "<p>" + Y.slice().sort((a, b) => a - b).join(", ") + "</p>"]);
   const contact = ai ? w.contact : t.contactText;
@@ -114,7 +115,7 @@ ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;g
 <div class="wrap"><nav class="toc" aria-label="İçindekiler"><h4>İçindekiler</h4><ol>${toc}</ol></nav>
 <main><h1>${nm}</h1><div class="sub">FRC takım ${n}${Lc ? " · " + esc(Lc) : ""}</div>
 <div class="qa">${[safe(t.website) ? lk(t.website, "Web sitesi") : "", ...so.map((k) => lk(S[k], SOC[k])), lk("https://www.thebluealliance.com/team/" + n, "TBA"), lk("https://www.statbotics.io/team/" + n, "Statbotics")].filter(Boolean).map((x) => x.replace("<a ", '<a class="qb" ')).join("")}</div>
-<aside class="ib"><div class="ibh">${nm}</div>${photos[0] ? '<img class="ibi" src="' + esc(photos[0]) + '" alt="' + nm + ' takım fotoğrafı" onerror="this.remove()">' : ""}<div class="ibl"><img src="${t.logo && /^(\/team-media\/|\/m\/|https:)/.test(t.logo) ? esc(t.logo) : "/api/world/team/" + n + "/logo"}" alt="${nm} logosu" onerror="this.parentNode.remove()"></div><table>${R.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>").join("")}</table>${hasPlace ? '<div class="ibm"><div id="minimap" class="map mini"></div><div class="mu" id="mmcap" style="text-align:center;padding:4px 0">Konum yükleniyor…</div></div>' : ""}</aside>
+<aside class="ib"><div class="ibh">${nm}</div>${photos[0] ? '<img class="ibi" data-ph="' + esc(photos[0]) + '" src="' + esc(photos[0]) + '" alt="' + nm + ' takım fotoğrafı" onerror="this.remove()">' : ""}<div class="ibl"><img src="${t.logo && /^(\/team-media\/|\/m\/|https:)/.test(t.logo) ? esc(t.logo) : "/api/world/team/" + n + "/logo"}" alt="${nm} logosu" onerror="this.parentNode.remove()"></div><table>${R.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>").join("")}</table>${hasPlace ? '<div class="ibm"><div id="minimap" class="map mini"></div><div class="mu" id="mmcap" style="text-align:center;padding:4px 0">Konum yükleniyor…</div></div>' : ""}</aside>
 ${lead}${ai ? '<p class="ai">Bu sayfadaki metinler farklı kaynaklardan toplanıp yapay zekâ ile düzeltildi ve ayıklandı.</p>' : ""}
 ${sec.map((s, i) => '<section><h2 id="s' + i + '">' + esc(s[0]) + "</h2>" + s[1] + "</section>").join("")}
 </main></div>
@@ -143,7 +144,12 @@ if(!window.L){$("bigmap").innerHTML='<iframe title="Harita" style="width:100%;he
 const Z={school:15,city:11,country:5}[g.precision]||11,T="https://tile.openstreetmap.org/{z}/{x}/{y}.png",AT='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const mk=(id,o)=>{const m=window.L.map(id,Object.assign({scrollWheelZoom:!1,attributionControl:!0},o)).setView([g.lat,g.lon],Z);window.L.tileLayer(T,{maxZoom:19,attribution:AT}).addTo(m);g.precision==="school"?window.L.marker([g.lat,g.lon]).addTo(m).bindPopup("<b>"+e(document.querySelector("h1").textContent)+"</b><br>"+e(g.label)):window.L.circle([g.lat,g.lon],{radius:g.precision==="city"?2500:80000,color:"#3366cc"}).addTo(m);return m};
 $("bigmap")&&mk("bigmap",{});if($("minimap")){mk("minimap",{zoomControl:!1,dragging:!1,doubleClickZoom:!1,boxZoom:!1,keyboard:!1,touchZoom:!1,attributionControl:!1}).setZoom(Math.max(3,Z-3));$("minimap").onclick=()=>{const b=$("bigmap");b&&b.scrollIntoView({behavior:"smooth",block:"center"})}}})();
-})();</script></body></html>`;
+})();</script>
+<script>(function(){var N=${n},ls=function(k){try{return localStorage.getItem(k)}catch(e){return null}};var key=ls("bmArchiveKey");if(!key&&ls("bmAdmin")!=="1")return;
+var H=[];try{H=JSON.parse(localStorage.getItem("bmHidPh")||"[]")}catch(e){}document.querySelectorAll("img[data-ph]").forEach(function(o){if(H.indexOf(o.getAttribute("data-ph"))>=0){var a=o.parentNode.tagName==="A"?o.parentNode:o;a.remove()}});
+function tok(){if(key)return Promise.resolve(key);return new Promise(function(ok,no){function s(u){var e=document.createElement("script");e.src="https://www.gstatic.com/firebasejs/9.22.0/firebase-"+u+"-compat.js";document.head.appendChild(e);return new Promise(function(a,b){e.onload=a;e.onerror=b})}s("app").then(function(){return s("auth")}).then(function(){if(!firebase.apps.length)firebase.initializeApp({apiKey:"AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I",authDomain:"bumpermediaapi.firebaseapp.com",projectId:"bumpermediaapi",appId:"1:497666236805:web:b48513b977523f2138a4ec"});var un=firebase.auth().onAuthStateChanged(function(u){un();if(!u)return no(new Error("Giriş yok"));u.getIdToken().then(ok,no)})}).catch(no)})}
+tok().then(function(t){document.querySelectorAll("img[data-ph]").forEach(function(im){var host=im.parentNode.tagName==="A"?im.parentNode:im,w=document.createElement("span");w.className="phx";w.style.cssText="position:relative;display:"+(im.classList.contains("ibi")?"block":"inline-block");host.parentNode.insertBefore(w,host);w.appendChild(host);var x=document.createElement("button");x.type="button";x.textContent="✕";x.title="Fotoğrafı sil (yönetici)";x.style.cssText="position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(200,0,0,.85);color:#fff;font-size:15px;line-height:28px;cursor:pointer;padding:0;z-index:2";
+x.onclick=function(ev){ev.preventDefault();ev.stopPropagation();if(!confirm("Bu fotoğraf silinsin mi?"))return;x.disabled=true;var u=im.getAttribute("data-ph");fetch("/api/world-archive/kb/team-photo-remove",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({n:N,url:u})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));document.querySelectorAll("img[data-ph]").forEach(function(o){if(o.getAttribute("data-ph")===u){var sp=o.closest("span.phx");sp?sp.remove():o.remove()}});H.push(u);try{localStorage.setItem("bmHidPh",JSON.stringify(H.slice(-300)))}catch(e){}})}).catch(function(e){x.disabled=false;alert("Silinemedi: "+e.message)})};w.appendChild(x)})}).catch(function(){})})()</script></body></html>`;
 }
 
 // TBA'daki robot/takim fotograflari (imgur, cdphotothread, instagram): son 4 sezon, en fazla 16 foto, 3 sn sinir
@@ -169,8 +175,8 @@ module.exports = async function handler(req, res) {
     try { w = await WK.wikiFor(t, { generate: !limited(ip, 20) }); } catch (e) { w = await WK.wikiFor(t, { generate: false }).catch(() => null); }
     res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
     const KB = require("./_kb");
-    const [L, hist, tbaPhotos] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null), tbaPhotosFor(t).catch(() => [])]);
-    return res.status(200).send(page(t, w, { L, hist, tbaPhotos }));
+    const [L, hist, tbaPhotos, rm] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null), tbaPhotosFor(t).catch(() => []), KB.teamPhotosRemoved().catch(() => ({}))]);
+    return res.status(200).send(page(t, w, { L, hist, tbaPhotos, hidden: rm[n] || [] }));
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");

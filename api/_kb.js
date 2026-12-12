@@ -1146,6 +1146,21 @@ async function editItem(key, patch, opts) {
   return { ok: true, key: dest + "/" + id, page: "/kaynaklar/" + dest + "/" + encodeURIComponent(id), item: out };
 }
 
+// Takim sayfasi fotograflari (arsiv + TBA): yonetici gizler; liste R2'de
+const TPR_KEY = "kb/team-photos-removed.json"; let TPR = null, TPR_AT = 0;
+async function teamPhotosRemoved() {
+  if (TPR && Date.now() - TPR_AT < 60e3) return TPR;
+  TPR = (await S.getJson(TPR_KEY).catch(() => null)) || {}; TPR_AT = Date.now(); return TPR;
+}
+async function removeTeamPhoto(n, url, by) {
+  n = parseInt(n, 10); url = String(url || "");
+  if (!(n > 0 && n < 100000) || !/^(https:\/\/|\/)/.test(url) || url.length > 2000) throw Object.assign(new Error("Geçersiz istek"), { code: 400 });
+  const m = (await S.getJson(TPR_KEY).catch(() => null)) || {};
+  m[n] = [...new Set([...(m[n] || []), url])].slice(-200);
+  await S.putJson(TPR_KEY, m); TPR = m; TPR_AT = Date.now();
+  return { ok: true, hidden: m[n].length, by: String(by || "").slice(0, 40) };
+}
+
 // Yonetici: bir fotografi kayittan kaldirir (tekrar eklenmesin diye photosRemoved'a yazilir)
 async function removePhoto(key, url, by) {
   const [cat, id] = String(key || "").split("/");
@@ -1323,9 +1338,10 @@ ${it.links ? `<details class="sec"><summary><h2>Bağlantılar</h2></summary><ul>
 ${it.contact ? `<details class="sec" id="iletisim"><summary><h2>İletişim</h2></summary><table class="rt">${contactRows(it.contact).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table><p class="mu">Kurumun kendi sitesinden alındı.</p></details>` : ""}
 ${raw}
 <script>(function(){var K="${cat}/${esc(it.id)}",ls=function(k){try{return localStorage.getItem(k)}catch(e){return null}};var key=ls("bmArchiveKey");if(!key&&ls("bmAdmin")!=="1")return;
+var H=[];try{H=JSON.parse(localStorage.getItem("bmHidPh")||"[]")}catch(e){}document.querySelectorAll("img[data-ph]").forEach(function(o){if(H.indexOf(o.getAttribute("data-ph"))>=0){var a=o.parentNode.tagName==="A"?o.parentNode:o;a.remove()}});
 function tok(){if(key)return Promise.resolve(key);return new Promise(function(ok,no){function s(u){var e=document.createElement("script");e.src="https://www.gstatic.com/firebasejs/9.22.0/firebase-"+u+"-compat.js";document.head.appendChild(e);return new Promise(function(a,b){e.onload=a;e.onerror=b})}s("app").then(function(){return s("auth")}).then(function(){if(!firebase.apps.length)firebase.initializeApp({apiKey:"AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I",authDomain:"bumpermediaapi.firebaseapp.com",projectId:"bumpermediaapi",appId:"1:497666236805:web:b48513b977523f2138a4ec"});var un=firebase.auth().onAuthStateChanged(function(u){un();if(!u)return no(new Error("Giriş yok"));u.getIdToken().then(ok,no)})}).catch(no)})}
 tok().then(function(t){document.querySelectorAll("img[data-ph]").forEach(function(im){var w=document.createElement("span");w.style.cssText="position:relative;display:"+(im.closest(".info")?"block":"inline-block");im.parentNode.insertBefore(w,im);w.appendChild(im);var x=document.createElement("button");x.type="button";x.textContent="\u2715";x.title="Fotoğrafı sil (yönetici)";x.style.cssText="position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(200,0,0,.85);color:#fff;font-size:15px;line-height:28px;cursor:pointer;padding:0;z-index:2";
-x.onclick=function(){if(!confirm("Bu fotoğraf silinsin mi?"))return;x.disabled=true;fetch("/api/world-archive/kb/photo-remove",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({key:K,url:im.getAttribute("data-ph")})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));document.querySelectorAll("img[data-ph]").forEach(function(o){if(o.getAttribute("data-ph")===im.getAttribute("data-ph"))o.parentNode.remove()})})}).catch(function(e){x.disabled=false;alert("Silinemedi: "+e.message)})};w.appendChild(x)})}).catch(function(){})})()</script>
+x.onclick=function(){if(!confirm("Bu fotoğraf silinsin mi?"))return;x.disabled=true;fetch("/api/world-archive/kb/photo-remove",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({key:K,url:im.getAttribute("data-ph")})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));document.querySelectorAll("img[data-ph]").forEach(function(o){if(o.getAttribute("data-ph")===im.getAttribute("data-ph"))o.parentNode.remove()});H.push(im.getAttribute("data-ph"));try{localStorage.setItem("bmHidPh",JSON.stringify(H.slice(-300)))}catch(e){}})}).catch(function(e){x.disabled=false;alert("Silinemedi: "+e.message)})};w.appendChild(x)})}).catch(function(){})})()</script>
 <script>(function(){function o(){var h=location.hash.slice(1),e=h&&document.getElementById(h);if(e&&e.tagName==="DETAILS"){for(var p=e;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;e.scrollIntoView()}}addEventListener("hashchange",o);o();if(matchMedia("(min-width:900px)").matches)document.querySelectorAll("details.sec:not(.raw)").forEach(function(d){d.open=true})})()</script>
 ${kaynakca(it)}
 <p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}${it.aiAt ? " · Başlıklar ve özet yapay zekâ ile düzenlendi (" + esc(String(it.aiAt).slice(0, 10)) + "); kaynaklara göre doğrula." : ""}</p>`);
@@ -1380,4 +1396,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { removePhoto, newsParse, addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { removeTeamPhoto, teamPhotosRemoved, removePhoto, newsParse, addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
