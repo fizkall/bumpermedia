@@ -18,11 +18,10 @@ function cacheSet(k, v, ttl, etag) {
   CACHE.set(k, { v, exp: Date.now() + ttl, etag: etag || null });
 }
 
-async function tba(path, ttl) {
-  const key = process.env.TBA_AUTH_KEY;
-  if (!key) throw new SourceError("TBA_AUTH_KEY ortam değişkeni tanımlı değil", "not_configured");
-  const hit = cacheGet(path);
-  if (hit) return hit.v;
+const RZ = require("./_resilient");
+const TRANSIENT = /^(unreachable|rate_limited|http_5\d\d)$/;
+
+async function tbaOnce(path, ttl, key) {
   const stale = CACHE.get(path);
   const headers = { "X-TBA-Auth-Key": key, Accept: "application/json", "User-Agent": "BumperMedia-MCP/1.0 (+https://bumpermedia.online)" };
   if (stale && stale.etag) headers["If-None-Match"] = stale.etag;
@@ -32,7 +31,7 @@ async function tba(path, ttl) {
   try {
     r = await fetch(BASE + path, { headers, signal: ctl.signal });
   } catch (e) {
-    throw new SourceError(e.name === "AbortError" ? "TBA zaman aşımı" : "TBA'ya ulaşılamadı", "unreachable");
+    throw new SourceError(e.name === "AbortError" ? "TBA zaman aşımı" : "TBA'ya ulaşılamadı", e.name === "AbortError" ? "timeout" : "unreachable");
   } finally { clearTimeout(to); }
   if (r.status === 304 && stale) { cacheSet(path, stale.v, ttl || 300000, stale.etag); return stale.v; }
   if (r.status === 404) { cacheSet(path, null, 300000); return null; }
@@ -41,7 +40,28 @@ async function tba(path, ttl) {
   if (!r.ok) throw new SourceError("TBA HTTP " + r.status, "http_" + r.status);
   const v = await r.json();
   cacheSet(path, v, ttl || 300000, r.headers.get("etag"));
+  RZ.save("tba", path, v);
   return v;
+}
+
+// Kaynak coktugunde: bir kez yeniden dene, sonra bellekteki ya da R2'deki son kopyayi dondur.
+async function tba(path, ttl) {
+  const hit = cacheGet(path);
+  if (hit) return hit.v;
+  const key = process.env.TBA_AUTH_KEY;
+  let err;
+  if (key) {
+    try { return await tbaOnce(path, ttl, key); } catch (e) { err = e; }
+    if (TRANSIENT.test(err.code || "")) {
+      await RZ.sleep(err.code === "rate_limited" ? 1200 : 400);
+      try { return await tbaOnce(path, ttl, key); } catch (e) { err = e; }
+    }
+  } else err = new SourceError("TBA_AUTH_KEY ortam değişkeni tanımlı değil", "not_configured");
+  const mem = CACHE.get(path);
+  if (mem && mem.v != null) return RZ.markStale(mem.v, mem.exp - (ttl || 300000));
+  const disk = await RZ.load("tba", path);
+  if (disk) { cacheSet(path, disk, 120000); return disk; }
+  throw err;
 }
 
 async function currentSeason() {
@@ -167,4 +187,4 @@ const r2 = (x) => (typeof x === "number" ? Math.round(x * 100) / 100 : null);
 // TBA gelistirici kurallari: "Powered by The Blue Alliance" + thebluealliance.com linki
 const ATTRIBUTION = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" };
 
-module.exports = { ATTRIBUTION, tba, currentSeason, social, media, team, eventBasic, teamStatus, matchSummary, stripHtml, num, r2, SourceError };
+module.exports = { ATTRIBUTION, tba, staleAt: RZ.staleAt, currentSeason, social, media, team, eventBasic, teamStatus, matchSummary, stripHtml, num, r2, SourceError };

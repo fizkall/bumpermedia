@@ -10,7 +10,8 @@ const O = require("./_osint");
 class ToolError extends Error {}
 
 const settle = (p) => Promise.resolve().then(() => p).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: e && e.message ? e.message : String(e) }));
-const srcState = (r, empty) => (!r ? "skipped" : r.ok ? (r.v == null || (Array.isArray(r.v) && !r.v.length) ? (empty || "no_data") : "ok") : "error: " + r.e);
+const staleNote = (v) => { const at = T.staleAt(v); return at ? "ok (cached copy from " + new Date(at).toISOString().slice(0, 16).replace("T", " ") + " UTC; live source unavailable)" : "ok"; };
+const srcState = (r, empty) => (!r ? "skipped" : r.ok ? (r.v == null || (Array.isArray(r.v) && !r.v.length) ? (empty || "no_data") : staleNote(r.v)) : "error: " + r.e);
 const val = (r, d = null) => (r && r.ok && r.v != null ? r.v : d);
 
 // Kaynak atfi: TBA gelistirici kurallari "Powered by The Blue Alliance" + link istiyor.
@@ -23,14 +24,16 @@ function attribution(tba, sb, bumper) {
 }
 
 function teamNum(x) {
-  const n = Number(String(x == null ? "" : x).replace(/^frc/i, "").trim());
+  const m = /(\d{1,5})/.exec(String(x == null ? "" : x));
+  const n = m ? Number(m[1]) : NaN;
   if (!Number.isInteger(n) || n < 1 || n > 99999) throw new ToolError("Geçersiz takım numarası: " + x);
   return n;
 }
 async function seasonOf(y) {
   if (y == null || y === "") return T.currentSeason();
-  const n = Number(y);
-  if (!Number.isInteger(n) || n < 1992 || n > 2100) throw new ToolError("Geçersiz yıl: " + y);
+  const m = /(\d{4})/.exec(String(y));
+  const n = m ? Number(m[1]) : NaN;
+  if (!Number.isInteger(n) || n < 1992 || n > 2100) return T.currentSeason();
   return n;
 }
 
@@ -936,7 +939,92 @@ const TOOLS = [
     annotations: Object.assign({ title: "FRC control system hardware" }, RO),
     run: () => X(() => require("./_extra").hardware()),
   },
+  {
+    name: "ask_frc",
+    title: "Ask anything about FRC (universal search)",
+    description: "Universal fallback: searches ALL Bumper Media data at once for any FRC question or keyword (team numbers, team names, cities, countries, seasons/years, events, rules, parts, grants, news, community OSINT). Use when no specific tool fits or a specific tool returned nothing. Detects team numbers and years in the text and adds the team record and season page automatically.",
+    inputSchema: { type: "object", properties: { q: { type: "string", maxLength: 500, description: "Free text question or keywords" }, limit: { type: "integer", minimum: 1, maximum: 50, default: 10 } }, additionalProperties: false },
+    annotations: Object.assign({ title: "Ask FRC" }, RO),
+    run: (a) => askFrc(a.q, a.limit),
+  },
+  {
+    name: "tba_api",
+    title: "The Blue Alliance API (any read path)",
+    description: "Reads ANY The Blue Alliance API v3 GET path and returns the raw JSON, for data no other tool covers. Examples: /team/frc254/robots, /event/2025txhou/insights, /team/frc1678/events/2024/statuses, /district/2025fit/rankings, /match/2024cmptx_f1m1, /events/2026/simple, /team/frc254/media/2025. Keys look like frc254, 2025txhou. Falls back to the last cached copy if TBA is down.",
+    inputSchema: { type: "object", properties: { path: { type: "string", maxLength: 200, description: "TBA v3 path starting with /" } }, required: ["path"], additionalProperties: false },
+    annotations: Object.assign({ title: "TBA raw" }, RO),
+    run: async (a) => { const p = apiPath(a.path, true); const v = await T.tba(p, 300000); return { path: p, data: v, found: v != null, source_state: v == null ? "not_found" : staleNote(v), attribution: attribution(true, false, false) }; },
+  },
+  {
+    name: "statbotics_api",
+    title: "Statbotics API (any read path)",
+    description: "Reads ANY Statbotics API v3 GET path and returns the raw JSON (EPA data). Examples: /team/254, /team_year/254/2025, /team_events?team=254&year=2025, /event/2025txhou, /team_matches?team=254&year=2025, /teams?country=Turkey&limit=100, /year/2025. Falls back to the last cached copy if Statbotics is down.",
+    inputSchema: { type: "object", properties: { path: { type: "string", maxLength: 300, description: "Statbotics v3 path starting with /, query string allowed" } }, required: ["path"], additionalProperties: false },
+    annotations: Object.assign({ title: "Statbotics raw" }, RO),
+    run: async (a) => { const p = apiPath(a.path, false); const v = await SB.sb(p, 600000); return { path: p, data: v, found: v != null, source_state: v == null ? "not_found" : staleNote(v), attribution: attribution(false, true, false) }; },
+  },
+  {
+    name: "bumper_api",
+    title: "Bumper Media open API (any path)",
+    description: "Calls ANY Bumper Media open API path (/api/world/...) and returns its JSON. Paths: teams?q=&country=&city=&limit=, team/{n}, team/{n}/events, team/{n}/photos, team/{n}/wiki, team/{n}/wayback, team/{n}/detail?include=coverage,site,wiki,wayback,tba, stats?group_by=country, countries, status, export?view=simple, kb, kb/search?q=, kb/{category}/{id}, kb/season/{year}, kb/news, kb/news-stats, kb/hardware, kb/game-archive/{year}, kb/event/{event_key}. Query parameters can be in the path or in query.",
+    inputSchema: { type: "object", properties: { path: { type: "string", maxLength: 300 }, query: { type: "object", description: "Extra query parameters as key/value strings" } }, required: ["path"], additionalProperties: false },
+    annotations: Object.assign({ title: "Bumper Media API" }, RO),
+    run: (a) => bumperApi(a.path, a.query),
+  },
 ];
+
+function apiPath(p, isTba) {
+  let s = String(p || "").trim().replace(/^https?:\/\/[^/]+/i, "").replace(/^\/?api\/v3/i, "");
+  if (!s.startsWith("/")) s = "/" + s;
+  if (!/^\/[A-Za-z0-9_\-\/.?=&,%]*$/.test(s) || s.includes("..")) throw new ToolError("Geçersiz yol: " + p);
+  if (isTba) s = s.replace(/\/team\/(\d{1,5})(?=\/|$)/i, "/team/frc$1").replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return s;
+}
+
+async function bumperApi(path, extra) {
+  const RZ = require("./_resilient");
+  let raw = String(path || "").trim().replace(/^https?:\/\/[^/]+/i, "").replace(/^\/?api\/(v1\/)?world\/?/i, "");
+  const qi = raw.indexOf("?");
+  const q = {};
+  if (qi >= 0) { for (const [k, v] of new URLSearchParams(raw.slice(qi + 1))) q[k] = v; raw = raw.slice(0, qi); }
+  for (const [k, v] of Object.entries(extra && typeof extra === "object" ? extra : {})) if (v != null) q[k] = Array.isArray(v) ? v.join(",") : String(v);
+  const parts = RZ.normPath(raw).split("/").filter(Boolean);
+  const [code, body] = await require("./world").route(parts, q, { maxLimit: 500, canGenerate: false });
+  if (body && body.__csv != null) return { path: parts.join("/"), status: code, csv: String(body.__csv).slice(0, 200000) };
+  if (code === 404) return Object.assign({ path: parts.join("/"), status: 404, note: "Bu yol bulunamadı; ilgili sonuçlar aşağıda." }, await askFrc(parts.join(" ") + " " + Object.values(q).join(" "), 8));
+  return { path: parts.join("/"), status: code, data: body };
+}
+
+// Her seyi ara: KB, dunya arsivi, haberler, OSINT; metindeki takim numarasi ve yili otomatik ekler
+async function askFrc(text, limit) {
+  const q = String(text || "").trim().slice(0, 500);
+  const lim = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
+  const WR = require("./world");
+  const X2 = require("./_extra");
+  const KB = require("./_kb");
+  if (!q) {
+    const [st, kb] = await Promise.all([settle(WR.route(["status"], {}, {})), settle(KB.stats())]);
+    return { query: "", note: "Boş sorgu: veri kapsamı özeti. Takım numarası, takım adı, şehir, ülke, yıl, etkinlik, kural, parça veya haber konusu yazın.", world_archive: st.ok ? st.v[1] : null, resources: val(kb), tools_hint: "get_team_full_profile, get_event_analytics, search_world_teams, search_frc_resources, get_frc_season, get_frc_news, tba_api, statbotics_api, bumper_api" };
+  }
+  const nums = [...new Set((q.match(/\b(?:frc)?(\d{1,5})\b/gi) || []).map((x) => Number(x.replace(/\D/g, ""))).filter((n) => n >= 1 && n <= 99999 && !(n >= 1992 && n <= 2100 && /\b(19|20)\d\d\b/.test(q) && String(n).length === 4 && /sezon|season|yıl|year|oyun|game|kickoff/i.test(q))))].slice(0, 3);
+  const yrs = [...new Set((q.match(/\b(19[9]\d|20\d\d)\b/g) || []).map(Number))].slice(0, 2);
+  const words = q.replace(/\b(?:frc)?\d{1,5}\b/gi, " ").replace(/\s+/g, " ").trim();
+  const sq = words || q;
+  const jobs = {
+    resources: settle(KB.search({ q: sq, limit: lim })),
+    teams: settle(WR.route(["teams"], { q: sq, limit: String(lim) }, { maxLimit: 50 }).then((r) => (r[0] === 200 ? r[1] : null))),
+    news: settle(X2.news({ q: sq, limit: Math.min(lim, 20) })),
+    community: settle(B.searchOsint(sq, Math.min(lim, 10))),
+  };
+  nums.forEach((n) => { jobs["team_" + n] = settle(WR.route(["team", String(n)], {}, { canGenerate: false }).then((r) => (r[0] === 200 ? r[1] : null))); });
+  yrs.forEach((y) => { jobs["season_" + y] = settle(X2.season(y)); });
+  const keys = Object.keys(jobs);
+  const res = await Promise.all(keys.map((k) => Promise.race([jobs[k], new Promise((r) => setTimeout(() => r({ ok: false, e: "zaman aşımı" }), 9000))])));
+  const out = { query: q, detected: { team_numbers: nums, years: yrs }, results: {}, sources: {} };
+  keys.forEach((k, i) => { out.results[k] = val(res[i]); out.sources[k] = srcState(res[i]); });
+  out.hint = "Daha ayrıntı için: get_team_full_profile (takım), get_event_analytics (etkinlik), tba_api / statbotics_api (ham veri).";
+  return out;
+}
 
 // _extra / _kb hatalarini kullaniciya okunur hataya cevir
 async function X(f) { try { return await f(); } catch (e) { if (e && e.code && e.code < 500) throw new ToolError(String(e.message || e)); throw e; } }
@@ -953,4 +1041,4 @@ const USER_TOOLS = [
   },
 ];
 
-module.exports = { TOOLS, USER_TOOLS, ToolError };
+module.exports = { TOOLS, USER_TOOLS, ToolError, askFrc };

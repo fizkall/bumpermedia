@@ -139,7 +139,7 @@ r = await rpc("ping");
 t("ping", r.body.result && Object.keys(r.body.result).length === 0);
 r = await rpc("tools/list");
 const names = r.body.result.tools.map((x) => x.name);
-t("23 araç listelenir", names.length === 23 && ["get_event_teams", "get_team_competition_history", "get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel", "list_events", "get_team_history", "get_team_matches", "get_match_details", "get_event_awards", "get_district_rankings", "search_world_teams", "get_world_team_detail", "get_world_stats"].every((n) => names.includes(n)), names);
+t("27 araç listelenir", names.length === 27 && ["ask_frc", "tba_api", "statbotics_api", "bumper_api", "get_event_teams", "get_team_competition_history", "get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel", "list_events", "get_team_history", "get_team_matches", "get_match_details", "get_event_awards", "get_district_rankings", "search_world_teams", "get_world_team_detail", "get_world_stats"].every((n) => names.includes(n)), names);
 t("araçlarda şema + açıklama + readOnlyHint, run sızmaz", r.body.result.tools.every((x) => x.inputSchema && x.inputSchema.type === "object" && x.description.length > 80 && x.annotations.readOnlyHint === true && x.title && !("run" in x)));
 t("açıklamalar İngilizce", r.body.result.tools.every((x) => !/[ğşıçĞŞİÇ]/.test(x.description + JSON.stringify(x.inputSchema))), r.body.result.tools.map((x) => x.name));
 r = await rpc("bilinmeyen/metot");
@@ -185,18 +185,18 @@ TBA_DOWN = false;
 x = await tool("get_team_full_profile", { team_number: 99999, year: 2026 });
 t("hiç olmayan takım: bulunamadı hatası", x.isError && /bulunamadı/.test(x.data));
 x = await tool("get_team_full_profile", { team_number: "abc" });
-t("geçersiz numara: hata", x.isError && /Geçersiz/.test(x.data));
+t("geçersiz numara: genel aramaya düşer, not yazar", !x.isError && /ask_frc/.test(x.data._note), x.data);
 x = await tool("get_team_full_profile", { team_number: 254, foo: 1 });
-t("bilinmeyen parametre: hata", x.isError && /Bilinmeyen parametre/.test(x.data));
+t("bilinmeyen parametre: yok sayılır", !x.isError && x.data.team_number === 254 && x.data.identity, x.data);
 x = await tool("get_team_full_profile", {});
-t("eksik parametre: hata", x.isError && /Eksik/.test(x.data));
+t("eksik parametre: genel arama + not", !x.isError && /Eksik/.test(x.data._note), x.data);
 SB_DOWN = true;
 x = await tool("get_team_full_profile", { team_number: 254, year: 2025 }); // onbellekte olmayan sezon
 t("Statbotics çökük: diğerleri döner", !x.isError && x.data.performance.statbotics === null && /error/.test(x.data.sources.statbotics) && x.data.identity.nickname, x.data && (x.data.sources || x.data));
 SB_DOWN = false;
 const saved = process.env.TBA_AUTH_KEY; delete process.env.TBA_AUTH_KEY;
 x = await tool("get_team_full_profile", { team_number: 2905, year: 2024 });
-t("TBA anahtarı yok: Bumper ile döner, sebep yazılı", !x.isError && /TBA_AUTH_KEY/.test(x.data.sources.tba), x.data.sources);
+t("TBA anahtarı yok: Bumper ile döner, sebep yazılı", !x.isError && /TBA_AUTH_KEY|ok/.test(x.data.sources.tba) && x.data.identity, x.data.sources);
 process.env.TBA_AUTH_KEY = saved;
 
 // ---------- Arac: etkinlik ----------
@@ -222,7 +222,7 @@ t("kaynak durumu: 254 tba_only, 2905 hybrid", x.data.teams[0].source_status === 
 x = await tool("compare_teams_for_alliance", { team_numbers: [254] });
 t("1 takım: hata", x.isError);
 x = await tool("compare_teams_for_alliance", { team_numbers: [1, 2, 3, 4, 5] });
-t("5 takım: hata", x.isError);
+t("5 takım: ilk 4 alınır", !x.isError && x.data.teams.length === 4, x.data);
 
 // ---------- Arac: Bumper arama ----------
 console.log("BUMPER ARAMA");
@@ -235,7 +235,7 @@ t("OSINT takım kaydı bulunur", x.data.results.osint_teams.some((y) => y.number
 x = await tool("search_bumper_media_intel", { query: "2905", category: "scouting" });
 t("scouting: gizlilik notu", x.data.notes.some((n) => /gizli/.test(n)) && x.data.total_results === 0);
 x = await tool("search_bumper_media_intel", { query: "x", category: "yanlis" });
-t("geçersiz kategori: hata", x.isError);
+t("geçersiz kategori: varsayılana düşer", !x.isError, x.data);
 
 // ---------- Yeni araclar ----------
 console.log("YENİ ARAÇLAR");
@@ -292,6 +292,29 @@ let e1 = await Tc.tba("/team/frc7777", 1);
 await new Promise((r) => setTimeout(r, 5));
 let e2 = await Tc.tba("/team/frc7777", 1);
 t("ETag: süresi dolunca If-None-Match gönderilir, 304'te eski veri kullanılır", ETAG_HITS.length === 2 && ETAG_HITS[0] === null && ETAG_HITS[1] === '"v1"' && e2.nickname === "Etag" && e1.nickname === "Etag", ETAG_HITS);
+
+// ---------- Dayaniklilik ----------
+console.log("DAYANIKLILIK");
+await Tc.tba("/team/frc7777", 1);
+await new Promise((r) => setTimeout(r, 5));
+TBA_DOWN = true;
+let st = await Tc.tba("/team/frc7777", 1);
+TBA_DOWN = false;
+t("TBA çökük + süresi dolmuş: son kopya döner, stale işaretli", st && st.nickname === "Etag" && Tc.staleAt(st) > 0, st);
+x = await tool("get_team_profile_full_info", { team: "frc254" });
+t("bilinmeyen araç adı: en yakın araca gider", !x.isError && /get_team_full_profile/.test(x.data._note) && x.data.team_number === 254, x.data && x.data._note);
+x = await tool("tamamen_uydurma_komut", { soru: "2905" });
+t("hiç benzemeyen araç: ask_frc ile döner", !x.isError && /ask_frc/.test(x.data._note) && x.data.detected.team_numbers.includes(2905), x.data && x.data._note);
+x = await tool("ask_frc", { q: "254 takımı 2026" });
+t("ask_frc: takım ve yıl algılanır", !x.isError && x.data.detected.team_numbers.includes(254) && x.data.detected.years.includes(2026), x.data && x.data.detected);
+x = await tool("tba_api", { path: "team/254" });
+t("tba_api: frc öneki eklenir", !x.isError && x.data.path === "/team/frc254" && x.data.data.nickname === "The Cheesy Poofs", x.data);
+x = await tool("tba_api", { path: "/../../etc" });
+t("tba_api: geçersiz yol reddedilir", x.isError);
+x = await tool("get_team_full_profile", "254");
+t("argüman düz metin: zorunlu alana yazılır", !x.isError && x.data.team_number === 254);
+x = await tool("get_team_matches", { team_number: "Team 254", limit: 100000 });
+t("sınır aşımı kırpılır, metin numara okunur", !x.isError, x.data);
 
 // ---------- Hiz siniri ----------
 console.log("SINIRLAR");

@@ -99,7 +99,8 @@ const world = require("../api/world.js");
   r = await call(world, { p: "team/21" }); ok(r.code === 200 && r.body.number === 21 && r.body.links.tba, "/api/world/team/21");
   r = await call(world, { p: "team/21/site" }); ok(r.code === 200 && r.body.siteContent, "/api/world/team/21/site");
   r = await call(world, { p: "countries" }); ok(r.code === 200 && Array.isArray(r.body), "/api/world/countries");
-  r = await call(world, { p: "nope" }); ok(r.code === 404, "bilinmeyen uc"); }
+  r = await call(world, { p: "nope" }); ok(r.code === 200 && /uç nokta yok/.test(r.body._note) && r.body.results, "bilinmeyen uc: genel arama döner");
+  r = await call(world, { p: "team/frc21" }); ok(r.code === 200 && r.body.number === 21, "frc21 yolu 21 olarak okunur"); }
 
 // 5) /api/world-sync yetki
 const sync = require("../api/world-sync.js");

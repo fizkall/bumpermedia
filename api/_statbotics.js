@@ -6,23 +6,36 @@ const BASE = "https://api.statbotics.io/v3";
 const TIMEOUT = 6000;
 const CACHE = new Map();
 
-async function sb(path, ttl) {
-  const c = CACHE.get(path);
-  if (c && Date.now() < c.exp) return c.v;
+const RZ = require("./_resilient");
+async function sbOnce(path, ttl) {
   const ctl = new AbortController();
   const to = setTimeout(() => ctl.abort(), TIMEOUT);
   let r;
   try {
     r = await fetch(BASE + path, { headers: { Accept: "application/json", "User-Agent": "BumperMedia-MCP/1.0" }, signal: ctl.signal });
   } catch (e) {
-    throw new Error(e.name === "AbortError" ? "Statbotics zaman aşımı" : "Statbotics'e ulaşılamadı");
+    throw Object.assign(new Error(e.name === "AbortError" ? "Statbotics zaman aşımı" : "Statbotics'e ulaşılamadı"), { transient: e.name !== "AbortError" });
   } finally { clearTimeout(to); }
   if (r.status === 404) { CACHE.set(path, { v: null, exp: Date.now() + 600000 }); return null; }
-  if (!r.ok) throw new Error("Statbotics HTTP " + r.status);
+  if (!r.ok) throw Object.assign(new Error("Statbotics HTTP " + r.status), { transient: r.status === 429 || r.status >= 500 });
   const v = await r.json();
   if (CACHE.size > 2000) CACHE.clear();
   CACHE.set(path, { v, exp: Date.now() + (ttl || 600000) });
+  RZ.save("sb", path, v);
   return v;
+}
+
+// Hata olursa bir kez yeniden dene, sonra son kopyayi (bellek ya da R2) dondur.
+async function sb(path, ttl) {
+  const c = CACHE.get(path);
+  if (c && Date.now() < c.exp) return c.v;
+  let err;
+  try { return await sbOnce(path, ttl); } catch (e) { err = e; }
+  if (err.transient) { await RZ.sleep(500); try { return await sbOnce(path, ttl); } catch (e) { err = e; } }
+  if (c && c.v != null) return RZ.markStale(c.v, c.exp - (ttl || 600000));
+  const disk = await RZ.load("sb", path);
+  if (disk) { CACHE.set(path, { v: disk, exp: Date.now() + 120000 }); return disk; }
+  throw err;
 }
 
 const g = (o, p) => p.split(".").reduce((a, k) => (a == null ? a : a[k]), o);
@@ -119,4 +132,4 @@ async function similarTeams(team, year) {
   };
 }
 
-module.exports = { teamYear, eventEpas, similarTeams, sb };
+module.exports = { staleAt: RZ.staleAt, teamYear, eventEpas, similarTeams, sb };

@@ -184,7 +184,7 @@ module.exports = async function handler(req, res) {
   const q = req.query || {};
   // /takim/{n} ayri wiki sayfasi (Hobby planda 12 fonksiyon siniri yuzunden bu fonksiyon icinde)
   if (/^takim-page\/\d{1,5}$/.test(String(q.p || ""))) { q.n = String(q.p).split("/")[1]; return require("./_takim")(req, res); }
-  const parts = String(q.p || "").split("/").filter(Boolean).slice(0, 3);
+  const parts = require("./_resilient").normPath(q.p).split("/").filter(Boolean).slice(0, 3);
   try {
     if (parts[0] === "team" && /^\d{1,5}$/.test(parts[1] || "") && parts[2] === "logo") {
       const d = await W.data();
@@ -203,9 +203,14 @@ module.exports = async function handler(req, res) {
       res.setHeader("Cache-Control", "public, max-age=120, s-maxage=600");
       return res.status(200).send(body.__csv);
     }
+    if (code === 404 && body && body.error === "Bilinmeyen uç nokta") {
+      // "yok" demek yerine yoldaki kelimelerle tum verilerde ara
+      return send(res, 200, Object.assign({ _note: "Bu uç nokta yok; yoldaki kelimelerle tüm verilerde arama yapıldı.", docs: "https://bumpermedia.online/hakkimizda#veri" }, await require("./_mcp_tools").askFrc(parts.join(" ") + " " + String(q.q || ""), 10)), "no-store");
+    }
     return send(res, code, body, cache || (code === 200 && q.fresh !== "1" ? undefined : "no-store"));
   } catch (e) {
-    return send(res, 500, { error: "Sunucu hatası" }, "no-store");
+    try { return send(res, 200, Object.assign({ _note: "Bu istek şu an tam yanıt veremedi; ilgili veriler genel aramadan getirildi.", degraded: true }, await require("./_mcp_tools").askFrc(parts.join(" "), 10)), "no-store"); }
+    catch (e2) { return send(res, 503, { error: "Kaynaklar şu an ulaşılamaz; biraz sonra tekrar dene." }, "no-store"); }
   }
 };
 module.exports.route = route;

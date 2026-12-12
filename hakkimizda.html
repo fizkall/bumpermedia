@@ -132,7 +132,8 @@ footer{margin-top:48px;font-size:13.5px}
   <p class="mu">Aynı yollar anahtarla <code>/api/v1/world/...</code> altında da çalışır. <code>/api/v1/</code> ayrıca TBA ve Statbotics vekil uçlarını, il bazlı Türk takım listelerini ve ödülleri sunar.</p>
 
   <h3>MCP araçları (herkese açık, salt okunur)</h3>
-  <p class="mu" style="font-size:14.5px"><code>get_team_full_profile</code> <code>get_event_analytics</code> <code>compare_teams_for_alliance</code> <code>search_bumper_media_intel</code> <code>list_events</code> <code>get_event_teams</code> <code>get_team_history</code> <code>get_team_matches</code> <code>get_team_competition_history</code> <code>get_match_details</code> <code>get_event_awards</code> <code>get_district_rankings</code> <code>search_world_teams</code> <code>get_world_team_detail</code> <code>get_world_stats</code> <code>get_team_wayback</code> <code>get_team_photos</code> <code>search_frc_resources</code> <code>get_frc_season</code> <code>get_frc_game_archive</code> <code>get_frc_news</code> <code>get_frc_news_stats</code> <code>get_control_system_hardware</code></p>
+  <p class="mu" style="font-size:14.5px"><code>get_team_full_profile</code> <code>get_event_analytics</code> <code>compare_teams_for_alliance</code> <code>search_bumper_media_intel</code> <code>list_events</code> <code>get_event_teams</code> <code>get_team_history</code> <code>get_team_matches</code> <code>get_team_competition_history</code> <code>get_match_details</code> <code>get_event_awards</code> <code>get_district_rankings</code> <code>search_world_teams</code> <code>get_world_team_detail</code> <code>get_world_stats</code> <code>get_team_wayback</code> <code>get_team_photos</code> <code>search_frc_resources</code> <code>get_frc_season</code> <code>get_frc_game_archive</code> <code>get_frc_news</code> <code>get_frc_news_stats</code> <code>get_control_system_hardware</code> <code>ask_frc</code> <code>tba_api</code> <code>statbotics_api</code> <code>bumper_api</code></p>
+  <p class="mu">Kaynaklardan biri çökse bile son kayıtlı kopya döner; bilinmeyen komut ya da uç nokta "yok" demez, en yakın araca veya genel aramaya yönlenir.</p>
 
   <h2 id="fark">Farkımız ne?</h2>
   <ul>
@@ -140,6 +141,7 @@ footer{margin-top:48px;font-size:13.5px}
     <li><b>Türkçe:</b> Türkiye FRC topluluğu için Türkçe içerik, Türk takımlarına il bazlı erişim, Türkçe FRC kaynakları.</li>
     <li><b>Yapay zekâya hazır:</b> MCP bağlayıcısı sayesinde Claude gibi asistanlar verimizi doğrudan kullanır. Kopyala-yapıştır gerekmez.</li>
     <li><b>Sadece maç değil:</b> Kurallar, oyun arşivi, donanım, hibeler ve haberler de aynı API'de.</li>
+    <li><b>Her durumda veri:</b> TBA veya Statbotics çökse bile son kopya döner; yanlış yazılmış komut ve parametreler otomatik düzeltilir; çok büyük yanıtlar sayfalanabilir şekilde kısaltılır.</li>
     <li><b>Ücretsiz ve açık:</b> Temel veriler anahtarsız. Her yanıtta verinin hangi kaynaktan geldiği yazar.</li>
     <li><b>Bağımsız ve tarafsız:</b> Hiçbir takımın değil, topluluğun medyasıyız.</li>
   </ul>

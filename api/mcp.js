@@ -22,9 +22,10 @@ const INSTRUCTIONS =
   "Bumper Media FRC connector. Combines FIRST Robotics Competition team and event data from The Blue Alliance (TBA), Statbotics (EPA) and Bumper Media's own OSINT and community data. " +
   "get_team_full_profile answers questions about a team, get_event_analytics about an event, compare_teams_for_alliance compares teams for alliance selection, and search_bumper_media_intel searches Bumper Media community content and Turkish FRC OSINT. " +
   "For the world archive of every FRC team use search_world_teams (detailed filters: country, rookie years, fields a team has or misses, completeness), get_world_team_detail (one team with selectable parts: coverage, site text, AI wiki, Wayback, live TBA) and get_world_stats (grouped counts and field coverage). " +
-  "Each response has a sources field showing which source answered; if one source is unavailable the others still return.";
+  "Each response has a sources field showing which source answered; if one source is unavailable the others still return, and when TBA or Statbotics is down the last cached copy is returned (marked 'cached copy'). " +
+  "If no tool fits, use ask_frc (searches everything at once) or the raw readers tba_api, statbotics_api and bumper_api, which can read any path. Arguments are forgiving: unknown fields are ignored, 'frc254' or 'Team 254' work as team numbers, and very large results are shortened with a note on how to page.";
 const MAX_BODY = 64 * 1024;
-const MAX_TEXT = 90000;
+const MAX_TEXT = 120000;
 
 // ---------- Hiz siniri (sunucu ornegi basina) ----------
 const hits = new Map();
@@ -65,20 +66,115 @@ async function readBody(req) {
   return JSON.parse(text);
 }
 
-// ---------- Girdi dogrulama (sema ile uyumlu, hafif) ----------
+// ---------- Girdi: esnek (hosgorulu) okuma ----------
+// Bilinmeyen parametre atilir, benzer adlar eslenir (team -> team_number), tipler duzeltilir
+// ("frc254" -> 254, "true" -> true), sinirlar asilirsa kirpilir. Zorunlu alan yoksa MissingArg atilir.
+class MissingArg extends ToolError {}
+const nk = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, "");
+const ALIAS = { team: "teamnumber", teamkey: "teamnumber", number: "teamnumber", num: "teamnumber", takim: "teamnumber", event: "eventkey", etkinlik: "eventkey", match: "matchkey", season: "year", yil: "year", sezon: "year", query: "q", search: "q", text: "q", keyword: "q", soru: "q", question: "q" };
+function propFor(k, P) {
+  const names = Object.keys(P);
+  const n = nk(k);
+  let hit = names.find((x) => x === k) || names.find((x) => nk(x) === n);
+  if (hit) return hit;
+  const al = ALIAS[n];
+  if (al) { hit = names.find((x) => nk(x) === al) || (al === "year" && names.find((x) => nk(x) === "season")) || (al === "teamnumber" && names.find((x) => nk(x) === "teams" || nk(x) === "numbers")); if (hit) return hit; }
+  if (n === "year" && P.season) return "season";
+  return names.find((x) => nk(x).startsWith(n) || (n.length > 3 && n.startsWith(nk(x)))) || null;
+}
+function coerce(v, sc) {
+  if (!sc || v == null) return v;
+  const t = Array.isArray(sc.type) ? sc.type[0] : sc.type;
+  if (t === "integer" || t === "number") {
+    let x = typeof v === "number" ? v : Number((/-?\d+(?:\.\d+)?/.exec(String(v)) || [])[0]);
+    if (!isFinite(x)) return undefined;
+    if (t === "integer") x = Math.round(x);
+    if (sc.minimum != null && x < sc.minimum) x = sc.minimum;
+    if (sc.maximum != null && x > sc.maximum) x = sc.maximum;
+    return x;
+  }
+  if (t === "boolean") return typeof v === "boolean" ? v : /^(1|true|yes|evet|on)$/i.test(String(v).trim());
+  if (t === "array") {
+    let arr = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;\s]+/).filter(Boolean) : [v];
+    arr = arr.map((x) => coerce(x, sc.items)).filter((x) => x !== undefined && x !== "");
+    return sc.maxItems ? arr.slice(0, sc.maxItems) : arr;
+  }
+  if (t === "string") {
+    let x = typeof v === "object" ? JSON.stringify(v) : String(v);
+    if (sc.enum) { const e = sc.enum.find((y) => nk(y) === nk(x)); return e === undefined ? undefined : e; }
+    return sc.maxLength ? x.slice(0, sc.maxLength) : x;
+  }
+  if (t === "object") { if (typeof v === "string") { try { return JSON.parse(v); } catch (e) { return undefined; } } return v; }
+  return v;
+}
 function checkArgs(tool, args) {
-  const s = tool.inputSchema;
-  if (args == null) args = {};
-  if (typeof args !== "object" || Array.isArray(args)) throw new ToolError("arguments bir nesne olmalı");
-  for (const r of s.required || []) if (args[r] === undefined || args[r] === null || args[r] === "") throw new ToolError("Eksik parametre: " + r);
-  for (const k of Object.keys(args)) if (!s.properties[k]) throw new ToolError("Bilinmeyen parametre: " + k);
-  return args;
+  const s = tool.inputSchema || {};
+  const P = s.properties || {};
+  if (typeof args === "string") { try { args = JSON.parse(args); } catch (e) {} }
+  if (args != null && typeof args !== "object") { const r = (s.required || [])[0] || Object.keys(P)[0]; args = r ? { [r]: args } : {}; }
+  if (args == null || typeof args !== "object" || Array.isArray(args)) args = {};
+  const out = {};
+  for (const [k, v] of Object.entries(args)) {
+    const key = propFor(k, P);
+    if (!key || out[key] !== undefined) continue;
+    const c = coerce(v, P[key]);
+    if (c !== undefined && c !== "") out[key] = c;
+  }
+  for (const r of s.required || []) if (out[r] === undefined || out[r] === null || out[r] === "") throw new MissingArg("Eksik parametre: " + r);
+  return out;
+}
+
+// Bilinmeyen arac adi: en yakin araca yonlendir (kelime ortusmesi), yoksa ask_frc
+const words = (x) => String(x || "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !["get", "the", "of", "frc", "a", "an", "by", "for", "list", "fetch", "show"].includes(w));
+function closestTool(name, tools) {
+  const want = words(name);
+  if (!want.length) return null;
+  let best = null, bs = 0;
+  for (const t of tools) {
+    const have = new Set(words(t.name).concat(words(t.title)));
+    let sc = 0;
+    for (const w of want) if (have.has(w)) sc += 2; else if ([...have].some((h) => h.startsWith(w) || w.startsWith(h))) sc += 1;
+    sc = sc / (want.length + 0.5);
+    if (sc > bs) { bs = sc; best = t; }
+  }
+  return bs >= 0.8 ? best : null;
+}
+const argText = (a) => (a && typeof a === "object" ? Object.values(a).map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v))).join(" ") : String(a || ""));
+
+// Buyuk yanitlar: JSON gecerli kalsin diye en buyuk listeler yarilanir, uzun metinler kisaltilir
+function fitJson(obj, max) {
+  let text = JSON.stringify(obj);
+  if (text == null) return "null";
+  if (text.length <= max) return text;
+  let o = JSON.parse(text);
+  const cut = {};
+  for (let i = 0; i < 60 && text.length > max; i++) {
+    let best = null;
+    (function walk(x, path) {
+      if (Array.isArray(x)) {
+        if (x.length > 1) { const l = JSON.stringify(x).length; if (!best || l > best.l) best = { x, l, path }; }
+        x.forEach((y, j) => { if (y && typeof y === "object") walk(y, path + "[" + j + "]"); });
+      } else if (x && typeof x === "object") for (const k of Object.keys(x)) if (x[k] && typeof x[k] === "object") walk(x[k], path ? path + "." + k : k);
+    })(o, "");
+    if (!best) break;
+    const p = best.path || "(kök)";
+    if (cut[p] == null) cut[p] = best.x.length;
+    best.x.splice(Math.max(1, Math.floor(best.x.length / 2)));
+    text = JSON.stringify(o);
+  }
+  if (text.length > max) {
+    (function trim(x) { if (x && typeof x === "object") for (const k of Object.keys(x)) { if (typeof x[k] === "string" && x[k].length > 1500) x[k] = x[k].slice(0, 1500) + "…"; else trim(x[k]); } })(o);
+    text = JSON.stringify(o);
+  }
+  const note = { note: "Yanıt çok büyük olduğu için bazı listeler kısaltıldı. Tamamı için limit/offset ile sayfalayın veya filtre ekleyin.", original_lengths: cut };
+  if (o && typeof o === "object" && !Array.isArray(o)) { o._truncated = note; text = JSON.stringify(o); }
+  else text = JSON.stringify({ data: o, _truncated: note });
+  if (text.length > max) text = text.slice(0, max - 20) + "…(kısaltıldı)";
+  return text;
 }
 
 function toolResult(obj) {
-  let text = JSON.stringify(obj);
-  if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT) + "…(kısaltıldı)";
-  return { content: [{ type: "text", text }], isError: false };
+  return { content: [{ type: "text", text: fitJson(obj, MAX_TEXT) }], isError: false };
 }
 
 // Yalnizca site yoneticisinin oturumunda gorunen yazma araclari
@@ -193,17 +289,37 @@ async function handle(msg, ip, env) {
     case "tools/list":
       return { jsonrpc: "2.0", id: msg.id, result: { tools: tools.map(({ run, ...t }) => t) } };
     case "tools/call": {
-      const tool = tools.find((t) => t.name === p.name);
-      if (!tool) return rpcError(msg.id, -32602, "Bilinmeyen araç: " + String(p.name || ""));
       if (limited("call:" + (env.ctx ? "u:" + env.ctx.uid : ip), 40)) return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "İstek sınırı aşıldı (dakikada 40 araç çağrısı). Biraz sonra tekrar dene." }], isError: true } };
+      const ask = tools.find((t) => t.name === "ask_frc");
+      let tool = tools.find((t) => t.name === p.name);
+      const notes = [];
+      if (!tool) {
+        tool = tools.find((t) => nk(t.name) === nk(p.name)) || closestTool(p.name, tools) || ask;
+        notes.push("'" + String(p.name || "").slice(0, 80) + "' adlı araç yok; '" + tool.name + "' kullanıldı.");
+      }
+      const runTool = async (t, rawArgs) => {
+        let args;
+        try { args = checkArgs(t, rawArgs); }
+        catch (e) {
+          if (!(e instanceof MissingArg) || !ask || t === ask) throw e;
+          notes.push(e.message + "; genel arama (ask_frc) yapıldı.");
+          return ask.run({ q: (p.name || "") + " " + argText(rawArgs), limit: 10 }, env.ctx);
+        }
+        return t.run(args, env.ctx);
+      };
+      const wrap = (out) => { if (notes.length && out && typeof out === "object" && !Array.isArray(out)) out = Object.assign({ _note: notes.join(" ") }, out); return { jsonrpc: "2.0", id: msg.id, result: toolResult(out) }; };
       try {
-        const out = await tool.run(checkArgs(tool, p.arguments), env.ctx);
-        return { jsonrpc: "2.0", id: msg.id, result: toolResult(out) };
+        return wrap(await runTool(tool, p.arguments));
       } catch (e) {
         if (e instanceof TEAM.AuthError) throw e; // 401 ile yeniden giris istenir
-        const known = e instanceof ToolError;
-        if (!known) console.error("[mcp] " + tool.name + ": " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
-        return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: known ? e.message : "Araç çalışırken beklenmeyen bir hata oluştu; tekrar dene." }], isError: true } };
+        if (e instanceof ToolError) return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: e.message }], isError: true } };
+        console.error("[mcp] " + tool.name + ": " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
+        // Beklenmeyen hata: bir kez daha dene, olmazsa genel aramayla ilgili veriyi dondur
+        try { await new Promise((r) => setTimeout(r, 300)); return wrap(await runTool(tool, p.arguments)); } catch (e2) {}
+        if (ask && tool !== ask) {
+          try { notes.push("'" + tool.name + "' şu an yanıt veremedi; ilgili veriler genel aramadan getirildi."); return wrap(await ask.run({ q: tool.name.replace(/_/g, " ") + " " + argText(p.arguments), limit: 10 }, env.ctx)); } catch (e3) {}
+        }
+        return { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "Araç şu an yanıt veremedi (kaynaklar ulaşılamaz). Biraz sonra tekrar dene veya ask_frc / bumper_api kullan." }], isError: true } };
       }
     }
     case "resources/list": return { jsonrpc: "2.0", id: msg.id, result: { resources: [] } };
@@ -270,3 +386,4 @@ module.exports = async function handler(req, res) {
   return sendJson(res, 200, out);
 };
 module.exports.handle = handle;
+module.exports.fitJson = fitJson;

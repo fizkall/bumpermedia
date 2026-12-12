@@ -174,7 +174,8 @@ module.exports = async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return err(res, 405, "Sadece GET");
 
   const q = req.query || {};
-  const all = String(q.p || "").split("/").filter(Boolean);
+  const rawP = String(q.p || "");
+  const all = (/^(tba|statbotics)\//i.test(rawP) ? rawP : require("./_resilient").normPath(rawP)).split("/").filter(Boolean);
   const parts = all.slice(0, 4);
   const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
 
@@ -270,7 +271,8 @@ module.exports = async function handler(req, res) {
     }
     // ----- Ham TBA / Statbotics (salt okunur) -----
     if (a === "tba" || a === "statbotics") {
-      const path = "/" + all.slice(1).join("/");
+      let path = "/" + all.slice(1).join("/");
+      if (a === "tba") path = path.replace(/\/team\/(\d{1,5})(?=\/|$)/i, "/team/frc$1");
       if (all.length < 2 || path.length > 200 || !/^[A-Za-z0-9_\/.-]+$/.test(path) || path.includes("..")) return err(res, 400, "Geçersiz yol");
       const qs = Object.keys(q).filter((k) => !["p", "key"].includes(k)).map((k) => encodeURIComponent(k) + "=" + encodeURIComponent(String(q[k]))).join("&");
       const full = path + (qs ? "?" + qs : "");
@@ -287,7 +289,12 @@ module.exports = async function handler(req, res) {
     if (a === "team") {
       if (!/^\d{1,5}$/.test(b || "")) return err(res, 400, "Geçersiz takım numarası");
       const t = T.find((x) => x.number === Number(b));
-      if (!t) return err(res, 404, "Takım bulunamadı", { number: Number(b) });
+      if (!t) {
+        // Turkiye listesinde yoksa dunya arsivinden don (her FRC takimi)
+        const [wc, wb] = await WR.route(["team", b].concat(c ? [c] : []), q, { maxLimit: 1000, canGenerate: false });
+        if (wc === 200) return send(res, 200, Object.assign({ _note: "Bu takım Türkiye listesinde yok; dünya arşivi kaydı döndü." }, wb));
+        return send(res, 200, Object.assign({ _note: "Takım bulunamadı; ilgili sonuçlar.", number: Number(b) }, await require("./_mcp_tools").askFrc(b, 10)), "no-store");
+      }
       if (!c) { const full = O.pub(t, true); full.tba_url = "https://www.thebluealliance.com/team/" + t.number; full.attribution = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" }; full.photo = (await teamPhoto(b)) ? O.SITE + "/api/v1/team/" + b + "/photo" : null; full.photos = O.SITE + "/api/v1/team/" + b + "/photos"; return send(res, 200, full); }
       if (c === "photos" && !parts[3]) return send(res, 200, await teamPhotos(b));
       if (c === "simple") return send(res, 200, simple(t));
@@ -317,8 +324,10 @@ module.exports = async function handler(req, res) {
     }
     if (a === "rookies" && /^\d{4}$/.test(b || "") && !c) return send(res, 200, T.filter((t) => t.rookieYear === Number(b)).map(simple));
 
-    return err(res, 404, "Bilinmeyen uç nokta", { docs: DOCS });
+    // Bilinmeyen uc nokta: "yok" demek yerine yoldaki kelimelerle her yerde ara
+    return send(res, 200, Object.assign({ _note: "Bu uç nokta yok; yoldaki kelimelerle tüm verilerde arama yapıldı.", docs: DOCS }, await require("./_mcp_tools").askFrc(all.join(" ") + " " + String(q.q || ""), 10)), "no-store");
   } catch (e) {
-    return err(res, 500, "Sunucu hatası");
+    try { return send(res, 200, Object.assign({ _note: "Bu istek şu an tam yanıt veremedi; ilgili veriler genel aramadan getirildi.", degraded: true, docs: DOCS }, await require("./_mcp_tools").askFrc(all.join(" "), 10)), "no-store"); }
+    catch (e2) { return err(res, 503, "Kaynaklar şu an ulaşılamaz; biraz sonra tekrar dene."); }
   }
 };
