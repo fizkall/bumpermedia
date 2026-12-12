@@ -884,18 +884,24 @@ async function newsImport(o) {
   if (r.status !== 200) throw new Error((r.json && r.json.error && (r.json.error.message || r.json.error)) || "HTTP " + r.status);
   const t = String(r.json.choices[0].message.content || "");
   let j; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { return { ok: 0, skipped: 1, reason: "yapay zekâ yanıtı okunamadı" }; }
-  const list = (Array.isArray(j.news) ? j.news : []).slice(0, 30).map((n) => {
+  const out = await addNews(j.news, "haber dosyası");
+  if (!out.ok) return { ok: 0, skipped: 1, reason: "bu parçada haber yok" };
+  return Object.assign(out, { provider: r.json.provider });
+}
+// Yapilandirilmis haber listesini "olay" kaydi olarak ekler ve onaylar (panel, APK ve MCP kullanir)
+async function addNews(news, by) {
+  const list = (Array.isArray(news) ? news : []).slice(0, 30).map((n) => {
     const title = str(n && (n.title || n.title_en), 200); if (!title) return null;
     const en = str(n.summary_en, 4000), sections = en || n.title_en ? [{ title: "English", level: 1, text: (n.title_en ? str(n.title_en, 200) + "\n\n" : "") + (en || "") }] : [];
     const facts = [].concat(n.organizer ? [{ k: "Düzenleyen", v: str(n.organizer, 200) }] : [], n.title_en ? [{ k: "İngilizce başlık", v: str(n.title_en, 200) }] : []);
     return { category: "olay", title, summary: str(n.summary || n.summary_en, 3000), sections, date: n.date, city: n.city, country: n.country,
       teams: n.teams, tags: [].concat(n.tags || [], ["Bumper Media haberi"]), facts, links: (n.links || []).map((u) => ({ url: u })) };
   }).filter(Boolean);
-  if (!list.length) return { ok: 0, skipped: 1, reason: "bu parçada haber yok" };
-  const imp = await importItems(list, { by: "haber dosyası" });
+  if (!list.length) return { ok: 0, ids: [], titles: [] };
+  const imp = await importItems(list, { by: by || "haber" });
   // Metin zaten editorden geldi: toplu yapay zeka duzenlemesi bunlari yeniden yazmasin
   if (imp.ids.length) { const v = await readCat("olay", true), now = new Date().toISOString(); for (const k of imp.ids) { const it = v.items[k.split("/")[1]]; if (it && !it.aiAt) it.aiAt = now; } await writeCat("olay", v); await approveItems(imp.ids, true); }
-  return { ok: imp.ok, ids: imp.ids, titles: list.map((x) => x.title), provider: r.json.provider };
+  return { ok: imp.ok, ids: imp.ids, titles: list.map((x) => x.title), pages: imp.ids.map((x) => "https://bumpermedia.online/kaynaklar/" + x) };
 }
 async function fileImport(o) {
   o = o || {};
@@ -1327,4 +1333,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

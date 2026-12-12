@@ -90,6 +90,14 @@ a{color:var(--acc)}
   <div id="linkList" style="margin-top:8px"></div>
 </div>
 
+<div class="card">
+  <h2>📰 Haber ekle</h2>
+  <div class="mu">Haber metinlerini yapıştır ya da dosya seç (Gemini/ChatGPT sohbeti, haber taslakları: .md, .txt). Yapay zekâ her haberi ayrı kayıt yapar; Türkçe ve İngilizce başlık/açıklama birlikte saklanır, kayıtlar doğrudan yayına girer.</div>
+  <textarea id="newsText" placeholder="Haber metinlerini buraya yapıştır…" style="margin-top:8px"></textarea>
+  <div class="row" style="margin-top:8px"><input type="file" id="newsFile" accept=".md,.txt,.html,.htm,.json" multiple><button id="newsGo" class="pri" style="flex:0;white-space:nowrap">Haberleri ekle</button></div>
+  <div class="mu" id="newsLog" style="margin-top:8px"></div>
+</div>
+
 <div class="card" id="live">
   <div class="now"><span class="dot"></span><span id="stage">Hazırlanıyor</span> · <b id="nowUrl"></b></div>
   <div class="bar"><i id="prog2"></i></div>
@@ -1008,6 +1016,31 @@ $("aiAll").onclick = async () => {
 $("start").onclick = run;
 $("stop").onclick = () => { STOP = true; log("Durduruluyor…"); };
 loadForm(); refreshLinks();
+
+// Haber ekle: metni parcalara boler, her parcadaki haberleri sunucu ayri kayit yapar
+(function () {
+  const parts = (t, n) => { const out = []; let cur = ""; for (const p of t.replace(/\r/g, "").split(/\n\s*\n/)) { if ((cur + "\n\n" + p).length > n && cur) { out.push(cur); cur = ""; } let q = p; while (q.length > n) { out.push(q.slice(0, n)); q = q.slice(n); } cur = cur ? cur + "\n\n" + q : q; } if (cur.trim()) out.push(cur); return out; };
+  const log = (m) => { const el = $("newsLog"); el.innerHTML = m + "<br>" + el.innerHTML.split("<br>").slice(0, 40).join("<br>"); };
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  $("newsGo").onclick = async () => {
+    if (!key()) { log("Önce yukarıdan anahtarı kaydet."); return; }
+    const b = $("newsGo"), src = [];
+    if ($("newsText").value.trim()) src.push({ name: "yapıştırılan metin", text: $("newsText").value });
+    for (const f of $("newsFile").files) src.push({ name: f.name, text: await f.text() });
+    if (!src.length) { log("Metin yapıştır ya da dosya seç."); return; }
+    b.disabled = true; let tot = 0;
+    for (const s of src) {
+      const ps = parts(s.text, 8000);
+      if (ps.length > 40 && !confirm(s.name + " " + ps.length + " parçaya bölündü (" + ps.length + " yapay zekâ kullanımı). Devam edilsin mi?")) continue;
+      for (let i = 0, waits = 0; i < ps.length; i++) {
+        b.textContent = (i + 1) + "/" + ps.length;
+        try { const j = await server("news", { name: s.name, text: ps[i] }); if (j.ok) { tot += j.ok; log("✓ " + esc(s.name) + " " + (i + 1) + ": " + j.titles.map(esc).join(" · ")); } else log("– " + esc(s.name) + " " + (i + 1) + ": " + esc(j.reason || "atlandı")); }
+        catch (e) { const m = /(\d+)\s*sn/.exec(e.message); if (/429|beklemede|sınır/i.test(e.message) && m && waits++ < 20) { for (let w = Math.min(Math.max(+m[1], 10), 600); w > 0; w--) { b.textContent = "⏳ " + w + " sn"; await new Promise((r) => setTimeout(r, 1000)); } i--; } else log("✗ " + esc(s.name) + " " + (i + 1) + ": " + esc(e.message)); }
+      }
+    }
+    log("Bitti: <b>" + tot + "</b> haber eklendi."); b.disabled = false; b.textContent = "Haberleri ekle";
+  };
+})();
 </script>
 </body>
 </html>

@@ -80,9 +80,39 @@ function toolResult(obj) {
   return { content: [{ type: "text", text }], isError: false };
 }
 
+// Yalnizca site yoneticisinin oturumunda gorunen yazma araclari
+const { SUPER_ADMIN } = require("./_admin");
+const NEWS_ITEM = {
+  type: "object",
+  properties: {
+    title: { type: "string", maxLength: 200, description: "Turkish headline, exactly as written in the source" },
+    summary: { type: "string", maxLength: 3000, description: "Turkish description, as written" },
+    title_en: { type: "string", maxLength: 200, description: "English headline, if the source has one" },
+    summary_en: { type: "string", maxLength: 4000, description: "English description, if the source has one" },
+    date: { type: "string", maxLength: 10, description: "YYYY-MM-DD, only if stated" },
+    city: { type: "string", maxLength: 100 }, country: { type: "string", maxLength: 80 },
+    organizer: { type: "string", maxLength: 200, description: "Organizing team or institution" },
+    teams: { type: "array", maxItems: 30, items: { type: "integer", minimum: 1, maximum: 99999 } },
+    tags: { type: "array", maxItems: 20, items: { type: "string", maxLength: 40 } },
+    links: { type: "array", maxItems: 20, items: { type: "string", maxLength: 500 } },
+  },
+  required: ["title"],
+  additionalProperties: false,
+};
+const ADMIN_TOOLS = [
+  {
+    name: "add_frc_news",
+    title: "Add news to Bumper Media (admin)",
+    description: "Adds news articles to the Bumper Media FRC resources wiki as published 'olay' (news) records. One item per distinct news story; put the Turkish and English versions of the same story in one item (title/summary and title_en/summary_en). Do not invent dates, places or translations. Records with the same title are merged. Returns the page URLs.",
+    inputSchema: { type: "object", properties: { news: { type: "array", minItems: 1, maxItems: 30, items: NEWS_ITEM } }, required: ["news"], additionalProperties: false },
+    annotations: { title: "Add news", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { if (!ctx || ctx.uid !== SUPER_ADMIN) throw new ToolError("Yalnızca yönetici"); return require("./_kb").addNews(a.news, "mcp"); },
+  },
+];
+
 async function handle(msg, ip, env) {
   env = env || {};
-  const tools = env.team ? TOOLS.concat(TEAM.TEAM_TOOLS) : TOOLS;
+  const tools = env.team ? TOOLS.concat(TEAM.TEAM_TOOLS, env.ctx && env.ctx.uid === SUPER_ADMIN ? ADMIN_TOOLS : []) : TOOLS;
   // Istemciden gelen JSON-RPC yanitlari (bizim istegimiz yok): kabul et, yanit verme
   if (msg && typeof msg === "object" && msg.jsonrpc === "2.0" && msg.method === undefined && ("result" in msg || "error" in msg)) return null;
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
