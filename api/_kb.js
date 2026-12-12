@@ -51,7 +51,7 @@ function clean(r, cat) {
     price: str(r.price, 40), amount: str(r.amount, 80), deadline: isoDate(r.deadline),
     tags: [...new Set((Array.isArray(r.tags) ? r.tags : []).map((x) => str(x, 40)).filter(Boolean))].slice(0, 30),
     teams: [...new Set((Array.isArray(r.teams) ? r.teams : []).map((x) => parseInt(x, 10)).filter((n) => n > 0 && n < 100000))].slice(0, 200),
-    links: (Array.isArray(r.links) ? r.links : []).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160) })).filter((l) => l.url).slice(0, 40),
+    links: (Array.isArray(r.links) ? r.links : []).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160) })).filter((l) => l.url).slice(0, cat === "kickoff" ? 120 : 40),
     sources: (Array.isArray(r.sources) ? r.sources : [r.source]).map((l) => (typeof l === "string" ? { url: httpUrl(l) } : { url: httpUrl(l && l.url), title: str(l && l.title, 160), date: isoDate(l && l.date) || undefined })).filter((l) => l && l.url).slice(0, 20),
     facts: (Array.isArray(r.facts) ? r.facts : []).map((f) => ({ k: str(f && (f.k || f.key), 60), v: str(f && (f.v || f.value), 400) })).filter((f) => f.k && f.v).slice(0, 40),
     sections: (Array.isArray(r.sections) ? r.sections : []).map((x) => ({ title: str(x && x.title, 120), level: Math.min(3, Math.max(1, parseInt(x && x.level, 10) || 1)), text: str(x && x.text, 6000) })).filter((x) => x.title).slice(0, 40),
@@ -330,6 +330,8 @@ CANON.push(...FYEV.PEOPLE);
 // FIRST yonetimi (firstinspires.org/about/leadership) + Dean Kamen, Woodie Flowers
 const FIRSTL = require("./_seeds_first");
 CANON.push(...FIRSTL.PEOPLE);
+const GAMES = require("./_seeds_games");
+CANON.push(...GAMES.GAMES);
 {
   const v = CANON.find((c) => c.id === "first").seed;
   v.sections.push({ title: "Yönetim", level: 1, text: "FIRST'ü bir Yönetim Kurulu (Board of Directors) ve üst yönetim ekibi yönetir; Onursal Direktörler, Kıdemli Danışmanlar ve Yönetim Danışma Kurulu destek verir. Kişilerin sayfaları Kişiler bölümündedir." }, ...FIRSTL.BOARD);
