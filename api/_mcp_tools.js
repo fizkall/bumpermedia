@@ -888,6 +888,69 @@ const TOOLS = [
     annotations: Object.assign({ title: "FRC team competition list" }, RO),
     run: getTeamCompetitionHistory,
   },
+  {
+    name: "get_team_photos",
+    title: "FRC team photos",
+    description: "Returns a team's photos: Bumper Media archive photos plus robot/team photos from The Blue Alliance (last 4 seasons), excluding photos hidden by the site admin. Each photo has url, source (bumper_archive or the_blue_alliance), year and view_url when known.",
+    inputSchema: { type: "object", properties: { team_number: { type: "integer", minimum: 1, maximum: 99999 } }, required: ["team_number"], additionalProperties: false },
+    annotations: Object.assign({ title: "FRC team photos" }, RO),
+    run: (a) => X(() => require("./_extra").teamPhotos(a.team_number)),
+  },
+  {
+    name: "get_frc_season",
+    title: "FRC season / game page",
+    description: "Returns the full Bumper Media page for one FRC season (1992 onward): game name and Turkish summary, facts (number of teams, regionals, district events, championship location, champions, Impact/Chairman's and Woodie Flowers winners), Wikipedia summary and field/scoring sections (2019+), official document links (game manuals, team updates, programs), photos, and the field/scoring archive with images when available.",
+    inputSchema: { type: "object", properties: { year: { type: "integer", minimum: 1992, maximum: 2100 } }, required: ["year"], additionalProperties: false },
+    annotations: Object.assign({ title: "FRC season page" }, RO),
+    run: (a) => X(() => require("./_extra").season(a.year)),
+  },
+  {
+    name: "get_frc_game_archive",
+    title: "FRC historical game and field archive",
+    description: "Historical FRC game/field archive (based on Team358.org images): per season the field size and match format, rules and scoring notes (Turkish) and field/rule images. Covers 1995, 1996, 1997, 2002-2005, 2009-2012, 2015-2018. Without year returns all seasons.",
+    inputSchema: { type: "object", properties: { year: { type: "integer", minimum: 1992, maximum: 2100 } }, additionalProperties: false },
+    annotations: Object.assign({ title: "FRC game archive" }, RO),
+    run: (a) => X(() => require("./_extra").gameArchive(a.year)),
+  },
+  {
+    name: "get_frc_news",
+    title: "FRC news (Bumper Media)",
+    description: "Lists Bumper Media FRC news (mostly Turkish FRC community: events, off-seasons, workshops, new teams, kickoffs), newest first. Filters: free text q, team number, city, type (one of the Turkish type labels returned in the 'types' field of the result, e.g. kickoff) and exclude (comma separated words; news containing any are skipped, e.g. 'vex,robot').",
+    inputSchema: { type: "object", properties: { q: { type: "string", maxLength: 120 }, team_number: { type: "integer", minimum: 1, maximum: 99999 }, city: { type: "string", maxLength: 60 }, type: { type: "string", maxLength: 40 }, exclude: { type: "string", maxLength: 300 }, limit: { type: "integer", minimum: 1, maximum: 200, default: 30 }, offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 } }, additionalProperties: false },
+    annotations: Object.assign({ title: "FRC news" }, RO),
+    run: (a) => X(() => require("./_extra").news({ q: a.q, team: a.team_number, city: a.city, type: a.type, exclude: a.exclude, limit: a.limit, offset: a.offset })),
+  },
+  {
+    name: "get_frc_news_stats",
+    title: "FRC news statistics",
+    description: "Statistics over Bumper Media FRC news: totals and counts/percentages by type, city, team number and month, plus how many are bilingual (TR+EN). Same filters as get_frc_news (exclude, q, team_number, city, type). Use for 'which team/city/event type appears most in the news' questions.",
+    inputSchema: { type: "object", properties: { q: { type: "string", maxLength: 120 }, team_number: { type: "integer", minimum: 1, maximum: 99999 }, city: { type: "string", maxLength: 60 }, type: { type: "string", maxLength: 40 }, exclude: { type: "string", maxLength: 300 } }, additionalProperties: false },
+    annotations: Object.assign({ title: "FRC news stats" }, RO),
+    run: (a) => X(() => require("./_extra").newsStats({ q: a.q, team: a.team_number, city: a.city, type: a.type, exclude: a.exclude })),
+  },
+  {
+    name: "get_control_system_hardware",
+    title: "FRC control system hardware",
+    description: "FRC control system hardware overview (from WPILib docs, Turkish summaries): robot controller (Systemcore), power distribution (PDP, PDP 2.0, PDH, AMPD), VRM, VH-109 radio, main and branch breakers, battery, RSL, pneumatics (PCM, Pneumatic Hub), motor controllers (SPARK MAX/Flex, TalonFX/FXS/SRX, Victor SPX/SP, Venom, Thrifty Nova, Koors 40...), servo modules and camera. Each with summary, key facts, photo and documentation links.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: Object.assign({ title: "FRC control system hardware" }, RO),
+    run: () => X(() => require("./_extra").hardware()),
+  },
 ];
 
-module.exports = { TOOLS, ToolError };
+// _extra / _kb hatalarini kullaniciya okunur hataya cevir
+async function X(f) { try { return await f(); } catch (e) { if (e && e.code && e.code < 500) throw new ToolError(String(e.message || e)); throw e; } }
+
+// Oturum acmis kullanicilara (/mcp/team) acik yazma araci: oneri gonderir, yonetici onaylar
+const USER_TOOLS = [
+  {
+    name: "suggest_frc_resource_edit",
+    title: "Suggest an edit to the FRC resources wiki",
+    description: "Sends an edit suggestion for a Bumper Media FRC resources page (like a wiki edit). It is NOT published directly: the site admin reviews and applies or rejects it. Give key as 'category/id' (from search_frc_resources) and only the fields to change in patch (title, summary, sections [{title,level,text}], facts [{k,v}], links/sources [{url,title}], photos [url], tags, year, date, city, country, url, vendor, partNumber, price). For a new page set is_new true with category and patch.title.",
+    inputSchema: { type: "object", properties: { key: { type: "string", maxLength: 120 }, is_new: { type: "boolean" }, category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay"] }, patch: { type: "object" }, note: { type: "string", maxLength: 500 }, name: { type: "string", maxLength: 80 } }, required: ["patch"], additionalProperties: false },
+    annotations: { title: "Suggest wiki edit", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: (a, ctx) => X(() => require("./_kb").suggest({ key: a.key, isNew: !!a.is_new, category: a.category, patch: a.patch, note: a.note, name: a.name || "MCP" }, "mcp:" + (ctx && ctx.uid ? ctx.uid : "anon"))),
+  },
+];
+
+module.exports = { TOOLS, USER_TOOLS, ToolError };

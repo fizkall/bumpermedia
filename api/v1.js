@@ -124,6 +124,8 @@ async function teamPhotos(n) {
       out.push({ type: "daily", id: a.id, caption: O.S(a.name), date: O.S(r.date) || null, url: O.SITE + "/api/v1/media/" + a.id });
     }
   }
+  // Dunya arsivi + The Blue Alliance fotograflari (yoneticinin gizledikleri haric)
+  try { const X = await require("./_extra").teamPhotos(n); for (const p of X.photos) out.push({ type: p.source === "the_blue_alliance" ? "tba" : "archive", caption: p.source === "the_blue_alliance" ? "The Blue Alliance" + (p.year ? " " + p.year : "") : "Bumper arşivi", date: null, url: p.url, view_url: p.view_url || null }); } catch (e) {}
   return out;
 }
 
@@ -207,6 +209,7 @@ module.exports = async function handler(req, res) {
           "/api/v1/provinces", "/api/v1/province/{il}/teams", "/api/v1/awards?year=&q=", "/api/v1/rookies/{yil}", "/api/v1/teams/full",
           "/api/v1/world/status", "/api/v1/world/countries", "/api/v1/world/teams?q=&country=&state=&city=&rookie=&has=&sort=&fields=&view=&limit=&offset=",
           "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/team/{numara}/detail?include=coverage,site,wiki,wayback,tba", "/api/v1/world/team/{numara}/wiki", "/api/v1/world/team/{numara}/wayback", "/api/v1/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=&level=&(teams filtreleri)", "/api/v1/world/export?view=simple|full",
+          "/api/v1/world/team/{numara}/photos", "/api/v1/world/kb?q=", "/api/v1/world/kb/search?q=&category=&season=&vendor=&tag=&team=", "/api/v1/world/kb/{kategori}/{id}", "/api/v1/world/kb/season/{yil}", "/api/v1/world/kb/news?q=&team=&city=&type=&exclude=", "/api/v1/world/kb/news-stats?exclude=", "/api/v1/world/kb/hardware", "/api/v1/world/kb/game-archive/{yil}", "/api/v1/world/kb/event/{event_key}",
           "/api/v1/tba/{TBA v3 yolu}", "/api/v1/statbotics/{Statbotics v3 yolu}",
         ],
         query: {

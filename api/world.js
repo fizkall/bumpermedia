@@ -20,6 +20,13 @@
 //   GET /api/world/team/{n}/events          takimin yarisma gecmisi (yil, etkinlik, oduller; TBA)
 //   GET /api/world/kb/event/{event_key}     etkinlik: bilgi, logo/foto, katilan takimlar (logolariyla)
 //   GET /api/world/kb | /kb/search?q=&category=&season=&vendor=&tag=&team= | /kb/{kategori} | /kb/{kategori}/{id}   FRC Kaynaklari
+//   GET /api/world/kb/season/{yil}          sezon (oyun) sayfasi: Wikipedia ozeti, belgeler, saha/puanlama, gorseller
+//   GET /api/world/kb/news?q=&team=&city=&type=&exclude=vex,..&limit=&offset=   haberler (olay)
+//   GET /api/world/kb/news-stats?exclude=   haber istatistigi (tur, sehir, takim, ay)
+//   GET /api/world/kb/hardware              FRC kontrol sistemi donanimlari (WPILib)
+//   GET /api/world/kb/game-archive[/{yil}]  FRC oyun ve saha arsivi (gorseller + puanlama notlari)
+//   GET /api/world/team/{n}/photos          takim fotograflari (arsiv + TBA; yoneticinin gizledikleri haric)
+//   POST /api/world/kb/suggest              wiki gibi duzenleme onerisi (yonetici onaylar)
 "use strict";
 const W = require("./_world");
 const WB = require("./_wayback");
@@ -77,6 +84,12 @@ async function route(parts, q, opts) {
     const KB = require("./_kb");
     if (!b) return [200, await KB.stats(), "public, max-age=120, s-maxage=300"];
     if (b === "storage" && !c) { const st = await KB.storageInfo(); return [200, { usedMB: st.usedMB, usedGB: st.usedGB, freeGB: st.freeGB, limitGB: st.limitGB, percent: st.percent, files: st.files, byFolder: st.byFolder, at: st.at }, "public, max-age=300, s-maxage=600"]; }
+    const X = require("./_extra"), xr = async (f, cc) => { try { return [200, await f(), cc || "public, max-age=120, s-maxage=600"]; } catch (e) { return [e.code || 500, { error: String(e.message || e).slice(0, 200) }]; } };
+    if (b === "season" && /^\d{4}$/.test(c || "")) return xr(() => X.season(c));
+    if (b === "news" && !c) return xr(() => X.news(q));
+    if (b === "news-stats" && !c) return xr(() => X.newsStats(q));
+    if (b === "hardware" && !c) return xr(() => X.hardware(), "public, max-age=600, s-maxage=3600");
+    if (b === "game-archive") return xr(() => X.gameArchive(c), "public, max-age=3600, s-maxage=86400");
     if (b === "search") return [200, await KB.search(q), "public, max-age=120, s-maxage=300"];
     if (b === "docs") return [200, await KB.docs(q), "public, max-age=300, s-maxage=900"];
     if (b === "event" && /^\d{4}[a-z0-9]{1,16}$/.test(c || "")) {
@@ -92,6 +105,7 @@ async function route(parts, q, opts) {
   }
   if (a === "team" && /^\d{1,5}$/.test(b || "")) {
     const n = Number(b);
+    if (c === "photos") { try { return [200, await require("./_extra").teamPhotos(n), "public, max-age=300, s-maxage=900"]; } catch (e) { return [e.code || 500, { error: String(e.message || e).slice(0, 200) }]; } }
     if (c === "events") {
       const h = await require("./_kb").teamHistory(n);
       if (!h) return [502, { error: "Yarışma geçmişi alınamadı (TBA)", number: n }];

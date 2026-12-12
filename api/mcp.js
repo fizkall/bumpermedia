@@ -18,6 +18,7 @@ const TEAM_INSTRUCTIONS =
 const SERVER = { name: "bumper-media", title: "Bumper Media FRC", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
+  "New: get_frc_season (any season 1992+: game, facts, Wikipedia, documents), get_frc_game_archive (historical field/scoring images), get_frc_news and get_frc_news_stats (Bumper Media FRC news, filters incl. exclude), get_control_system_hardware (WPILib hardware overview), get_team_photos (archive + The Blue Alliance photos) (signed-in /mcp/team users also get suggest_frc_resource_edit for wiki-style edit suggestions). " +
   "Bumper Media FRC connector. Combines FIRST Robotics Competition team and event data from The Blue Alliance (TBA), Statbotics (EPA) and Bumper Media's own OSINT and community data. " +
   "get_team_full_profile answers questions about a team, get_event_analytics about an event, compare_teams_for_alliance compares teams for alliance selection, and search_bumper_media_intel searches Bumper Media community content and Turkish FRC OSINT. " +
   "For the world archive of every FRC team use search_world_teams (detailed filters: country, rookie years, fields a team has or misses, completeness), get_world_team_detail (one team with selectable parts: coverage, site text, AI wiki, Wayback, live TBA) and get_world_stats (grouped counts and field coverage). " +
@@ -108,11 +109,60 @@ const ADMIN_TOOLS = [
     annotations: { title: "Add news", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: async (a, ctx) => { if (!ctx || ctx.uid !== SUPER_ADMIN) throw new ToolError("Yalnızca yönetici"); return require("./_kb").addNews(a.news, "mcp"); },
   },
+  {
+    name: "import_news_text",
+    title: "Import news from text (admin)",
+    description: "Parses raw news text WITHOUT AI and publishes it: either a labelled file (Başlık/Title, Açıklama/Description, Organizatör, Yer, Tarih, Etiketler; Turkish and English versions are paired) or, with post true, one simple post (first line title, rest text). Optional photos as https URLs or data: URLs (post only).",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 3000000 }, post: { type: "boolean" }, photos: { type: "array", maxItems: 6, items: { type: "string", maxLength: 3000000 } } }, required: ["text"], additionalProperties: false },
+    annotations: { title: "Import news text", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_kb").newsParse({ text: a.text, post: !!a.post, photos: a.photos, by: "mcp" }); },
+  },
+  {
+    name: "edit_frc_resource",
+    title: "Edit an FRC resources page (admin)",
+    description: "Directly edits a Bumper Media FRC resources page (published at once). key is 'category/id'; patch holds only the fields to change: title, summary, body, url, year, date, endDate, city, country, location, vendor, partNumber, price, amount, deadline, tags, teams, links/sources [{url,title}], facts [{k,v}], sections [{title,level,text}], photos [url], seasons, contact, category (move).",
+    inputSchema: { type: "object", properties: { key: { type: "string", maxLength: 120 }, patch: { type: "object" } }, required: ["key", "patch"], additionalProperties: false },
+    annotations: { title: "Edit resource", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_kb").editItem(a.key, a.patch, { by: "mcp" }); },
+  },
+  {
+    name: "list_edit_suggestions",
+    title: "List wiki edit suggestions (admin)",
+    description: "Lists edit suggestions sent by visitors for FRC resources pages, with before/after values. status: bekliyor (pending, default), uygulandı (applied), reddedildi (rejected) or tumu (all).",
+    inputSchema: { type: "object", properties: { status: { type: "string", enum: ["bekliyor", "uygulandı", "reddedildi", "tumu"] } }, additionalProperties: false },
+    annotations: { title: "Edit suggestions", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_kb").suggestions(a.status === "tumu" ? null : a.status || "bekliyor"); },
+  },
+  {
+    name: "resolve_edit_suggestion",
+    title: "Apply or reject a wiki edit suggestion (admin)",
+    description: "Applies (uygula) or rejects (reddet) a pending edit suggestion by its sid from list_edit_suggestions.",
+    inputSchema: { type: "object", properties: { sid: { type: "string", maxLength: 80 }, action: { type: "string", enum: ["uygula", "reddet"] } }, required: ["sid", "action"], additionalProperties: false },
+    annotations: { title: "Resolve suggestion", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_kb").resolveSuggestion(a.sid, a.action, "mcp"); },
+  },
+  {
+    name: "remove_resource_photo",
+    title: "Remove a photo from an FRC resources page (admin)",
+    description: "Removes one photo (exact URL as listed in the page's photos) from a resources page; it is remembered so it is not added back by later scans.",
+    inputSchema: { type: "object", properties: { key: { type: "string", maxLength: 120 }, url: { type: "string", maxLength: 2000 } }, required: ["key", "url"], additionalProperties: false },
+    annotations: { title: "Remove resource photo", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_kb").removePhoto(a.key, a.url, "mcp"); },
+  },
+  {
+    name: "hide_team_photo",
+    title: "Hide a photo on a team page (admin)",
+    description: "Hides one photo (archive or The Blue Alliance; exact URL from get_team_photos) on a team's Bumper Media page and in the API.",
+    inputSchema: { type: "object", properties: { team_number: { type: "integer", minimum: 1, maximum: 99999 }, url: { type: "string", maxLength: 2000 } }, required: ["team_number", "url"], additionalProperties: false },
+    annotations: { title: "Hide team photo", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_kb").removeTeamPhoto(a.team_number, a.url, "mcp"); },
+  },
 ];
+function admin(ctx) { if (!ctx || ctx.uid !== SUPER_ADMIN) throw new ToolError("Yalnızca yönetici"); }
 
 async function handle(msg, ip, env) {
   env = env || {};
-  const tools = env.team ? TOOLS.concat(TEAM.TEAM_TOOLS, env.ctx && env.ctx.uid === SUPER_ADMIN ? ADMIN_TOOLS : []) : TOOLS;
+  const tools = env.team ? TOOLS.concat(TEAM.TEAM_TOOLS, require("./_mcp_tools").USER_TOOLS, env.ctx && env.ctx.uid === SUPER_ADMIN ? ADMIN_TOOLS : []) : TOOLS;
   // Istemciden gelen JSON-RPC yanitlari (bizim istegimiz yok): kabul et, yanit verme
   if (msg && typeof msg === "object" && msg.jsonrpc === "2.0" && msg.method === undefined && ("result" in msg || "error" in msg)) return null;
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
@@ -219,3 +269,4 @@ module.exports = async function handler(req, res) {
   if (!out) { res.statusCode = 202; return res.end(); } // bildirim / yanit
   return sendJson(res, 200, out);
 };
+module.exports.handle = handle;
