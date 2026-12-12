@@ -1,0 +1,585 @@
+{
+ "2019": {
+  "info": {
+   "Number of teams": "3,790",
+   "Number of regionals": "62",
+   "Number of district events": "111",
+   "Chairman's Award winner": "Houston; 1902 - \"Exploding Bacon\"; Detroit; 1816 - \"The Green Machine\"",
+   "Woodie Flowers Award winner": "Allen Gregory IV - Team 3847",
+   "Champions": "Houston; 973 - \"Greybots\"; 1323 - \"MadTown Robotics\"; 5026 - \"Iron Panthers\"; 4201 - \"The Vitruvian Bots\"; Detroit; 3707 - \"Brighton TechnoDogs\"; 217 - \"ThunderChickens\"; 4481 - \"Team Rembrandts\"; 1218 - \"SCH Vulcan Robotics\""
+  },
+  "logo": "https://upload.wikimedia.org/wikipedia/en/thumb/6/62/2019_FRC_Game_Logo_%28new%29.svg/500px-2019_FRC_Game_Logo_%28new%29.svg.png",
+  "lead": "Destination: Deep Space, stylized as DESTINATION: DEEP SPACE and officially known as Destination: Deep Space Presented By The Boeing Company, is the FIRST Robotics Competition game for the 2019 season. It involves two alliances of three teams each, with each team controlling a robot and performing specific tasks on a field to score points. The game centers around an outer space theme involving two alliances consisting of three teams each competing to place poly-carbonate hatch panels and orange rubber balls or \"cargo\" on rockets and cargo ships before returning to their HAB platform to climb at the end of the match.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Kickoff",
+    "text": "The kickoff event occurred on January 5, 2019. The kickoff video was styled after a rocket launch, with information about FIRST and the game reveal itself linked to specific points in the countdown. The event was livestreamed starting at 10:30 AM Eastern Time, with many teams attending their own local kickoff events."
+   },
+   {
+    "level": 1,
+    "title": "Field",
+    "text": "Destination: Deep Space is played on a 27ft (823cm) by 54ft (1646cm) field that is covered in grey carpet. The field is bounded by transparent polycarbonate guardrails on the longer sides and the Alliance Station walls on the shorter side. The field features two types of zones, one for each alliance. The hab zone contains robots at the start and end of each match, while the alliance station is where drivers control their robots. For the first time, a Google Cardboard headset was included in the kickoff kit to allow teams to view a virtual field."
+   },
+   {
+    "level": 2,
+    "title": "Alliance Station",
+    "text": "Each alliance has their own Alliance Station that is positioned at one of the ends of the field. The Alliance Station is where drivers control their robots, human players deliver game pieces to robots, and coaches give advice to their team members. Each alliance station features two game piece holding areas on either side of their driver stations."
+   },
+   {
+    "level": 2,
+    "title": "Depots",
+    "text": "Depots are placed on the field next to the alliance stations, with two per alliance. Before the match starts, alliances are permitted to stage cargo in their respective depots for robots to retrieve during the match."
+   },
+   {
+    "level": 2,
+    "title": "Sandstorm",
+    "text": "The sandstorm is installed above each alliance's alliance station, and is used to block the drive team's vision of the field during the sandstorm period. Once that period ends, the sandstorm retracts in order to allow drivers to see the field for the remainder of the match."
+   },
+   {
+    "level": 2,
+    "title": "Loading Stations",
+    "text": "Each alliance station features two loading stations near the edges of the alliance station. Human players use the loading stations to deliver hatch panels and cargo to robots through a chute, where they can be collected by a waiting robot."
+   },
+   {
+    "level": 3,
+    "title": "Rockets",
+    "text": "There are four rockets on the field, two per alliance. Each rocket features three levels, made up of two bays, where game pieces can be scored. Two hatch panels and two pieces of cargo can be scored on each level."
+   },
+   {
+    "level": 3,
+    "title": "Cargo Ships",
+    "text": "There are two cargo ships placed in the middle of the field, one per alliance. As with the rockets, each cargo ship features bays where hatch panels and cargo can be scored. Each cargo ship has eight bays, each capable of holding one hatch cover and one cargo."
+   },
+   {
+    "level": 3,
+    "title": "HAB Platforms",
+    "text": "Each alliance controls one hab platform near the alliance station wall. Robots start the match at their alliance's respective hab platform, and must return to the same platform at the end of the match. Each hab platform has three levels, and parking on a higher level at the end of the match earns the alliance more points."
+   },
+   {
+    "level": 2,
+    "title": "Scoring Elements",
+    "text": "There are two scoring elements in Destination: Deep Space; hatch panels and cargo. Hatch panels are 19 in. (~48cm) diameter polycarbonate toroids, and cargo is represented by orange 13 in. (~33cm) playground balls.\nBefore the match begins, teams may discuss and select their robots’ starting formation (i.e., which HAB level they will begin on), as well as which game pieces they will preload into the cargo ship. Each of the six side slots may be loaded with either a cargo ball or a ‘null’ hatch panel"
+   },
+   {
+    "level": 2,
+    "title": "Sandstorm Period",
+    "text": "For the 2019 season, the sandstorm period is the first 15 seconds of the match and replaces the autonomous period, which had been used in many previous FRC games. Robots start the match at their respective HAB platforms, fully supported by HAB platform level one or two. The Sandstorm is a black curtain that begins down to obscure players’ vision of the field. During the period, robots can act solely on pre-programmed instructions, therefore acting autonomously, or under control of their drivers with the optional aid of a vision system mounted on the robot (as they are unable to directly see the field due to the Sandstorm). Robots can earn points in a variety of ways. For each robot that fully crosses the HAB line during the sandstorm period, the alliance earns three points (Sandstorm Bonus 1) if the robot started on HAB platform level one and six points (Sandstorm Bonus 2) if the robot started on level two. Robots are also able to earn points for scoring hatch panels and cargo on their alliance's rockets and cargo ship. As these actions carry the same point value as if they occurred in the tele-operated period (or _teleop_), they will be further discussed in that section. After the 15 second sandstorm period expires, the curtain retracts to grant players vision of the field, and teleop begins.\nElectromagnets inside the cargo ship release after this period ends, releasing any cargo not secured by hatch panels. Therefore, there is some risk in selecting to load the cargo ship with cargo balls over null hatch panels - the null hatch panels will immediately hold a cargo ball, for a total value of (0 + 2 =) 2 points, however, a cargo ball secured by a hatch panel before the end of the sandstorm phase is worth a total value of (3 + 2 =) 5 points.\nScoring is further described in the Scoring Summary section."
+   },
+   {
+    "level": 2,
+    "title": "Tele-operated Period",
+    "text": "After the sandstorm period ends, the tele-op period begins, which lasts for 135 seconds. Drivers control their robot from their Driver Station and human players may deliver game pieces to the robots. During this period, as in autonomous, every hatch panel scored on a rocket or cargo ship will earn two points for the alliance. Additionally, scoring cargo into a rocket or cargo ship will earn three points for the alliance. Hatch Panels must be scored before cargo (as the cargo will simply roll out), unless there are Hatch Panels pre-installed on the bay."
+   },
+   {
+    "level": 3,
+    "title": "Endgame",
+    "text": "The last 30 seconds of the teleop period is called the endgame. During this time, robots can earn additional points by climbing back onto their alliance's HAB platform. A robot ending the match on HAB level one will earn the alliance 3 points, while ending the match on level two will earn 6 points and ending the match on level three will earn 12 points."
+   },
+   {
+    "level": 2,
+    "title": "Special Scoring",
+    "text": "In tournament play, teams are ranked by their Ranking Score, or the average number of Ranking Points they achieve per match. Ranking Points are earned through both winning matches and completing secondary objectives. Therefore, it is more beneficial to focus on accumulating as many ranking points as possible, rather than simply winning every match.\nAn alliance can earn a ranking point during the qualification rounds by accumulating a total of 15 points at the end of the match through climbing the HAB, known as the HAB docking bonus. An alliance can also earn a ranking point by completing one rocket, which entails scoring two hatch panels and two pieces of cargo on each of its three levels.\nA foul will result in 3 points being credited to the opposing alliance, and a technical foul will result in 10 points being credited to the opposing alliance."
+   },
+   {
+    "level": 2,
+    "title": "Scoring Summary",
+    "text": "Action | Sandstorm | Teleop | Ranking Points <br>(in Qualification)\nSandstorm Bonus (Level One) | 3 points |  | \nSandstorm Bonus (Level Two) | 6 points |  | \nHatch Panel | 2 points | 2 points | \nCargo | 3 points | 3 points | \nHab Climb Bonus (Level One) |  | 3 points | \nHab Climb Bonus (Level Two) |  | 6 points | \nHab Climb Bonus (Level Three) |  | 12 points | \nHab Docking |  |  | 1 RP\nOne Complete Rocket |  |  | 1 RP\nFoul | 3 points to opposing alliance | 3 points to opposing alliance | \nTech Foul | 10 points to opposing alliance | 10 points to opposing alliance | \nWin |  |  | 2 RP\nTie |  |  | 1 RP"
+   },
+   {
+    "level": 2,
+    "title": "FIRST Championship",
+    "text": "Event | Location | Date\nFIRST Championship (Houston) | Houston, Texas | April 17–20\nFIRST Championship (Detroit) | Detroit, Michigan | April 24–27"
+   },
+   {
+    "level": 3,
+    "title": "Subdivision Winners",
+    "text": "Division | Captain | 1st Pick | 2nd Pick | 3rd Pick\nCarver | 1678 | 7179 | 3132 | 1939\nGalileo | 971 | 179 | 3646 | 498\nHopper | 2122 | 2046 | 6485 | 4192\nNewton | 973 | 1323 | 5026 | 4201\nRoebling | 148 | 3847 | 6829 | 2907\nTuring | 254 | 3310 | 6986 | 948"
+   },
+   {
+    "level": 3,
+    "title": "Einstein",
+    "text": "##### Round Robin\nPos | Division | Pld | W | L | Pts | Qualification\n1 | Turing (Q) | 5 | 5 | 0 | 2 | Advance to Einstein Finals\n2 | Newton (Q) | 5 | 4 | 1 | 1.6\n3 | Carver | 5 | 2 | 3 | 0.8 | \n4 | Galileo | 5 | 2 | 3 | 0.8\n5 | Hopper | 5 | 1 | 4 | 0.4\n6 | Roebling | 5 | 1 | 4 | 0.4\nSource:\n(Q) Qualified for the phase indicated\n##### Finals\nDivision | Alliance | 1 | 2 | 3 | Wins\nTuring | 254-3310-6986-948 | 117 | 98 | 103 | 1\nNewton | 973-1323-5026-4201 | 106 | 119 | 114 | 2"
+   },
+   {
+    "level": 3,
+    "title": "Subdivision Winners (2)",
+    "text": "Division | Captain | 1st Pick | 2nd Pick | 3rd Pick\nArchimedes | 5406 | 930 | 1310 | 4004\nTesla | 346 | 548 | 5401 | 2534\nCarson | 5050 | 111 | 4607 | 2052\nDarwin | 3707 | 217 | 4481 | 1218\nCurie | 195 | 3538 | 1073 | 230\nDaly | 4003 | 133 | 862 | 2614"
+   },
+   {
+    "level": 3,
+    "title": "Einstein (2)",
+    "text": "##### Round Robin\nPos | Division | Pld | W | D | L | Pts | Qualification\n1 | Archimedes (Q) | 5 | 4 | 1 | 0 | 1.8 | Advance to Einstein Finals\n2 | Darwin (Q) | 5 | 3 | 1 | 1 | 1.4\n3 | Curie | 5 | 3 | 0 | 2 | 1.2 | \n4 | Tesla | 5 | 2 | 2 | 1 | 1.2\n5 | Carson | 5 | 1 | 0 | 4 | 0.4\n6 | Daly | 5 | 0 | 0 | 5 | 0\nSource:\n(Q) Qualified for the phase indicated\n##### Finals\nDivision | Alliance | 1 | 2 | 3 | Wins\nArchimedes | 5406-930-1310-4004 | 107 | 78 | 90 | 1\nDarwin | 3707-217-4481-1218 | 101 | 96 | 91 | 2"
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Destination:_Deep_Space"
+ },
+ "2020": {
+  "info": {
+   "Number of teams": "3,898",
+   "Number of regionals": "17 played, 49 cancelled",
+   "Number of district events": "35 played, 81 cancelled",
+   "Chairman's Award winner": "None (championships cancelled)",
+   "Woodie Flowers Award winner": "Lucien Junkin - Team 118",
+   "Champions": "None (championships cancelled)"
+  },
+  "logo": "https://upload.wikimedia.org/wikipedia/en/2/2b/Infinite_Recharge_Logo.png",
+  "lead": "Infinite Recharge (stylized in all caps) is the FIRST Robotics Competition (FRC) game for the 2020 season. The season is in partnership with Lucasfilm as part of its Star Wars: Force for Change initiative.\n\nThe Infinite Recharge game involves two alliances of three teams each, with each team controlling a robot and performing specific tasks on a field to score points. The game centers around a futuristic city theme involving two alliances consisting of three teams each competing to perform various tasks, including shooting foam balls known as Power Cells into high and low goals to activate a Shield Generator, manipulating a Control Panel to activate this shield, and returning to the Shield Generator to park or climb at the end of the match. The objective is to energize and activate the shield before the match ends and asteroids strike FIRST City, a futuristic city modeled after _Star Wars_.\n\nThe 2020 season was the first season without an enforced six-week build period, with teams able to work on their robot at any time after kickoff. However, teams are in general not permitted to work on their robot outside of pit hours during an event the team in question is competing at.\n\nThe 2020 season was suspended on March 12, 2020, and all remaining events were cancelled on May 13, due to the COVID-19 pandemic. On the same day, it was announced that Infinite Recharge would also be played in 2021, with possible \"changes\" to be revealed at that season's kickoff.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Kickoff",
+    "text": "The season's kickoff event took place on January 4, 2020, at 10:00 AM Eastern Time and was centered around an impending asteroid impact threatening the FIRST City. The event was broadcast from Manchester, New Hampshire over Twitch \"Twitch (service)\")."
+   },
+   {
+    "level": 1,
+    "title": "Field",
+    "text": "Infinite Recharge is played on a 26ft 11 1/4in (~821cm) by 52ft 5 1/4in(~1598cm) field covered in grey low-pile carpet. The field is bounded by short transparent polycarbonate guardrails on the longer sides and the taller Alliance Station walls on the shorter side. The field features two sectors, with each containing one end for each alliance combined with the rendezvous point (center area). The sector contains robots at the start of each match, while drivers control their robots at the alliance station. The rendezvous point contains the Shield Generator and the Trenches."
+   },
+   {
+    "level": 2,
+    "title": "Alliance Station",
+    "text": "Each team has their own Alliance Station that is positioned at one of the ends of the field. The Alliance Station is where drivers control their robots, human players deliver game pieces to robots, and opposing alliance robots shoot game pieces. Alliance Stations contain three driver's stations, one for each participating team in the alliance. The center player station is flanked on one side by the loading bay, and on the other side by the opposing alliance's power port."
+   },
+   {
+    "level": 2,
+    "title": "Loading Bay",
+    "text": "Loading Bays are located in the alliance stations, with one per alliance. The Loading Bays are used by the human player to give game pieces to the robots on the field. There are five places that game pieces can be put into the Loading Bay, with two upper ports, and three ground ports."
+   },
+   {
+    "level": 2,
+    "title": "Power Cell",
+    "text": "Power Cells are the main game piece in Infinite Recharge. The Power Cell is a yellow, 7 in (~18cm) diameter Medium Bounce Dino-Skin foam ball. The FIRST logo is printed in black ink on each Power Cell."
+   },
+   {
+    "level": 2,
+    "title": "Shield Generator",
+    "text": "The Shield Generator is a large box-shaped structure located in the center of the field. It contains both alliances Rendezvous Points, as well as the two Generator Switches."
+   },
+   {
+    "level": 2,
+    "title": "Trench Run",
+    "text": "The Trench Run is an approximately 4ft by 18ft rectangular area on each side of the field bounded by alliance-colored tape that contains the alliance's Control Panel. It is located in the middle of the field, directly adjacent to the Shield Generator."
+   },
+   {
+    "level": 3,
+    "title": "Power Port",
+    "text": "There are two Power Ports on the field, with one at each Alliance Station. An alliance's Power Port is located at the opposing alliance's Alliance Station, requiring robots that intake from the Loading Bays to drive across the field in order to score Power Cells. There are three levels of scoring on a Power Port. The rectangular Bottom Port is worth two points in autonomous, or one in the teleoperated (or _teleop_) period. The hexagonal Outer Port is located above the Bottom Port, and is worth four points during the autonomous period, and two points in teleop. The Inner Port is located inside of the Outer Port, and is a much smaller circular hole set in the back of the Outer Port. It is worth six points in autonomous, and three during teleop.\nScoring Power Cells into the Power Port also contributes towards reaching Capacity, which is a count of the number of power cells scored, regardless of port. Certain levels of Capacity require additional tasks to be completed. Lights around the Power Cell indicate progression towards reaching a stage's Capacity, lighting up in a chase pattern when Capacity is reached but the extra condition is yet to be fulfilled. Upon reaching Capacity and completing the stage's additional task, the stage is said to be Activated.\nStage | Power Cell Capacity | Additional Conditions | Activating Grants\n1 | 9 | The teleoperated phase<br>must have begun. | Unlocks Rotation Control.\n2 | 20 | Rotation Control must be complete. | Unlocks Position Control.\n3 | 20 | Position Control must be complete. | One Ranking Point.\nThe following table describes how the three Shield Generator Activation thresholds are reached."
+   },
+   {
+    "level": 3,
+    "title": "Control Panel",
+    "text": "There are two Control Panels placed on either side of the middle of the field, in each alliance's Trench. They are large discs, with eight colored wedges (red, yellow, blue, and green, repeated once) printed on both the top and bottom. There is a glass panel on the bottom of the Control Panel, however, its wedges are still visible from underneath. After activating Stage 1 and reaching Stage 2's capacity, an alliance may score 10 points by performing Rotation Control on the Control Panel. This entails spinning the Control Panel at least 3 times, but not more than 5. Rotating past a fifth rotation resets this task, and the rotations must be completed again. After activating Stage 2 and reaching Stage 3's capacity, the alliance may score 20 points by performing Position Control. This entails rotating the Control Panel to a certain color specified by the Field Management System through a message sent to each team's driver's station. When complete, this energizes the Shield Generator, gaining the alliance one ranking point."
+   },
+   {
+    "level": 3,
+    "title": "Rendezvous Point",
+    "text": "An alliance's Rendezvous Point is located underneath the Shield generator, and is marked with each alliance's color on three sides, with the fourth side being a black line separating the two Rendezvous Points. Alliances gain 5 points for each robot parked there when the game ends or 25 for each robot hanging, which will be explained below."
+   },
+   {
+    "level": 3,
+    "title": "Generator Switch",
+    "text": "A Generator Switch is located above each alliance's Rendezvous Point, and is attached to the Shield Generator. During the final 30 seconds of a match, robots may extend up and attach to the bar on the bottom of the switch. Each robot attached to the switch and off the ground at the end of the match is worth 25 extra points. The switch is able to swing back and forth when robots attach to it, and there is an additional 15-point bonus for balancing the switch within ~8 degrees of level. An additional ranking point will also be given to an alliance if their endgame score (i.e., that of climbing and parking) is 65 points or more, which makes the Shield Generator operational."
+   },
+   {
+    "level": 3,
+    "title": "Scoring Summary",
+    "text": "Action | Autonomous | Teleop | Ranking Points <br>(in Qualification)\nInitiation Line Cross | 5 points |  | \nPower Cells in Bottom Port | 2 points | 1 point | \nPower Cells in Outer Port | 4 points | 2 points | \nPower Cells in Inner Port | 6 points | 3 points | \nControl Panel Rotation Control |  | 10 points | \nControl Panel Position Control |  | 20 points | \nHang on Shield Generator |  | 25 Points | \nPark below Shield Generator |  | 5 Points | \nGenerator Switch Level |  | 15 Points | \nShield Generator Operational |  |  | 1 RP\nShield Generator Energized |  |  | 1 RP\nFoul | 3 points to opposing alliance | 3 points to opposing alliance | \nTech Foul | 15 points to opposing alliance | 15 points to opposing alliance | \nWin |  |  | 2 RP\nTie |  |  | 1 RP\nIn qualification rounds, teams are ranked by their Ranking Score, or their average number of Ranking Points (RP) per match. To ensure high placement, it is not only important to win matches, but to complete the secondary objectives as well, to amass as many Ranking Points as possible."
+   },
+   {
+    "level": 2,
+    "title": "FIRST Virtual Showcase",
+    "text": "On May 2, FIRST held a showcase event over Twitch, where they presented several awards that would have been otherwise awarded at the FIRST Championship. This included the Woodie Flowers Award and the Founders Award, which was presented to the FIRST community \"in recognition of our members’ use of science and technology to make the world better and stronger.\" Additionally, it was announced that the championship would remain in Houston and Detroit for the 2021 season."
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Infinite_Recharge"
+ },
+ "2021": {
+  "info": {
+   "Number of teams": "3,079",
+   "Number of regionals": "0",
+   "Number of district events": "0",
+   "Championship location": "Virtual",
+   "Chairman's Award winner": "Houston Group: 4613 - \"Barker Redbacks\"; Detroit Group: 503 - \"Frog Force\"",
+   "Woodie Flowers Award winner": "Matt Fagen - Team 4253",
+   "Champions": "Game Design Challenge: 2168 - \"Aluminum Falcons\", 1678 - \"Citrus Circuits\", 4342 - \"Demon Robotics\"; Innovation Challenge: 5553 - \"Robo’Lyon\""
+  },
+  "logo": "https://upload.wikimedia.org/wikipedia/en/2/2b/Infinite_Recharge_Logo.png",
+  "lead": "Infinite Recharge is the FIRST Robotics Competition (FRC) game for the 2021 season, in partnership with Lucasfilm as part of its Star Wars: Force for Change initiative.\n\nDue to the COVID-19 pandemic, the 2021 season was the first in history to begin with no events scheduled; teams were instead invited to take part in three virtual challenges with judged awards. FIRST announced that no North American events would be approved until June 2021.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Field and Rule Changes",
+    "text": "Rendezvous point | Bisecting boundaries removed, alliance colored boundaries now use tape; the point's size increased.\nPower cell staging | Power cells staged inside the rendezvous point instead of on the boundaries.\nShield generator scoring | Power cell capacity and activation requirements for stages 2 and 3 decreased from 20 to 15.\nControl panel scoring | Rotational control increased from 10 to 15 points.\nDrive team composition | An adult mentor can serve as technician in addition to coach (only one adult per drive team).\nAlliance station power cell capacity | Decreased from 15 to 14.\nRobot construction requirements | No bill of materials, cost limit or pre-kickoff fabrication limits required.\nBumper design | Bumper corners no longer need to be alliance-colored."
+   },
+   {
+    "level": 1,
+    "title": "Game Design Challenge",
+    "text": "Teams created a proposal for a hypothetical FRC game, using real-world, virtual and/or hybrid elements, judged for awards (Designer's, Concept, Imagery, Creativity, Engineering Design, Rookie Design)."
+   },
+   {
+    "level": 1,
+    "title": "Innovation Challenge",
+    "text": "Teams designed a solution to a problem related to the season theme, Game Changers, and presented it with a business plan and pitch. The challenge ended with the Global Innovation Awards on June 28–30."
+   },
+   {
+    "level": 1,
+    "title": "Infinite Recharge at Home – Skills Challenges",
+    "text": "Galactic Search Challenge | Collect power cells autonomously; scored by time.\nAutoNav Challenge | Autonomously drive three predetermined paths as fast as possible.\nHyperdrive Challenge | Drive four predetermined paths without programmed navigation help.\nInterstellar Accuracy Challenge | Score power cells into lower, upper and inner ports for five minutes.\nPower Port Challenge | Score as many power cells as possible in one minute."
+   },
+   {
+    "level": 1,
+    "title": "End-of-Season Awards Shows",
+    "text": "FIRST held two awards shows on June 26 and 30, presenting traditional end-of-season awards and awards from the Game Design and Innovation challenges."
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Infinite_Recharge_(2021)"
+ },
+ "2022": {
+  "info": {
+   "Number of teams": "3,225",
+   "Number of regionals": "58",
+   "Number of district events": "101",
+   "Championship location": "Houston; George R. Brown Convention Center",
+   "Chairman's Award winner": "1629 - \"Garrett Coalition\"",
+   "Woodie Flowers Award winner": "Christine Sapio - Team 2486",
+   "Champions": "1619 - \"Up-A-Creek Robotics\"; 254 - \"The Cheesy Poofs\"; 3175 - \"Knight Vision\"; 6672 - \"Fusion Corps\""
+  },
+  "logo": "https://thumb.wikimedia.org/wikipedia/en/thumb/0/08/Rapid_React_Logo.svg/250px-Rapid_React_Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+  "lead": "Rapid React, stylized as RAPID REACT and officially known as Rapid React presented by The Boeing Company for sponsorship reasons, is the FIRST Robotics Competition (FRC) game for the 2022 season. The game is themed around transportation as part of the FIRST-wide FIRST Forward theme for 2021-2022.\n\nRapid React is played by two alliances of three teams each, with each team controlling a robot and completing specific actions in order to score points. The game revolves around both alliances shooting inflatable balls known as Cargo into a central Hub and climbing within their Hangars at the end of the match. The overall objective of each match is to score more points than the opposing alliance before the match ends.\n\nThe 2022 season was the first season since 2016 to feature a single championship, which took place in Houston, Texas on April 20 to April 23. As a result of the reduction from two championships to one, 456 teams were invited to compete at the championship as opposed to over 800 teams in 2019.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Kickoff",
+    "text": "Kickoff occurred on January 8, 2022. It was streamed live on Twitch \"Twitch (service)\"), with the broadcast beginning at 11:45 A.M. Eastern Time. The game was revealed approximately 45 minutes into the broadcast, which featured presentations from teams and game sponsors.\nSimilar to the 2021 kickoff, many kickoff events were hosted online, with the only in-person event being part pick-up. Some of these events were originally scheduled to be online, while others switched to virtual due to the COVID-19 pandemic."
+   },
+   {
+    "level": 1,
+    "title": "Field and Scoring",
+    "text": "Rapid React is played on a 27 ft. (~823 cm) by 54 ft. (~1646 cm) field covered in grey carpet. The field is surrounded by low polycarbonate walls on the long sides and higher polycarbonate driver station walls on the short sides. The field is divided in half by a white line. The primary scoring area, called the Hub, is surrounded by four taped-off areas known as Tarmacs (two red and two blue) where robots start the match. At the end of the match, robots can climb monkey bars in areas called the Hangars."
+   },
+   {
+    "level": 2,
+    "title": "Alliance Station",
+    "text": "Each alliance has their own alliance station on their end of the field, divided into three smaller stations (one for each team). The alliance stations are flanked by the alliance's Hangar on one side and a Terminal on the other side."
+   },
+   {
+    "level": 3,
+    "title": "Terminals",
+    "text": "Alliances can use the Terminals to introduce Cargo into the field and return Cargo to their human players. Either alliance can use either Terminal, as opposed to player stations in previous games which were restricted to one alliance. Due to this, human players in the terminals must wear alliance-colored aprons to identify themselves."
+   },
+   {
+    "level": 2,
+    "title": "Cargo",
+    "text": "Cargo is the only game element in Rapid React. Each Cargo is an oversized inflatable tennis ball with a diameter of 9.5 in. (~24 cm). There are 22 Cargo on the field, 11 per alliance."
+   },
+   {
+    "level": 3,
+    "title": "Hub",
+    "text": "There is one Hub in the center of the field, and both alliances can score in it. There are two levels, a lower hub 3 ft 5 in (~104 cm) above the field and an upper hub 8 ft. 8 in. (~264 cm) above the field. Robots earn more points by shooting into the upper hub compared to shooting into the lower hub. The upper hub is smaller than the lower hub, which combined with its height makes it harder to score into.\nScoring in the lower hub is worth two points in autonomous mode and one point in teleoperated mode, while scoring in the upper hub is worth four points and two points respectively. Alliances can earn a ranking point by scoring 20 Cargo in the Hub, or 18 Cargo if the alliance scored 5 Cargo in autonomous mode. This is known as the Cargo Bonus."
+   },
+   {
+    "level": 3,
+    "title": "Hangars",
+    "text": "Hangars are large trusses with four legs, similar to the Shield Generator in Infinite Recharge. There are two Hangars, one for each alliance. At the end of the match, robots can climb onto the monkey bars in their alliance's Hangar to earn climb points. There are four levels, with the lowest bar positioned 4 ft. 3/4 in. (~124 cm) above the field and the highest bar positioned 7 ft. 7 in. (~231 cm) above the field. Robots may not extend to be taller than 5 ft. 6 in. (~168cm) at any point in the match, so the top two bars cannot be reached directly from the carpet.\nTeams earn more points for climbing to higher levels of the monkey bars. The lowest level is worth 4 points, with the other three levels worth 6 points, 10 points, and 15 points respectively. Alliances can earn the Hangar Bonus by scoring at least 16 climb points.\n##### Launch Pads\nEach alliance's Hangar also provides two safe zones called the Launch Pads, which allow that alliance's robots to shoot Cargo into the Hub without being contacted by opponent robots. The Launch Pads are identified by strips of alliance-colored plastic on the bottom of the two Hub-facing legs of each Hangar, and a team can enter the safe zone by touching one of their alliance's Launch Pads with their robot's bumper. A team is assessed a foul \"Foul (sports)\") if their robot contacts an opponent robot that is touching one of the opponent's Launch Pads."
+   },
+   {
+    "level": 3,
+    "title": "Scoring Summary",
+    "text": "Action | Autonomous | Teleoperated | Ranking Points <br>(in Qualification)\nRobot Exits Tarmac | 2 points |  | \nCargo in Lower Hub | 2 points | 1 point | \nCargo in Upper Hub | 4 points | 2 points | \nHangar Climb (Level One) |  | 4 points | \nHangar Climb (Level Two) |  | 6 points | \nHangar Climb (Level Three) |  | 10 Points | \nHangar Climb (Level Four) |  | 15 Points | \nCargo Bonus |  |  | 1 RP\nHangar Bonus |  |  | 1 RP\nFoul | 4 points to opposing alliance | 4 points to opposing alliance | \nTech Foul | 8 points to opposing alliance | 8 points to opposing alliance | \nWin |  |  | 2 RP\nTie |  |  | 1 RP"
+   },
+   {
+    "level": 2,
+    "title": "FIRST Championship",
+    "text": "Event | Location | Date\nFIRST Championship | Houston, Texas | April 20 – 23"
+   },
+   {
+    "level": 1,
+    "title": "World Championship Results",
+    "text": "The following tables show the winners of each division and the divisional playoff results."
+   },
+   {
+    "level": 2,
+    "title": "Division Winners",
+    "text": "Division | Captain | 1st Pick | 2nd Pick | 3rd Pick\nCarver | 604 | 1323 | 4153 | 3603\nGalileo | 1619 | 254 | 3175 | 6672\nHopper | 1706 | 1678 | 5454 | 4213\nNewton | 2910 | 973 | 1730 | 5804\nRoebling | 5940 | 6328 | 2471 | 3534\nTuring | 1577 | 4414 | 2539 | 4099"
+   },
+   {
+    "level": 3,
+    "title": "Round Robin",
+    "text": "Pos | Division | Pld | W | L | Pts | Qualification\n1 | Turing (Q) | 5 | 4 | 1 | 1.6 | Advance to Einstein Finals\n2 | Galileo (Q) | 5 | 3 | 2 | 1.2\n3 | Newton | 5 | 3 | 2 | 1.2 | \n4 | Carver | 5 | 2 | 3 | 0.8\n5 | Hopper | 5 | 2 | 3 | 0.8\n6 | Roebling | 5 | 1 | 4 | 0.4\nSource:\n(Q) Qualified for the phase indicated"
+   },
+   {
+    "level": 3,
+    "title": "Einstein Finals",
+    "text": "Division | Alliance | 1 | 2 | 3 | Wins\nTuring | 1577-4414-2539-4099 | 126 | 154 | 108 | 1\nGalileo | 1619-254-3175-6672 | 127 | 133 | 142 | 2"
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Rapid_React"
+ },
+ "2023": {
+  "info": {
+   "Number of teams": "3,324",
+   "Number of regionals": "61",
+   "Number of district events": "105",
+   "Championship location": "Houston; George R. Brown Convention Center",
+   "Impact Award winner": "321 - \"RoboLancers\"",
+   "Woodie Flowers Award winner": "Mark Buckner - Team 4265",
+   "Champions": "1323 - \"MadTown Robotics\"; 4414 - \"HighTide\"; 4096 - \"Ctrl-Z\"; 2609 - \"BeaverworX\""
+  },
+  "logo": "https://thumb.wikimedia.org/wikipedia/en/thumb/b/b7/Charged_Up_Logo.svg/250px-Charged_Up_Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+  "lead": "Charged Up, stylized as CHARGED UP and officially known as Charged Up presented by Haas for sponsorship reasons, was the FIRST Robotics Competition game for the 2023 season. The game is part of the FIRST-wide FIRST Energize theme for the 2022-2023 season, which focuses on energy and sustainable development. The season's kickoff event occurred on January 7, 2023, and was streamed live on Twitch \"Twitch (service)\").\n\nAs in the 2022 season, the 2023 season featured only one championship event as opposed to the two events that took place from 2017 to 2019 (and that were planned for 2020). In an effort to increase the number of teams that can attend the championship, there were no Week 7 events during the season to allow late-qualifying teams more time to prepare for the event and travel to Houston. Additionally, on October 20, 2022, FIRST announced that the championship will be expanded to at least 600 teams in 8 divisions, making it the largest event in FRC history.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Field and Scoring",
+    "text": "Charged Up is played on a 27 feet (8.2m) by 54 feet (16m) field covered in grey carpet. The field is surrounded by low polycarbonate walls on the long sides and taller alliance station walls on the short sides. The Single Substations (part of the human player stations) on the long sides also feature a taller wall made of wire mesh panels.\nThe field is divided in half by a white line, and each half includes one alliance's Community and the other alliance's Loading Zone. The primary scoring areas are the two Communities (one per alliance), which are located near the two alliance station walls. Robots begin the match fully contained within their alliance's Community. Each Community includes a Grid where game pieces can be scored and a Charging Station that robots can drive onto and balance on during the autonomous period and towards the end of the match."
+   },
+   {
+    "level": 2,
+    "title": "Game Pieces",
+    "text": "There are two game pieces in Charged Up: _Cones_ and _Cubes_. Cones are yellow rubber cones, approximately 1 foot (30cm) tall with an approximately 8 inches (20cm) square base. Cubes are cube-like objects made of purple fabric that are inflated to approximately 9.5 inches (24cm) when measured from face to face. Cubes have rounded corners and may not have flat surfaces."
+   },
+   {
+    "level": 3,
+    "title": "Alliance Stations",
+    "text": "There are two alliance stations on the short sides of the field, one for each alliance. Each station is divided into three smaller stations where the teams that make up the alliance control their robots. The opposing alliance's Loading Zone is located on the far side of each alliance's station when viewed from the scoring table."
+   },
+   {
+    "level": 3,
+    "title": "Loading Zones",
+    "text": "The Loading Zones, or human player stations, are used to introduce game pieces onto the field and form a right angle around the two far corners of the field. Each Zone consists of a Single Substation and a Double Substation, with the former located on a long side of the field and the latter located on a short side next to the opposing alliance's station. Each substation includes a portal that human players can place game pieces into. The Single Substation's portal is a ramp that drops the game piece onto the field, while the Double Substation's portal can either be used to drop a piece onto the field or place the piece on a sliding shelf for one of the alliance's robots to pick up."
+   },
+   {
+    "level": 3,
+    "title": "Grids",
+    "text": "The six Grids (three for each alliance) are located in front of their respective alliance station wall. Each set of grids consists of two outer grids and a coopertition (co-op) grid, each of which are divided into three rows (top, middle, and bottom). Within each grid, game pieces can be placed on nine Nodes, with two Nodes reserved for Cubes and four Nodes reserved for Cones. The remaining three Nodes, known as hybrid nodes, can accept either game piece. Alliances earn points for placing game pieces on the Nodes, with more points awarded for pieces scored on Nodes in the top and middle rows of each grid.\nAlliances can also earn points by placing game pieces on three adjacent Nodes in the same row, which is known as a Link. Prior to the FIRST Championship, an alliance could earn the Sustainability Bonus ranking point (RP) by creating five links. This threshold could be lowered to four for both alliances if both of the co-op grids had at least three game pieces placed in them. After Week 6, the bonus threshold was increased to six links and can be lowered to five through the co-op grids.\nThe post-Week 6 modifications also added rules to allow alliances to earn Supercharge points after filling their set of Grids. Once this is accomplished, 3 Supercharge points are earned if an additional game piece is scored on a Node regardless of the Node's row."
+   },
+   {
+    "level": 3,
+    "title": "Charging Stations",
+    "text": "The two Charging Stations (one for each alliance) are 8 feet (2.4m) by 6.5 feet (2.0m) rectangular structures located approximately 8 feet (2.4m) from the edge of their respective alliance's Grids and centered on the width of their alliance's Community. Similar to the bridges in Rebound Rumble, the Charging Stations can be driven onto and balanced by robots in order to earn points in both the autonomous and teleoperated periods. While the stations are large enough to fit all three of an alliance's robots, only one robot can score points on their alliance's station during the autonomous period.\nIn both periods, points can be earned if a robot Docks or Engages with their alliance's station. A robot is Docked if they are only contacting their Charging Station and/or other objects (ex. other robots) that are directly or transitively supported by the station. A Docked robot is also Engaged if their Charging Station is level and all other robots from their alliance that are contacting the station are Docked. Additionally, alliances can earn the Activation Bonus RP by scoring at least 26 Charging Station points during the match."
+   },
+   {
+    "level": 3,
+    "title": "Scoring Summary",
+    "text": "Action | Autonomous | Teleoperated | Ranking Points <br>(in Qualification)\nRobot exits Community | 3 points |  | \nGame piece on bottom row | 3 points | 2 points | \nGame piece on middle row | 4 points | 3 points | \nGame piece on top row | 6 points | 5 points | \nSupercharge bonus |  | 3 points | \nLink |  | 5 points | \nDocked | 8 points (Max one robot) | 6 points | \nDocked and Engaged | 12 points (Max one robot) | 10 points | \nPark |  | 2 points | \nSustainability Bonus |  |  | 1 RP\nCoopertition Bonus |  |  | Sustainability Bonus threshold reduced to 5 for both alliances\nActivation Bonus |  |  | 1 RP\nWin |  |  | 2 RP\nTie |  |  | 1 RP\nFoul | 5 points to opposing alliance | 5 points to opposing alliance | \nTech Foul | 12 points to opposing alliance | 12 points to opposing alliance | "
+   },
+   {
+    "level": 2,
+    "title": "FIRST Championship",
+    "text": "Event | Location | Date\nFIRST Championship | Houston, Texas | April 19 – 22"
+   },
+   {
+    "level": 1,
+    "title": "FIRST Championship Results",
+    "text": "The following tables show the winners of each division and the divisional playoff results."
+   },
+   {
+    "level": 2,
+    "title": "Division Winners",
+    "text": "Division | Captain | 1st Pick | 2nd Pick | 3rd Pick\nArchimedes | 8085 | 6328 | 972 | 687\nNewton | 4329 | 1746 | 3184 | 5804\nGalileo | 1678 | 3476 | 461 | 59\nHopper | 1323 | 4414 | 4096 | 2609\nCurie | 6329 | 148 | 818 | 302\nMilstein | 3655 | 6672 | 5895 | 5419\nDaly | 5460 | 125 | 870 | 2590\nJohnson | 2075 | 973 | 9312 | 4607"
+   },
+   {
+    "level": 3,
+    "title": "Elimination Bracket",
+    "text": "As with all other events this season, the Championship divisional playoff follows a double elimination format. All matchups are best-of-one with the exception of Einstein Finals, which is a best-of-three series.\n | Lower round 1 | Lower round 2 | Lower round 3 | Lower final | "
+   },
+   {
+    "level": 3,
+    "title": "Einstein Finals",
+    "text": "Division | Final 1 | Final 2 | Wins\nHopper | 213 | 209 | 2\nDaly | 141 | 208 | 0"
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Charged_Up_(FIRST)"
+ },
+ "2024": {
+  "info": {
+   "Number of teams": "3,468",
+   "Number of regionals": "62",
+   "Number of district events": "109",
+   "Championship location": "Houston; George R. Brown Convention Center",
+   "Impact Award winner": "2486 - \"CocoNuts\"",
+   "Woodie Flowers Award winner": "Norman Morgan - Team 2468",
+   "Champions": "1690 - \"Orbit\"; 4522 - \"Team SCREAM\"; 9432 - \"Team 8-Bit\"; 321 - \"RoboLancers\""
+  },
+  "logo": "https://thumb.wikimedia.org/wikipedia/en/thumb/8/88/Crescendo_FRC_Logo.svg/500px-Crescendo_FRC_Logo.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+  "lead": "Crescendo, stylized as CRESCENDO and officially known as Crescendo presented by Haas for sponsorship reasons, was the FIRST Robotics Competition game for the 2024 season. The game is themed around music and concerts as part of the overall 2023-2024 FIRST in Show season. The game's kickoff event occurred on January 6, 2024, and was streamed live on Twitch \"Twitch (service)\").\n\nThe game is based on two game concepts that were submitted to the 2021 Game Design Challenge#Game_Design_Challenge \"Infinite Recharge (2021)\") by Team 1678 (challenge winners) and Team 3061 (challenge finalists). Gameplay mainly consists of robots scoring foam rings, called Notes, into goals on their end of the field. At the end of the match, the robots move to truss structures called Stages and climb on metal chains to earn additional points.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Field and Scoring",
+    "text": "Crescendo is played on a 27 feet (8.2m) by 54 feet (16m) field covered in grey carpet. The field is surrounded by low polycarbonate walls on the long sides and taller alliance station walls on the short sides. The two Amps on the long sides are connected to the alliance stations by a taller wall made of wire mesh panels.\nThe field is divided in half by a white line, with each half including an alliance's Wing, Stage Zone, and Amp Zone and the other alliance's Source Zone. Alliances work to score Notes at their Speaker, located on the left side of their opponent's alliance station. Robots can also score Notes at their Amp on their side of the field. At the end of the match, robots move to their Stage and climb chains to earn additional points."
+   },
+   {
+    "level": 2,
+    "title": "Game Pieces",
+    "text": "The only game piece in Crescendo is the Note. Notes are orange foam tori (rings) with a 10-inch (254mm) inside diameter and 14-inch (356mm) outside diameter with a thickness of 2 inches (50.8mm). High Notes are a variety of Note and are marked by three equidistant pieces of white tape wrapped around the torus."
+   },
+   {
+    "level": 3,
+    "title": "Alliance Stations",
+    "text": "There are two alliance stations on the short sides of the field, one for each alliance. Each station is divided into three smaller driver's stations where the teams that make up the alliance control their robots. In addition to the standard e-stop button, each driver's station now includes an autonomous stop (a-stop) that can be used to stop a robot during the autonomous period. Once the autonomous period ends, the a-stop expires and returns control of the robot to the team. The team number displays hung above the driver's stations have also been upgraded to support five-digit teams."
+   },
+   {
+    "level": 3,
+    "title": "Human Player Stations",
+    "text": "The only type of human player station in Crescendo is the Source. The two Sources (one per alliance) are used by human players to introduce Notes into the field using a chute and are located on the other side of the field from an alliance's Alliance Station. Robots can navigate to the Source using two AprilTags mounted on the left and right sides of the chute. Even though the Amps are not fully classified as human player stations, a human player is usually present at each one for the duration of a match to earn the coopertition and amplification bonuses for their corresponding alliances."
+   },
+   {
+    "level": 3,
+    "title": "Amps",
+    "text": "The two Amps are located on the same side of the field as their alliance's station. Once two Notes are scored in an Amp, a human player can press a button to amplify their alliance's Speaker points for ten seconds or until 4 notes are scored. Once the amplification ends, another two Notes must be scored before it can be reactivated. If both alliances score a Note in their Amp in the first 45 seconds of the teleoperated period, they can press another button to earn coopertition bonus. A Note used to earn the bonus cannot be used to amplify the Speaker."
+   },
+   {
+    "level": 3,
+    "title": "Speakers",
+    "text": "Each alliance has one Speaker located in between the left and center Alliance Stations of the opposing alliance. Each speaker includes an opening through which Notes can be scored, with the lowest edge of the opening 6.5 feet (2.0m) above the carpet and the highest edge 6.9 feet (2.1m) above the carpet. The opening is 3.42 feet (1.04m) wide and extends 2.33 feet (0.71m) into the field. Each Speaker also includes a Subwoofer that indicates whether the Speaker has been amplified and the amount of time left on the amplification. Alliances can earn the Melody Ranking Point (RP) by scoring at least 18 Notes (21 if the event is a district championship, 25 at the FIRST Championship) in the Amp and Speaker. This threshold is reduced to 15 Notes (18 if the event is a district championship, 21 at the FIRST Championship) if the coopertition bonus is earned."
+   },
+   {
+    "level": 3,
+    "title": "Stages",
+    "text": "The two Stages are three-legged trusses located 10.08 feet (3.07m) from its corresponding Alliance Station. Each Stage includes a six-sided Core suspended approximately 2.33 feet (0.71m) above the carpet and three metal chains connected between the legs of the truss. The chains droop to a height of 2.33 feet (0.71m) above the carpet and rest 1.33 feet (0.41m) away from the Core. The three wider sides of the Core also include a Trap where a Note can be scored, with the bottom of the Trap located 4.67 feet (1.42m) above the carpet.\nDuring the endgame, robots can earn points by climbing on the chains. An alliance can also earn the Ensemble RP by scoring at least 10 Stage points while having at least two climbing robots. Harmony points can also be earned if two robots successfully climb on the same chain. If a human player successfully tosses a High Note onto one of three pegs (known as a Microphone) on top of the Stage, any robots directly below that Microphone are Spotlit and earn additional climb points."
+   },
+   {
+    "level": 3,
+    "title": "Scoring Summary",
+    "text": "Action | Autonomous | Teleoperated | Ranking Points/Bonus <br>(in Qualification)\nRobot exits Starting Zone | 2 points |  | \nNote scored in Amp | 2 points | 1 point | \nNote scored in Speaker (Not amplified) | 5 points | 2 points | \nNote scored in Speaker (Amplified) |  | 5 points | \nNote scored in Trap |  | 5 points | \nClimb (Not Spotlit) |  | 3 points | \nClimb (Spotlit) |  | 4 points | \nPark |  | 1 point | \nHarmony |  | 2 points | \nMelody Bonus |  |  | 1 RP\nEnsemble Bonus |  |  | 1 RP\nCoopertition Bonus |  |  | Melody Bonus threshold reduced to 15 for both alliances (18 if the event is a district championship, 21 at the FIRST Championship)\nWin |  |  | 2 RP\nTie |  |  | 1 RP\nFoul | 2 points to opposing alliance | 2 points to opposing alliance | \nTech Foul | 5 points to opposing alliance | 5 points to opposing alliance | "
+   },
+   {
+    "level": 2,
+    "title": "FIRST Championship",
+    "text": "Event | Location | Date\nFIRST Championship | Houston, Texas | April 17 – 20"
+   },
+   {
+    "level": 1,
+    "title": "FIRST Championship Results",
+    "text": "The following tables show the winners of each division and the divisional playoff results."
+   },
+   {
+    "level": 2,
+    "title": "Division Winners",
+    "text": "Division | Captain | 1st Pick | 2nd Pick | 3rd Pick\nArchimedes | 4613 | 1678 | 4206 | 2718\nNewton | 254 | 1323 | 294 | 1189\nGalileo | 2056 | 987 | 1577 | 7558\nHopper | 6328 | 4481 | 9072 | 2370\nCurie | 2590 | 4476 | 7028 | 190\nMilstein | 604 | 9483 | 1058 | 78\nDaly | 1690 | 4522 | 9432 | 321\nJohnson | 5813 | 1477 | 3061 | 2582"
+   },
+   {
+    "level": 3,
+    "title": "Elimination Bracket",
+    "text": "As with all other events this season, the Championship divisional playoff follows a double elimination format. All matchups are best-of-one with the exception of Einstein Finals, which is a best-of-three series.\n | Archimedes | 108\n | Newton | 148 |  | \n |  |  | Newton | 130\n |  |  | Hopper | 127 |  | \n | Galileo | 152 |  |  |  | \n | Hopper | 165 |  | \n |  |  | Newton | 97 | \n |  |  | Daly | 91 |  |  |  |  | \n | Curie | 138 |  |  |  |  |  |  |  |  | \n | Milstein | 148 |  | \n |  |  | Milstein | 71\n |  |  | Daly | 105 |  | \n | Daly | 126 |  |  |  |  | \n | Johnson | 95 |  |  | Newton | 0 match wins\n |  |  |  | Daly | 2 match wins\n | Lower round 1 | Lower round 2 | Lower round 3 | Lower final | \n |  | Milstein | 153 | \n | Archimedes | 180 |  |  | Archimedes | 192 |  |  |  | Daly | 129\n |  |  |  | Hopper | 155 |  |  | \n |  | Hopper | 125 | \n | Curie | 141 |  |  | Curie | 119 |  | \n | Johnson | 140 |  |  | "
+   },
+   {
+    "level": 3,
+    "title": "Einstein Finals",
+    "text": "Division | Final 1 | Final 2 | Wins\nNewton | 99 | 120 | 0\nDaly | 119 | 123 | 2"
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Crescendo_(FIRST)"
+ },
+ "2025": {
+  "info": {
+   "Number of teams": "3,754",
+   "Number of regionals": "69",
+   "Number of district events": "125",
+   "Championship location": "Houston; George R. Brown Convention Center",
+   "Impact Award winner": "5985 - \"Project Bucephalus\"",
+   "Champions": "2910 - \"Jack in the Bot\"; 1323 - \"MadTown Robotics\"; 5026 - \"Iron Panthers\" ; 4272 - \"Maverick Robotics\""
+  },
+  "logo": "https://upload.wikimedia.org/wikipedia/en/b/b9/Reefscape_FRC_Logo.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail_unscaled",
+  "lead": "Reefscape, stylized as R≡≡FSCAPE and officially known as Reefscape presented by Haas for sponsorship reasons, was the FIRST Robotics Competition game for the 2025 season. The game is themed around exploring a coral reef as part of the FIRST-wide FIRST Dive season, which focuses on ocean exploration and conservation. Kickoff took place on January 4, 2025, and was broadcast on YouTube, including at local kickoff events featuring multiple teams.\n\nThe game is inspired by a concept submitted to the 2021 Game Design Challenge#Game_Design_Challenge \"Infinite Recharge (2021)\") by Team 1318 - \"Issaquah Robotics Society\". Game play centers around robots scoring PVC pipes (called Coral) and playground balls (called Algae) into goals on their side of the field. At the end of the match, robots move to a truss structure called the Barge and climb metal Cages to earn additional points.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Field and Scoring",
+    "text": "Reefscape is played on a 27 feet (8.2m) by 54 feet (16m) field covered in grey carpet. The field is surrounded by low polycarbonate walls on the long sides and taller alliance station walls on the short sides. The two Algae Processors on the long sides are also protected by a wall made of plastic mesh.\nThe field is divided in half by the Barge truss, with each half including an alliance's Reef and Processor. The Barge includes each alliance's Net and six Cages, three for each alliance. Alliances work to score Coral on their Reef, located at the center of their side of the field. Alliances can also score by retrieving Algae from their Reef and scoring them on their Barge. Algae can also be scored in the Processor for the opposing alliance's human player to place in the Barge."
+   },
+   {
+    "level": 2,
+    "title": "Game Pieces",
+    "text": "There are two game pieces in Reefscape: Coral and Algae. Coral are 4 inches (100mm) diameter COTS PVC pipes with a length of 11.875 inches (301.6mm). Algae are custom-produced green rubber playground balls with a diameter of 16 inches (410mm). Robots can carry a maximum of one of each game piece at a time during a match."
+   },
+   {
+    "level": 3,
+    "title": "Alliance Stations",
+    "text": "There are two alliance stations on the short sides of the field, one for each alliance. Each station is divided into three smaller driver's stations where the teams that make up the alliance control their robots. In addition to the standard e-stop button, each driver's station includes an autonomous stop (a-stop) that can be used to stop a robot during the autonomous period. Once the autonomous period ends, the a-stop expires and returns control of the robot to the team."
+   },
+   {
+    "level": 3,
+    "title": "Human Player Stations",
+    "text": "The only type of human player station in Reefscape in the Coral Station. The four stations (two per alliance) are located at the corners of the field and are used to introduce Coral into the field. Robots can navigate to the stations using an AprilTag mounted at the top middle of each station. Additionally, while the Processors are not fully classified as human player stations, human players can be stationed at them to score processed Algae into the Nets."
+   },
+   {
+    "level": 3,
+    "title": "Reefs",
+    "text": "The two Reefs (one per alliance) are hexagonal structures located at the center of their alliance's side of the field, 12 feet (3.7m) from the alliance station wall. Each Reef has 12 vertical pipes extending 6 feet (1.8m) from the field carpet with three sets of Branches where Coral can be scored. Coral can also be scored in six slanted troughs located at the base of each Reef.\nThe first set of Branches extends to 2.875 feet (0.876m) above the carpet and are angled up at 35 degrees. The second and third sets extend to 3.969 feet (1.210m) and 6 feet (1.8m) respectively, with the second set angled up at 35 degrees and the third set vertical to the carpet."
+   },
+   {
+    "level": 3,
+    "title": "Barge",
+    "text": "The Barge is a metal truss structure that supports the two Nets and six Cages. It is 29.17 feet (8.89m) wide, 3.67 feet (1.12m) deep, and 8.42 feet (2.57m) tall and is supported by two legs just outside of the field wall. The truss structure that supports the Nets is 5.17 feet (1.58m) above the field carpet.\n##### Nets\nThe two Nets (one per alliance) are suspended from the top of the Barge and are made of knit polyester mesh with a sewn cord border. Each Net is 4 feet (1.2m) wide by 12 feet (3.7m) long and is suspended so the lowest point is 6.34 feet (1.93m) above the field carpet.\n##### Cages\nThe six Cages (three per alliance) are 2 feet (0.61m) ft tall by 7.38 inches (187mm) wide rectangular structures made of welded metal. The Cages are hung from the Barge truss by metal chains in two different positions based on the strategy of each alliance. The deep position is the default and is 3.5 inches (89mm) from the field carpet. On the other hand, the shallow position is 2.45 feet (0.75m) from the carpet. The Cages are left in their existing position following each match unless an alliance requests changes to the positions of their Cages."
+   },
+   {
+    "level": 3,
+    "title": "Processors",
+    "text": "The two Processors (one per alliance) are integrated into the long sides of the field wall near the legs of the Barge truss. Algae scored into an alliance's Processor can be scored into the opposing alliance's Net by that alliance's human player."
+   },
+   {
+    "level": 3,
+    "title": "FIRST Championship",
+    "text": "Event | Location | Date | Winners\nFIRST Championship | Houston, Texas | April 16–19 | 1323, 2910, 4272, 5026"
+   },
+   {
+    "level": 1,
+    "title": "FIRST Championship Results",
+    "text": "At the championship event, teams are randomly divided into 8 divisions, each named after a pioneer of STEM. The following table show the winners of each division, who moved on to compete in the Einstein Tournament."
+   },
+   {
+    "level": 2,
+    "title": "Division Winners",
+    "text": "Division | Captain | 1st Pick | 2nd Pick | 3rd Pick\nArchimedes | 8044 | 2481 | 3940 | 4788\nCurie | 1771 | 3276 | 3478 | 166\nDaly | 2056 | 4613 | 6995 | 494\nGalileo | 4946 | 180 | 16 | 498\nHopper | 1768 | 2767 | 2877 | 4145\nJohnson | 1690 | 4414 | 2073 | 5166\nMilstein | 118 | 5895 | 324 | 957\nNewton | 1323 | 2910 | 4272 | 5026"
+   },
+   {
+    "level": 3,
+    "title": "Einstein Tournament Bracket",
+    "text": "As with all other events this season, the Championship playoff follows a double elimination format. All matchups are best-of-one with the exception of the Finals, which is a best-of-three series.\n | Archimedes | 223\n | Newton | 297 |  | \n |  |  | Newton | 284\n |  |  | Galileo | 237 |  | \n | Galileo | 237 |  |  |  | \n | Hopper | 221 |  | \n |  |  | Newton | 271 | \n |  |  | Johnson | 288 |  |  |  |  | \n | Curie | 251 |  |  |  |  |  |  |  |  | \n | Milstein | 239 |  | \n |  |  | Curie | 279\n |  |  | Johnson | 293 |  | \n | Daly | 269 |  |  |  |  | \n | Johnson | 269 |  |  | Johnson | 1 match win\n |  |  |  | Newton | 2 match wins\n | Lower round 1 | Lower round 2 | Lower round 3 | Lower final | \n |  | Curie | 255 | \n | Archimedes | 241 |  |  | Hopper | 139 |  |  |  | Newton | 301\n |  |  |  | Daly | 269 |  |  | \n |  | Galileo | 263 | \n | Milstein | 228 |  |  | Daly | 282 |  | \n | Daly | 275 |  |  | "
+   },
+   {
+    "level": 3,
+    "title": "Einstein Finals",
+    "text": "Division | Final 1 | Final 2 | Tiebreaker | Wins\nJohnson | 295 | 274 | 276 | 1\nNewton | 281 | 285 | 293 | 2"
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Reefscape"
+ },
+ "2026": {
+  "info": {
+   "Number of teams": "3,791",
+   "Number of regionals": "56",
+   "Number of district events": "144",
+   "Championship location": "Houston; George R. Brown Convention Center",
+   "Champions": "1323 - \"MadTown Robotics\"; 4065 - \"Nerds of Prey\"; 4414 - \"HighTide\"; 1538 - \"The Holy Cows\""
+  },
+  "logo": "https://upload.wikimedia.org/wikipedia/en/0/0e/Rebuilt_FRC_Logo.png",
+  "lead": "Rebuilt, stylized as REBUILT and officially known as Rebuilt presented by Haas, is the FIRST Robotics Competition game for the 2026 season. The game is themed around re-imagining the past as part of the FIRST-wide FIRST Age season, which focuses on archaeology. Kickoff took place on January 10, 2026.\n\nGame play centers on robots shooting high-density foam balls (called Fuel) into a central goal on their side of the field. At the end of the match, robots may move to a ladder-shaped structure called the Tower and climb up to three rungs to earn additional points.",
+  "sections": [
+   {
+    "level": 1,
+    "title": "Field and Scoring",
+    "text": "Rebuilt is played on a 27 ft (8.2 m) by 54 ft (16 m) field covered in grey carpet. The field is split into three zones: a Neutral Zone in the center between the Trenches, and an Alliance Zone on either side, between the Trench and Alliance Wall, containing the Robot Starting Line.\n\nThe field is divided in half by the Center Line: each half includes an alliance's Hub, Tower, Outpost, Depot, Bumps and Trenches. The Outpost includes each alliance's Corral and Chute. Alliances shoot Fuel into their Hub at the center of their side; points are only gained while the Hub is activated, which alternates throughout the match."
+   },
+   {
+    "level": 2,
+    "title": "Game Piece",
+    "text": "The only game piece is Fuel: 504 high-density yellow foam balls, each 5.91 in (15.0 cm) in diameter and about 0.5 lb (0.23 kg), made and sold exclusively by AndyMark. Before a match, most are placed in the Neutral Zone. Robots may be preloaded with up to eight."
+   },
+   {
+    "level": 1,
+    "title": "FIRST Championship",
+    "text": "Held at the George R. Brown Convention Center in Houston, Texas, from April 29 to May 2, 2026. FIRST will hold the Championship at the GRB through 2034. Teams were divided into 8 divisions of 75 teams each.\n\nDivision winners (captain, 1st, 2nd, 3rd pick):\nArchimedes | 5940, 9470, 3006, 7407\nCurie | 6800, 254, 8613, 1714\nDaly | 4414, 1323, 4065, 1538\nGalileo | 7769, 1690, 5181, 8229\nHopper | 2056, 6329, 3506, 4613\nJohnson | 6324, 4946, 2337, 2877\nMilstein | 1678, 2481, 4915, 4905\nNewton | 2910, 2046, 868, 4206"
+   },
+   {
+    "level": 2,
+    "title": "Einstein Finals",
+    "text": "Daly | 456 | 711 | 712 | 2 wins\nNewton | 518 | 561 | 406 | 1 win\nDaly division (4414, 1323, 4065, 1538) won the championship."
+   }
+  ],
+  "url": "https://en.wikipedia.org/wiki/Rebuilt_(FIRST)"
+ }
+}
