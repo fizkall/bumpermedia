@@ -23,7 +23,8 @@ function limited(k, max) {
 function page(t, w, kb) {
   const n = t.number, nm = esc(t.name || "Team " + n), L = [t.city, t.state].filter(Boolean).join(", "), Lc = [L, t.country].filter(Boolean).join(", ");
   const A = t.awards || [], Y = t.yearsParticipated || [], S = t.social || {}, ai = w && w.ai;
-  const photos = (t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u));
+  const tp = ((kb && kb.tbaPhotos) || []).filter((p) => safe(p.url));
+  const photos = [...new Set((t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u)).concat(tp.map((p) => p.url)))];
   const sponsors = ai && w.sponsors.length ? w.sponsors : t.sponsors || [];
   const R = [["Takım numarası", "<b>" + n + "</b>"]];
   t.school && R.push(["Okul / kurum", esc(t.school)]);
@@ -62,7 +63,7 @@ function page(t, w, kb) {
   }
   const ach = ai ? w.achievements : (t.achievements || []).concat(t.awardsText ? [t.awardsText] : []);
   ach.length && sec.push(["Başarılar", "<ul>" + ach.map((x) => "<li>" + esc(x).replace(/\n/g, "<br>") + "</li>").join("") + "</ul>"]);
-  photos.length && sec.push(["Fotoğraflar", '<div class="ph">' + photos.slice(0, 24).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>').join("") + "</div>"]);
+  photos.length && sec.push(["Fotoğraflar" + (tp.length ? " (" + tp.length + " tanesi The Blue Alliance'tan)" : ""), '<div class="ph">' + photos.slice(0, 30).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>').join("") + "</div>"]);
   sponsors.length && sec.push(["Sponsorlar (" + sponsors.length + ")", '<ul class="cols">' + sponsors.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>"]);
   Y.length && sec.push(["Sezonlar", "<p>" + Y.slice().sort((a, b) => a - b).join(", ") + "</p>"]);
   const contact = ai ? w.contact : t.contactText;
@@ -145,6 +146,16 @@ $("bigmap")&&mk("bigmap",{});if($("minimap")){mk("minimap",{zoomControl:!1,dragg
 })();</script></body></html>`;
 }
 
+// TBA'daki robot/takim fotograflari (imgur, cdphotothread, instagram): son 4 sezon, en fazla 16 foto, 3 sn sinir
+async function tbaPhotosFor(t) {
+  const T = require("./_tba");
+  const now = new Date().getFullYear(), Y = (t.yearsParticipated || []).map(Number).filter((y) => y >= 2000 && y <= now + 1).sort((a, b) => b - a).slice(0, 4);
+  if (!Y.length) Y.push(now);
+  const one = (y) => T.tba("/team/frc" + t.number + "/media/" + y, 24 * 3600000).then((l) => T.media(l, t.number, y).photos.filter((p) => p.url).map((p) => ({ url: p.url, view: p.view_url, year: y }))).catch(() => []);
+  const all = await Promise.race([Promise.all(Y.map(one)), new Promise((ok) => setTimeout(() => ok([]), 3000))]);
+  const seen = new Set(); return [].concat(...all).filter((p) => /^https:\/\//.test(p.url) && !seen.has(p.url) && seen.add(p.url)).slice(0, 16);
+}
+
 module.exports = async function handler(req, res) {
   const n = parseInt(String((req.query || {}).n || ""), 10);
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -158,8 +169,8 @@ module.exports = async function handler(req, res) {
     try { w = await WK.wikiFor(t, { generate: !limited(ip, 20) }); } catch (e) { w = await WK.wikiFor(t, { generate: false }).catch(() => null); }
     res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
     const KB = require("./_kb");
-    const [L, hist] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null)]);
-    return res.status(200).send(page(t, w, { L, hist }));
+    const [L, hist, tbaPhotos] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null), tbaPhotosFor(t).catch(() => [])]);
+    return res.status(200).send(page(t, w, { L, hist, tbaPhotos }));
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");
