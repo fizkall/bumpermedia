@@ -77,8 +77,13 @@ async function route(parts, q, opts) {
     return [200, { count: rows.length, total: d.teams.length, fields: ["number", "lat", "lon", "precision", "name", "city", "country", "active"], teams: rows, attribution: ATTR, geoSource: "Okul konumu: Bumper OSINT · Şehir merkezi: GeoNames (CC-BY 4.0)" }, "public, max-age=600, s-maxage=3600"];
   }
   if (a === "sponsors" && !b) return [200, Object.assign(W.sponsorStats(d, q), { attribution: ATTR }), "public, max-age=600, s-maxage=3600"];
+  if ((a === "active" || a === "aktif" || a === "pasif" || a === "passive" || a === "status-stats") && !b) {
+    const qq = Object.assign({}, q); if ((a === "pasif" || a === "passive") && !qq.list) qq.list = "pasif"; if (a === "aktif" && !qq.list) qq.list = "aktif";
+    return [200, await require("./_extra").activeStats(qq), "public, max-age=600, s-maxage=3600"];
+  }
   if (a === "closures" && !b) return [200, Object.assign(await W.closures(d, q), { attribution: ATTR }), "public, max-age=600, s-maxage=3600"];
   if (a === "stats" && !b) return [200, Object.assign(Q.stats(d, q), { attribution: ATTR })];
+  // Aktif/pasif: /active?country=&state=&city=&group_by=&list=active|passive&limit=&offset=&closures=1 (/aktif, /pasif kisayollari)
   // FRC Kaynaklari: /kb (sayilar), /kb/search?q=&category=&season=, /kb/<kategori>?..., /kb/<kategori>/<id>
   if (a === "kb") {
     const KB = require("./_kb");

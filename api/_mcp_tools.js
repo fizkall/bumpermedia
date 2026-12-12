@@ -940,6 +940,21 @@ const TOOLS = [
     run: () => X(() => require("./_extra").hardware()),
   },
   {
+    name: "get_active_passive_teams",
+    title: "Active and passive (inactive) FRC teams",
+    description: "Active vs passive FRC teams from the world archive. Active (aktif) = competed in the 2026 or 2027 season; passive (pasif) = last competed earlier. Returns totals and active percent for the filter (country, state, city, free text), a breakdown by country/state/city/rookie_year/decade with active and passive counts, optionally a paged list of active or passive teams (number, name, city, rookie year, active years), and optionally how many teams closed in each last season (closures). Use for questions like 'how many Turkish teams are still active', 'passive teams in Istanbul', 'which countries lost the most teams'.",
+    inputSchema: { type: "object", properties: {
+      country: { type: "string", maxLength: 200, description: "Country or comma separated countries, e.g. Turkey" },
+      state: { type: "string", maxLength: 200 }, city: { type: "string", maxLength: 200 }, q: { type: "string", maxLength: 120 },
+      group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade"] },
+      list: { type: "string", enum: ["active", "passive", "all"], description: "Also return a paged list of these teams" },
+      limit: { type: "integer", minimum: 1, maximum: 1000, default: 100 }, offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 },
+      closures: { type: "boolean", description: "Add counts of teams by their last season (slower)" },
+    }, additionalProperties: false },
+    annotations: Object.assign({ title: "Active/passive teams" }, RO),
+    run: (a) => X(() => require("./_extra").activeStats({ country: a.country, state: a.state, city: a.city, q: a.q, group_by: a.group_by, list: a.list, limit: a.limit, offset: a.offset, closures: a.closures ? "1" : "" })),
+  },
+  {
     name: "ask_frc",
     title: "Ask anything about FRC (universal search)",
     description: "Universal fallback: searches ALL Bumper Media data at once for any FRC question or keyword (team numbers, team names, cities, countries, seasons/years, events, rules, parts, grants, news, community OSINT). Use when no specific tool fits or a specific tool returned nothing. Detects team numbers and years in the text and adds the team record and season page automatically.",

@@ -102,3 +102,46 @@ function gameArchive(year) {
 }
 
 module.exports = { teamPhotos, season, news, newsStats, hardware, gameArchive, typeOf };
+
+// Aktif / pasif takimlar: ozet, gruplu kirilim, liste ve (istenirse) kapanis yillari
+// q: country, state, city (virgullu), group_by=country|state|city|rookie_year|decade, list=active|passive, limit, offset, closures=1
+async function activeStats(q) {
+  q = q || {};
+  const W = require("./_world");
+  const d = await W.data();
+  const base = Object.assign({}, q); delete base.status; delete base.limit; delete base.offset; delete base.list; delete base.group_by; delete base.closures;
+  const all = W.query(d, Object.assign({}, base, { limit: 1e6, maxLimit: 1e6, offset: 0, view: "simple" })).teams.map((x) => d.byNumber.get(x.number)).filter(Boolean);
+  const act = all.filter((t) => t.status === "aktif").length, pas = all.filter((t) => t.status === "pasif").length;
+  const pct = (a, b) => (a + b ? Math.round((1000 * a) / (a + b)) / 10 : null);
+  const out = {
+    rule: "aktif = " + W.ACTIVE_YEARS.join(" veya ") + " sezonunda yarışmış takım; pasif = son yarıştığı sezon bundan önce",
+    active_seasons: W.ACTIVE_YEARS,
+    known: d.activeKnown !== false,
+    filters: { country: q.country || null, state: q.state || null, city: q.city || null, q: q.q || null },
+    teams: all.length, active: act, passive: pas, unknown: all.length - act - pas, active_percent: pct(act, pas),
+  };
+  const gb = String(q.group_by || (q.country ? (q.state ? "city" : "state") : "country"));
+  const keyF = { country: (t) => t.country || "?", state: (t) => t.state || "?", city: (t) => t.city || "?", rookie_year: (t) => t.rookieYear || "?", decade: (t) => (t.rookieYear ? Math.floor(t.rookieYear / 10) * 10 + "s" : "?") }[gb];
+  if (keyF) {
+    const m = new Map();
+    for (const t of all) { const k = String(keyF(t)); const e = m.get(k) || { key: k, teams: 0, active: 0, passive: 0 }; e.teams++; if (t.status === "aktif") e.active++; else if (t.status === "pasif") e.passive++; m.set(k, e); }
+    const top = Math.min(500, parseInt(q.top, 10) || 100);
+    out.group_by = gb;
+    out.groups = [...m.values()].map((e) => Object.assign(e, { active_percent: pct(e.active, e.passive) })).sort((a, b) => (gb === "rookie_year" || gb === "decade" ? String(a.key).localeCompare(String(b.key)) : b.teams - a.teams)).slice(0, top);
+  }
+  const lw = String(q.list || "").toLowerCase();
+  if (/^(active|aktif|passive|pasif|all|tumu|tümü)$/.test(lw)) {
+    const want = /^(active|aktif)$/.test(lw) ? "aktif" : /^(passive|pasif)$/.test(lw) ? "pasif" : null;
+    const rows = all.filter((t) => !want || t.status === want).sort((a, b) => a.number - b.number);
+    const limit = Math.min(1000, Math.max(1, parseInt(q.limit, 10) || 100)), offset = Math.max(0, parseInt(q.offset, 10) || 0);
+    out.list = { status: want || "tümü", total: rows.length, offset, limit, hasMore: offset + limit < rows.length, nextOffset: offset + limit < rows.length ? offset + limit : null,
+      teams: rows.slice(offset, offset + limit).map((t) => ({ number: t.number, name: t.name, city: t.city || null, state: t.state || null, country: t.country || null, rookie_year: t.rookieYear || null, status: t.status || null, active_years: t.activeYears || [], page: "https://bumpermedia.online/takim/" + t.number })) };
+  }
+  if (q.closures === "1" || q.closures === true || q.closures === "true") {
+    try { const c = await Promise.race([W.closures(d, { country: q.country, list: "0" }), new Promise((_, r) => setTimeout(() => r(new Error("zaman aşımı")), 12000))]); out.closures = { by_last_season: c.byLastSeason, seasons_played: c.seasonsPlayed, closed: c.closed, note: c.note }; }
+    catch (e) { out.closures = { error: "Kapanış yılları şu an hesaplanamadı: " + e.message }; }
+  }
+  out.attribution = { text: "Powered by The Blue Alliance", url: "https://www.thebluealliance.com" };
+  return out;
+}
+module.exports.activeStats = activeStats;

@@ -210,7 +210,7 @@ module.exports = async function handler(req, res) {
           "/api/v1/provinces", "/api/v1/province/{il}/teams", "/api/v1/awards?year=&q=", "/api/v1/rookies/{yil}", "/api/v1/teams/full",
           "/api/v1/world/status", "/api/v1/world/countries", "/api/v1/world/teams?q=&country=&state=&city=&rookie=&has=&sort=&fields=&view=&limit=&offset=",
           "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/team/{numara}/detail?include=coverage,site,wiki,wayback,tba", "/api/v1/world/team/{numara}/wiki", "/api/v1/world/team/{numara}/wayback", "/api/v1/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=&level=&(teams filtreleri)", "/api/v1/world/export?view=simple|full",
-          "/api/v1/world/team/{numara}/photos", "/api/v1/world/kb?q=", "/api/v1/world/kb/search?q=&category=&season=&vendor=&tag=&team=", "/api/v1/world/kb/{kategori}/{id}", "/api/v1/world/kb/season/{yil}", "/api/v1/world/kb/news?q=&team=&city=&type=&exclude=", "/api/v1/world/kb/news-stats?exclude=", "/api/v1/world/kb/hardware", "/api/v1/world/kb/game-archive/{yil}", "/api/v1/world/kb/event/{event_key}",
+          "/api/v1/world/team/{numara}/photos", "/api/v1/world/active?country=&state=&city=&group_by=&list=active|passive&limit=&offset=&closures=1", "/api/v1/world/kb?q=", "/api/v1/world/kb/search?q=&category=&season=&vendor=&tag=&team=", "/api/v1/world/kb/{kategori}/{id}", "/api/v1/world/kb/season/{yil}", "/api/v1/world/kb/news?q=&team=&city=&type=&exclude=", "/api/v1/world/kb/news-stats?exclude=", "/api/v1/world/kb/hardware", "/api/v1/world/kb/game-archive/{yil}", "/api/v1/world/kb/event/{event_key}",
           "/api/v1/tba/{TBA v3 yolu}", "/api/v1/statbotics/{Statbotics v3 yolu}",
         ],
         query: {

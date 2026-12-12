@@ -139,7 +139,7 @@ r = await rpc("ping");
 t("ping", r.body.result && Object.keys(r.body.result).length === 0);
 r = await rpc("tools/list");
 const names = r.body.result.tools.map((x) => x.name);
-t("27 araç listelenir", names.length === 27 && ["ask_frc", "tba_api", "statbotics_api", "bumper_api", "get_event_teams", "get_team_competition_history", "get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel", "list_events", "get_team_history", "get_team_matches", "get_match_details", "get_event_awards", "get_district_rankings", "search_world_teams", "get_world_team_detail", "get_world_stats"].every((n) => names.includes(n)), names);
+t("28 araç listelenir", names.length === 28 && ["get_active_passive_teams", "ask_frc", "tba_api", "statbotics_api", "bumper_api", "get_event_teams", "get_team_competition_history", "get_team_full_profile", "get_event_analytics", "compare_teams_for_alliance", "search_bumper_media_intel", "list_events", "get_team_history", "get_team_matches", "get_match_details", "get_event_awards", "get_district_rankings", "search_world_teams", "get_world_team_detail", "get_world_stats"].every((n) => names.includes(n)), names);
 t("araçlarda şema + açıklama + readOnlyHint, run sızmaz", r.body.result.tools.every((x) => x.inputSchema && x.inputSchema.type === "object" && x.description.length > 80 && x.annotations.readOnlyHint === true && x.title && !("run" in x)));
 t("açıklamalar İngilizce", r.body.result.tools.every((x) => !/[ğşıçĞŞİÇ]/.test(x.description + JSON.stringify(x.inputSchema))), r.body.result.tools.map((x) => x.name));
 r = await rpc("bilinmeyen/metot");
