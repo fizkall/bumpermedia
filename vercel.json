@@ -391,6 +391,10 @@
     {
       "path": "/api/world-archive/kb/media",
       "schedule": "37 2 * * *"
+    },
+    {
+      "path": "/api/world-archive/kb/daily",
+      "schedule": "13 6 * * *"
     }
   ],
   "functions": {

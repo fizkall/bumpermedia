@@ -198,6 +198,14 @@ const NEWS_ITEM = {
 };
 const ADMIN_TOOLS = [
   {
+    name: "run_daily_posts",
+    title: "Run the daily automatic posts now",
+    description: "Admin only. Publishes the daily automatic news posts now (normally a cron does this every morning): 'Bu nedir?' explainers written from FRC resources wiki pages plus one active Turkish team introduction, never repeating a topic. count = how many (default 3), force = post even if today's posts are done, dry = preview without publishing. Without arguments also returns today's status.",
+    inputSchema: { type: "object", properties: { count: { type: "integer", minimum: 1, maximum: 10, default: 3 }, force: { type: "boolean" }, dry: { type: "boolean" } }, additionalProperties: false },
+    annotations: { title: "Daily posts", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    run: async (a, ctx) => { admin(ctx); return require("./_daily").run({ budgetMs: 50000, count: a.count, force: !!a.force, dry: !!a.dry }); },
+  },
+  {
     name: "add_frc_news",
     title: "Add news to Bumper Media (admin)",
     description: "Adds news articles to the Bumper Media FRC resources wiki as published 'olay' (news) records. One item per distinct news story; put the Turkish and English versions of the same story in one item (title/summary and title_en/summary_en). Do not invent dates, places or translations. Records with the same title are merged. Returns the page URLs.",

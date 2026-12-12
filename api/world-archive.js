@@ -85,6 +85,10 @@ module.exports = async function handler(req, res) {
       if (b === "file" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron yükleyemez" }); try { return send(res, 200, await KB.fileImport(body)); } catch (e) { return send(res, 502, { error: String(e.message || e).slice(0, 200) }); } }
       if (b === "team358" && req.method === "POST") return send(res, 200, await require("./_team358").run({ budgetMs: 45000, force: !!(body && body.force), years: body && body.years })); // gece: once veriyi sadelestir, sonra eksik foto/logo
       if (b === "media" && req.method === "POST") return send(res, 200, await KB.mediaBatch({ category: body && body.category, budgetMs: 50000 }));
+      // Gunluk otomatik paylasim: cron her sabah 3 haber; yonetici POST ile hemen calistirir (force, count, dry)
+      if (b === "daily" && req.method === "GET" && cron) return send(res, 200, await require("./_daily").run({ budgetMs: 52000 }));
+      if (b === "daily" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron yalnızca GET" }); return send(res, 200, await require("./_daily").run({ budgetMs: 52000, force: !!(body && body.force), count: body && body.count, dry: !!(body && body.dry) })); }
+      if (b === "daily-status" && req.method === "GET") return send(res, 200, await require("./_daily").status());
       if (b === "ai" && req.method === "GET" && cron) return send(res, 200, await KB.aiBatch({ budgetMs: 52000 })); // gece: duzenlenmemisleri sirayla duzenle
       if (b === "known" && req.method === "GET") return send(res, 200, await KB.known());
       if (b === "sources" && req.method === "GET") return send(res, 200, await KB.sources());
