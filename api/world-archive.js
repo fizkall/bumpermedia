@@ -88,6 +88,8 @@ module.exports = async function handler(req, res) {
       // Gunluk otomatik paylasim: cron her sabah 3 haber; yonetici POST ile hemen calistirir (force, count, dry)
       if (b === "daily" && req.method === "GET" && cron) return send(res, 200, await require("./_daily").run({ budgetMs: 52000 }));
       if (b === "daily" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron yalnızca GET" }); return send(res, 200, await require("./_daily").run({ budgetMs: 52000, force: !!(body && body.force), count: body && body.count, dry: !!(body && body.dry) })); }
+      // IndexNow: yonetici tum haber adreslerini (ve ana sayfalari) arama motorlarina toplu bildirir
+      if (b === "indexnow" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron yalnızca GET" }); const items = await KB.newsItems().catch(() => []); const urls = ["https://bumpermedia.online/", "https://bumpermedia.online/hakkimizda", "https://bumpermedia.online/haberler"].concat(items.map((x) => "https://bumpermedia.online" + KB.itemPath(x.it))); return send(res, 200, Object.assign({ urls: urls.length }, await require("./_indexnow").submit(urls, { force: true, timeoutMs: 15000 }))); }
       if (b === "daily-status" && req.method === "GET") return send(res, 200, await require("./_daily").status());
       if (b === "ai" && req.method === "GET" && cron) return send(res, 200, await KB.aiBatch({ budgetMs: 52000 })); // gece: duzenlenmemisleri sirayla duzenle
       if (b === "known" && req.method === "GET") return send(res, 200, await KB.known());

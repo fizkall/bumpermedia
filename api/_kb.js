@@ -928,7 +928,9 @@ async function addNews(news, by) {
   const imp = await importItems(list, { by: by || "haber" });
   // Metin zaten editorden geldi: toplu yapay zeka duzenlemesi bunlari yeniden yazmasin
   if (imp.ids.length) { const v = await readCat("olay", true), now = new Date().toISOString(); for (const k of imp.ids) { const it = v.items[k.split("/")[1]]; if (it && !it.aiAt) it.aiAt = now; } await writeCat("olay", v); await approveItems(imp.ids, true); }
-  return { ok: imp.ok, ids: imp.ids, titles: list.map((x) => x.title), pages: imp.ids.map((x) => SITE + keyPath(x)) };
+  const pages = imp.ids.map((x) => SITE + keyPath(x));
+  const indexnow = pages.length ? await require("./_indexnow").news(pages).catch(() => null) : null; // Bing/Yandex'e aninda bildir
+  return { ok: imp.ok, ids: imp.ids, titles: list.map((x) => x.title), pages, indexnow };
 }
 async function fileImport(o) {
   o = o || {};
