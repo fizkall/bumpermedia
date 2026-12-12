@@ -147,6 +147,11 @@
       "source": "/index.html",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/oyun-arsivi.html",
+      "destination": "/oyun-arsivi",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -177,6 +182,10 @@
     {
       "source": "/arastirma",
       "destination": "/arastirma.html"
+    },
+    {
+      "source": "/oyun-arsivi",
+      "destination": "/oyun-arsivi.html"
     },
     {
       "source": "/takim/:n(\\d{1,5})",
