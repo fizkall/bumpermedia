@@ -23,6 +23,7 @@
     ".bd-it .t{flex:1;min-width:0}.bd-it .t a{color:var(--tx);font-weight:600;text-decoration:none}.bd-it .t div{font-size:12px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd-s{font-size:12px;color:var(--tx3)}.bd-h{font-size:13px;font-weight:700;margin:16px 0 4px}</style>";
 
   window.renderAdminData = async function () {
+    try { localStorage.setItem("bmAdmin", "1"); } catch (e) {}
     setMid(adminBackHeader("Data"), CSS + '<div id="bd" class="bd-s">Yükleniyor…</div>');
     var box = document.getElementById("bd");
     try { await admin("kb/reclass", {}); } catch (e) {}
