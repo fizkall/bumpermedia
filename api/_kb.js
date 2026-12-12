@@ -407,7 +407,7 @@ async function applyCanon(force) {
 }
 async function importItems(list, opts) {
   opts = opts || {};
-  await applyCanon().catch(() => null);
+  await applyCanon().catch(() => null); await seedNewsOnce().catch((e) => console.warn("[news-seed]", e.message));
   const out = { ok: 0, skipped: 0, photos: 0, byCategory: {}, ids: [], refs: [] };
   const groups = new Map();
   const src = (Array.isArray(list) ? list : []).slice(0, 500);
@@ -570,7 +570,7 @@ function brief(it) {
   return o;
 }
 async function search(q) {
-  await applyCanon().catch(() => null);
+  await applyCanon().catch(() => null); await seedNewsOnce().catch((e) => console.warn("[news-seed]", e.message));
   q = q || {};
   q = q || {};
   const cats = String(q.category || "").split(",").filter((c) => CATS[c]);
@@ -876,6 +876,17 @@ const NEWS_SYS = "Sen bir FRC/FTC/FLL haber editörüsün. Verilen metin bir soh
   "Sohbet soruları, yorumlar, nasıl yapılır açıklamaları, prompt taslakları, kişiler hakkında araştırmalar ve haber olmayan her şeyi atla. Uydurma bilgi ekleme; metinde olmayan tarih/yer yazma. " +
   "Yalnızca şu JSON'u döndür: {\"news\":[{\"title\":\"Türkçe başlık\",\"title_en\":\"İngilizce başlık (varsa)\",\"summary\":\"Türkçe açıklama (metindeki gibi)\",\"summary_en\":\"İngilizce açıklama (varsa)\",\"date\":\"YYYY-MM-DD ya da boş\",\"city\":\"\",\"country\":\"\",\"organizer\":\"düzenleyen takım/kurum\",\"teams\":[takım numaraları],\"tags\":[\"FRC\",...],\"links\":[\"metinde geçen http adresleri\"]}]}";
 // Yapay zekasiz: "Başlık/Açıklama" ya da "Title/Description" bicimli dosya, ya da tek gonderi (ilk satir baslik)
+
+// Tek seferlik haber yuklemesi: Bumper Media Gemini haber arsivi (133 haber). Depoda isaret varsa bir daha calismaz.
+let NEWS_SEED_AT = 0;
+async function seedNewsOnce() {
+  if (Date.now() - NEWS_SEED_AT < 10 * 60e3) return; NEWS_SEED_AT = Date.now();
+  const flag = await S.getJson("kb/seed-news1.json", { fresh: true }).catch(() => null);
+  if (flag && flag.done) return;
+  const list = require("./_seeds_news1.json");
+  let ok = 0; for (let i = 0; i < list.length; i += 30) ok += (await addNews(list.slice(i, i + 30), "haber arşivi (Gemini)")).ok;
+  await S.putJson("kb/seed-news1.json", { done: true, ok, at: new Date().toISOString() }); // ayni basliklar birlesir, tekrar calismasi zararsiz
+}
 async function newsParse(o) {
   o = o || {};
   const P = require("./_news_parse");
@@ -1214,7 +1225,7 @@ async function page(req, res, parts) {
   const [cat, id] = parts;
   const q = req.query || {};
   let html, code = 200, SHORT = false;
-  await applyCanon().catch(() => null);
+  await applyCanon().catch(() => null); await seedNewsOnce().catch((e) => console.warn("[news-seed]", e.message));
   if (id && canonRedirect(id)) { res.setHeader("Location", canonRedirect(id)); res.setHeader("Cache-Control", "public, max-age=3600"); return res.status(301).end(); }
   if (cat === "duzenle" && !id) {
     const k = String(q.k || "").split("/"); let it = null;
