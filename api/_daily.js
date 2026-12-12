@@ -47,7 +47,7 @@ async function write(kind, facts, budgetMs) {
 }
 
 async function makeWiki(c, budgetMs) {
-  const it = c.it, page = SITE + "/kaynaklar/" + it.category + "/" + it.id;
+  const it = c.it, page = SITE + require("./_kb").itemPath(it);
   const facts = { konu: it.title, kategori: it.category, ozet: String(it.summaryTr || it.summary || "").slice(0, 1500), bilgiler: (it.facts || []).slice(0, 12), uretici: it.vendor, sezonlar: it.seasons || it.year, etiketler: it.tags };
   let w;
   try { w = await write("wiki", facts, budgetMs); } catch (e) { w = { title: "Bu nedir? " + it.title, summary: String(it.summaryTr || it.summary).slice(0, 1200) + "\n\nAyrıntılar: " + page, fallback: e.message }; }

@@ -64,7 +64,7 @@ module.exports = async function handler(req, res) {
         const list = body && (body.items || body.kayitlar);
         if (!Array.isArray(list)) return send(res, 400, { error: "Beklenen: { items: [...] }", categories: Object.keys(KB.CATS) });
         const r = await KB.importItems(list, { by: who });
-        return send(res, 200, Object.assign(r, { pages: r.ids.slice(0, 200).map((x) => "https://bumpermedia.online/kaynaklar/" + x) }));
+        return send(res, 200, Object.assign(r, { pages: r.ids.slice(0, 200).map((x) => "https://bumpermedia.online" + KB.keyPath(x)) }));
       }
       if (b === "edit" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron düzenleyemez" }); try { return send(res, 200, await KB.editItem(body && body.key, body && body.patch, { by: who })); } catch (e) { return send(res, e.code || 500, { error: String(e.message || e).slice(0, 200) }); } }
       if (b === "team-photo-remove" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron silemez" }); try { return send(res, 200, await KB.removeTeamPhoto(body && body.n, body && body.url, who)); } catch (e) { return send(res, e.code || 500, { error: String(e.message || e).slice(0, 200) }); } }

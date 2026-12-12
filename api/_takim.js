@@ -79,7 +79,7 @@ function page(t, w, kb) {
     const KB = require("./_kb"), found = new Map(), used = new Set();
     for (const s of sec) if (["Hakkında", "Başarılar", "Notlar", "İletişim"].includes(s[0]) || /^Sponsorlar/.test(s[0])) s[1] = KB.linkHtml(kb.L, s[1], { used, found });
     const rel = new Map();
-    for (const it of KB.forTeam(kb.L, n)) rel.set("/kaynaklar/" + it.category + "/" + it.id, { url: "/kaynaklar/" + it.category + "/" + it.id, title: it.title, it });
+    for (const it of KB.forTeam(kb.L, n)) rel.set(KB.itemPath(it), { url: KB.itemPath(it), title: it.title, it });
     for (const [u, e] of found) rel.set(u, e);
     if (rel.size) sec.push(["FRC Kaynakları (" + rel.size + ")", "<ul>" + [...rel.values()].slice(0, 60).map((e) => '<li><a href="' + e.url + '">' + esc(e.title) + '</a> <span class="mu">· ' + esc((KB.CATS[e.it.category] || {}).one || "") + (e.it.year ? " " + e.it.year : "") + "</span></li>").join("") + "</ul>"]);
   }

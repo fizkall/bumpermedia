@@ -2,7 +2,7 @@
 // kontrol sistemi donanimlari (WPILib) ve FRC oyun/saha arsivi.
 "use strict";
 const SITE = "https://bumpermedia.online";
-const page = (it) => SITE + "/kaynaklar/" + it.category + "/" + it.id;
+const page = (it) => SITE + require("./_kb").itemPath(it);
 
 // Takimin fotograflari: arsiv kaydi + TBA (son 4 sezon); yoneticinin gizledikleri cikarilir
 async function teamPhotos(n) {
