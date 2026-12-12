@@ -875,6 +875,18 @@ const NEWS_SYS = "Sen bir FRC/FTC/FLL haber editörüsün. Verilen metin bir soh
   "Metindeki HER AYRI HABERİ çıkar. Aynı haberin Türkçe ve İngilizce sürümleri, kısa/uzun başlık denemeleri TEK haberdir: başlık ve açıklamayı metinde yazıldığı gibi al (Türkçesini title/summary'ye, İngilizcesini title_en/summary_en'e koy; yalnızca bir dil varsa diğerini boş bırak, çeviri uydurma). " +
   "Sohbet soruları, yorumlar, nasıl yapılır açıklamaları, prompt taslakları, kişiler hakkında araştırmalar ve haber olmayan her şeyi atla. Uydurma bilgi ekleme; metinde olmayan tarih/yer yazma. " +
   "Yalnızca şu JSON'u döndür: {\"news\":[{\"title\":\"Türkçe başlık\",\"title_en\":\"İngilizce başlık (varsa)\",\"summary\":\"Türkçe açıklama (metindeki gibi)\",\"summary_en\":\"İngilizce açıklama (varsa)\",\"date\":\"YYYY-MM-DD ya da boş\",\"city\":\"\",\"country\":\"\",\"organizer\":\"düzenleyen takım/kurum\",\"teams\":[takım numaraları],\"tags\":[\"FRC\",...],\"links\":[\"metinde geçen http adresleri\"]}]}";
+// Yapay zekasiz: "Başlık/Açıklama" ya da "Title/Description" bicimli dosya, ya da tek gonderi (ilk satir baslik)
+async function newsParse(o) {
+  o = o || {};
+  const P = require("./_news_parse");
+  const text = String(o.text || "").slice(0, 3e6);
+  let news = Array.isArray(o.news) ? o.news : o.post ? P.parsePost(text) : P.parseNews(text);
+  if (o.post && Array.isArray(o.photos) && news[0]) news = [Object.assign({}, news[0], { photos: o.photos.filter((p) => typeof p === "string" && p.length < 3e6).slice(0, 6) })].concat(news.slice(1));
+  if (!news.length) return { ok: 0, found: 0, reason: "metinde haber bulunamadı" };
+  let ok = 0, ids = [], titles = [], pages = [];
+  for (let i = 0; i < news.length; i += 30) { const r = await addNews(news.slice(i, i + 30), o.by || "haber"); ok += r.ok; ids = ids.concat(r.ids); titles = titles.concat(r.titles); pages = pages.concat(r.pages || []); }
+  return { ok, found: news.length, ids, titles, pages };
+}
 async function newsImport(o) {
   o = o || {};
   const text = str(o.text, 12000).replace(/\\?\[span\\?_\d+\\?\]\((start|end)\\?_span\)/g, "");
@@ -891,11 +903,13 @@ async function newsImport(o) {
 // Yapilandirilmis haber listesini "olay" kaydi olarak ekler ve onaylar (panel, APK ve MCP kullanir)
 async function addNews(news, by) {
   const list = (Array.isArray(news) ? news : []).slice(0, 30).map((n) => {
+    n = n || {};
     const title = str(n && (n.title || n.title_en), 200); if (!title) return null;
     const en = str(n.summary_en, 4000), sections = en || n.title_en ? [{ title: "English", level: 1, text: (n.title_en ? str(n.title_en, 200) + "\n\n" : "") + (en || "") }] : [];
     const facts = [].concat(n.organizer ? [{ k: "Düzenleyen", v: str(n.organizer, 200) }] : [], n.title_en ? [{ k: "İngilizce başlık", v: str(n.title_en, 200) }] : []);
     return { category: "olay", title, summary: str(n.summary || n.summary_en, 3000), sections, date: n.date, city: n.city, country: n.country,
-      teams: n.teams, tags: [].concat(n.tags || [], ["Bumper Media haberi"]), facts, links: (n.links || []).map((u) => ({ url: u })) };
+      location: n.location, teams: n.teams, tags: [].concat(n.tags || [], ["Bumper Media haberi"]), facts: facts.concat(n.when ? [{ k: "Tarih", v: str(n.when, 120) }] : []),
+      links: (n.links || []).map((u) => ({ url: u })), photos: Array.isArray(n.photos) ? n.photos.slice(0, 6) : undefined };
   }).filter(Boolean);
   if (!list.length) return { ok: 0, ids: [], titles: [] };
   const imp = await importItems(list, { by: by || "haber" });
@@ -1333,4 +1347,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { newsParse, addNews, newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

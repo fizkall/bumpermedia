@@ -43,8 +43,11 @@
         '<div class="bd-row"><button class="bd-b" id="bd-irr">⚠ "Alakasız olabilir" işaretlileri göster</button><button class="bd-b" id="bd-aidone">✨ Düzenlenenleri göster</button><button class="bd-b" id="bd-pend">⏳ Onay bekleyenler</button></div>';
       html += '<div class="bd-h">📝 Önerilen değişiklikler (wiki)</div><div class="bd-s">Ziyaretçiler sayfalardaki "✏️ Düzenle" ya da "Yeni sayfa öner" ile değişiklik önerir; sen uygulayınca yayına girer.</div><div id="bd-sug" class="bd-s">Yükleniyor…</div>';
       html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
+      html += '<div class="bd-h">📰 Haber ekle</div><div class="bd-s">Gönderi metnini yapıştır: ilk satır başlık, kalanı açıklama (ya da "Başlık:/Açıklama:" ve İngilizcesi "Title:/Description:"). Gönderi fotoğrafını seç, Ekle\'ye bas; doğrudan yayına girer.</div>' +
+        '<div class="bd-row"><textarea id="bd-ntext" rows="7" style="flex:1;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--br2);background:var(--bg2);color:var(--tx);font:inherit" placeholder="Başlık&#10;&#10;Açıklama metni…"></textarea></div>' +
+        '<div class="bd-row"><input type="file" id="bd-nphoto" accept="image/*" multiple><button class="bd-b p" id="bd-ngo">📰 Haberi ekle</button></div><div id="bd-nprev" class="bd-row"></div><div id="bd-nlog" class="bd-s"></div>';
       html += '<div class="bd-h">Dosya yükle · yapay zekâ sıralasın</div><div class="bd-s">PDF, TXT, MD, CSV, JSON, HTML (Word için önce PDF olarak kaydet). Dosya parçalara bölünür; her parçayı yapay zekâ okuyup doğru kategoriye koyar, Türkçe özet ve makale yazar. Her parça 1 yapay zekâ kullanımıdır.</div>' +
-        '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><label class="bd-s" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bd-fnews"> 📰 Haber dosyası: içindeki her haberi ayrı kayıt yap (Gemini/ChatGPT sohbeti, haber taslakları; Türkçe + İngilizce sürüm birlikte saklanır, kayıtlar doğrudan onaylı yayına girer)</label><div id="bd-flog" class="bd-s"></div>';
+        '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><label class="bd-s" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bd-fnews"> 📰 Haber dosyası: içindeki her haberi ayrı kayıt yap ("Başlık/Açıklama" ya da "Title/Description" yazan sohbet/taslak dosyası; yapay zekâ kullanmaz, Türkçe + İngilizce sürüm birlikte saklanır, doğrudan yayına girer)</label><div id="bd-flog" class="bd-s"></div>';
       html += '<div class="bd-h">Veri ekle</div><div class="bd-row"><a class="bd-b p" href="/arastirma" target="_blank">Araştırma ekranını aç</a><a class="bd-b" href="/indir/bumper-arastirma.apk">Uygulamayı indir (APK)</a></div>' +
         '<div class="bd-row"><input id="bd-year" type="number" placeholder="Sezon (ör. 2025)" value="' + new Date().getFullYear() + '"><button class="bd-b" id="bd-tba">TBA etkinliklerini çek</button></div>' +
         '<div class="bd-h">Kaynak linkleri</div><div class="bd-s">Araştırma her çalıştığında bu linkler okunur ve sayfaya dönüşür.</div><div class="bd-row"><input id="bd-url" placeholder="https://…"><select id="bd-ucat"><option value="auto">Otomatik</option>' +
@@ -94,6 +97,21 @@
         return t;
       }
       function chunks(t, n) { var out = [], paras = t.replace(/\r/g, "").split(/\n\s*\n/), cur = ""; paras.forEach(function (p) { if ((cur + "\n\n" + p).length > n && cur) { out.push(cur); cur = ""; } while (p.length > n) { out.push(p.slice(0, n)); p = p.slice(n); } cur = cur ? cur + "\n\n" + p : p; }); if (cur.trim()) out.push(cur); return out; }
+      function shrink(f) { return new Promise(function (ok, no) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.85)); }; im.onerror = function () { no(new Error(f.name + " okunamadı")); }; im.src = u; }); }
+      document.getElementById("bd-nphoto").onchange = function () { var pv = document.getElementById("bd-nprev"); pv.innerHTML = ""; [].slice.call(this.files, 0, 6).forEach(function (f) { var i = document.createElement("img"); i.src = URL.createObjectURL(f); i.style.cssText = "height:80px;border-radius:8px"; pv.appendChild(i); }); };
+      document.getElementById("bd-ngo").onclick = async function () {
+        var b = this, lg = document.getElementById("bd-nlog"), t = document.getElementById("bd-ntext").value.trim();
+        if (!t) { toast("Önce metni yapıştır"); return; }
+        b.disabled = true; b.textContent = "Ekleniyor…";
+        try {
+          var ph = []; var fs2 = document.getElementById("bd-nphoto").files; for (var i = 0; i < Math.min(fs2.length, 6); i++) ph.push(await shrink(fs2[i]));
+          var j = await admin("kb/news", { text: t, post: true, photos: ph });
+          if (!j.ok) throw new Error(j.reason || "eklenemedi");
+          lg.innerHTML = "✅ Eklendi: " + j.titles.map(function (x, k) { return '<a href="' + h(j.pages[k] || "#") + '" target="_blank">' + h(x) + "</a>"; }).join(" · ");
+          document.getElementById("bd-ntext").value = ""; document.getElementById("bd-nphoto").value = ""; document.getElementById("bd-nprev").innerHTML = ""; toast("Haber yayında");
+        } catch (e) { lg.textContent = "Hata: " + e.message; }
+        b.disabled = false; b.textContent = "📰 Haberi ekle";
+      };
       document.getElementById("bd-fgo").onclick = async function () {
         var b = this, lg = document.getElementById("bd-flog"), fs = document.getElementById("bd-file").files;
         if (!fs.length) { toast("Önce dosya seç"); return; }
@@ -103,11 +121,11 @@
           var f = fs[k];
           try {
             say(f.name + ": okunuyor…");
+            if (news) { var jn = await admin("kb/news", { name: f.name, text: await fileText(f) }); ok += jn.ok; say(jn.found ? "✓ " + f.name + ": " + jn.found + " haber bulundu, " + jn.ok + " kayıt eklendi/güncellendi" : "– " + f.name + ": " + (jn.reason || "haber bulunamadı")); continue; }
             var parts = chunks(await fileText(f), 8000);
             if (parts.length > 40 && !confirm(f.name + " " + parts.length + " parçaya bölündü (" + parts.length + " yapay zekâ kullanımı). Devam edilsin mi?")) { say(f.name + ": iptal edildi"); continue; }
             for (var i = 0; i < parts.length; i++) {
               b.textContent = f.name.slice(0, 20) + " " + (i + 1) + "/" + parts.length;
-              if (news) { try { var jn = await admin("kb/news", { name: f.name, text: parts[i] }); if (jn.ok) { ok += jn.ok; say("✓ parça " + (i + 1) + ": " + jn.titles.join(" · ")); } else say("– parça " + (i + 1) + ": " + (jn.reason || "atlandı")); } catch (e) { var wm = /(\d+)\s*sn/.exec(e.message); if (/429|beklemede|sınır/i.test(e.message) && wm) { var w = Math.min(Math.max(+wm[1], 10), 600); for (; w > 0; w--) { b.textContent = "⏳ " + w + " sn bekleniyor…"; await new Promise(function (r) { setTimeout(r, 1000); }); } i--; } else say("✗ parça " + (i + 1) + ": " + e.message); } continue; }
               try { var j = await admin("kb/file", { name: f.name, text: parts[i], part: i + 1, total: parts.length }); if (j.ok) { ok++; say("✓ " + j.title + " → " + (CATS[j.category] || j.category) + (j.irrelevant ? " (alakasız olabilir)" : "")); } else say("– " + f.name + " parça " + (i + 1) + ": " + (j.reason || "atlandı")); }
               catch (e) { say("✗ " + f.name + " parça " + (i + 1) + ": " + e.message); if (/kota|429|beklemede/i.test(e.message)) { i = parts.length; k = fs.length; } }
             }
