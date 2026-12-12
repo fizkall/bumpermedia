@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bumper Media — API ve MCP tanıtımı</title>
+<link rel="canonical" href="https://bumpermedia.online/hakkimizda">
+<meta name="description" content="Bumper Media kimdir, FRC API ve MCP bağlayıcısında hangi veriler var, farkımız ne, neler planlıyoruz ve API/MCP erişimi nasıl alınır.">
+<meta property="og:title" content="Bumper Media — API ve MCP">
+<meta property="og:description" content="FRC'nin Türkçe veri merkezi: dünya takım arşivi, FRC kaynakları, haberler ve yapay zekâ asistanları için MCP bağlayıcısı.">
+<meta property="og:url" content="https://bumpermedia.online/hakkimizda">
+<style>
+:root{--bg:#0b0d10;--card:#15181d;--ink:#eef0f3;--mu:#9aa1ab;--br:#262a31;--gold:#f5b700;--code:#1d2128}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mu:#5b6370;--br:#e3e6ea;--code:#f0f1f4;--gold:#b98a00}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:40px 16px 80px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+header i{width:34px;height:34px;border-radius:9px;background:var(--gold);display:inline-block;flex:none}
+h1{font-size:30px;line-height:1.2;margin:0}
+h2{font-size:21px;margin:40px 0 10px;padding-top:10px;border-top:1px solid var(--br)}
+h3{font-size:16px;margin:18px 0 6px}
+.mu{color:var(--mu)}
+a{color:var(--gold)}
+code{background:var(--code);border:1px solid var(--br);border-radius:6px;padding:1px 6px;font-size:.9em;word-break:break-all}
+.url{display:block;padding:10px 12px;margin:6px 0;font-size:15px}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.pills a{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--br);border-radius:999px;padding:7px 14px;color:var(--ink);text-decoration:none;font-size:14.5px;background:var(--card)}
+.pills a.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
+.box{background:var(--card);border:1px solid var(--br);border-radius:14px;padding:14px 16px}
+.box h3{margin-top:0}
+.box p{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--br);padding:8px 6px}
+th{color:var(--mu);font-weight:600}
+td code{white-space:nowrap}
+ol li,ul li{margin:4px 0}
+.ig{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.ig a{flex:1 1 220px;display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--br);border-radius:14px;padding:12px 14px}
+.ig b{display:block}
+.ig svg{flex:none}
+footer{margin-top:48px;font-size:13.5px}
+@media (max-width:600px){h1{font-size:24px}td code{white-space:normal}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header><i aria-hidden="true"></i><h1>Bumper Media — API ve MCP</h1></header>
+  <p class="mu">FRC ekosisteminin süper uygulaması ve medya merkezi. Takım istihbaratından kural kitabına kadar her şey tek yerde. Bu sayfa, verilerimizin ne olduğunu ve onlara nasıl erişeceğinizi anlatır.</p>
+
+  <div class="pills">
+    <a class="on" href="#nasil">API / MCP nasıl alınır</a>
+    <a href="#veri">Hangi veriler var</a>
+    <a href="#fark">Farkımız</a>
+    <a href="#biz">Biz kimiz</a>
+    <a href="#plan">Planlarımız</a>
+    <a href="#ihtiyac">İhtiyaçlarımız</a>
+  </div>
+
+  <div class="ig" aria-label="Instagram hesaplarımız">
+    <a href="https://instagram.com/bumpermedia_tr" target="_blank" rel="noopener">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+      <span><b>@bumpermedia_tr</b><span class="mu">Türkçe haberler ve içerikler</span></span>
+    </a>
+    <a href="https://instagram.com/bumpermedia_" target="_blank" rel="noopener">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+      <span><b>@bumpermedia_</b><span class="mu">Global hesabımız</span></span>
+    </a>
+  </div>
+
+  <h2 id="nasil">API ve MCP'yi nasıl alırım?</h2>
+
+  <h3>1. MCP bağlayıcısı (Claude ve diğer yapay zekâ asistanları)</h3>
+  <p>Ücretsiz ve herkese açık. Kayıt veya anahtar gerekmez. Asistanınızın ayarlarında özel bağlayıcı ekleyin ve şu adresi yapıştırın:</p>
+  <code class="url">https://bumpermedia.online/mcp</code>
+  <ol>
+    <li>Claude'da: <b>Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle</b>.</li>
+    <li>Ad olarak "Bumper Media FRC", URL olarak yukarıdaki adresi girin.</li>
+    <li>Sohbette sorun: "254 numaralı takımın bu sezonki performansı nasıl?", "2025 oyunu Reefscape'in kuralları neler?", "Türkiye'deki FRC haberlerini özetle".</li>
+  </ol>
+  <p>Takım hesabınızla giriş yapıp ek araçlar kullanmak için (öneri gönderme, takım verileri) giriş gerektiren adres:</p>
+  <code class="url">https://bumpermedia.online/mcp/team</code>
+  <p class="mu">Ayrıntılı kurulum ve araç listesi: <a href="/claude">bumpermedia.online/claude</a></p>
+
+  <h3>2. Açık API (anahtarsız)</h3>
+  <p>Dünya takım arşivi ve FRC kaynakları için anahtar gerekmez. JSON döner, tarayıcıdan bile çağrılabilir:</p>
+  <code class="url">https://bumpermedia.online/api/world/teams?country=Turkey&amp;limit=20</code>
+  <code class="url">https://bumpermedia.online/api/world/kb/season/2025</code>
+
+  <h3>3. Geliştirici API'si (anahtarlı)</h3>
+  <ol>
+    <li><a href="/">bumpermedia.online</a> adresinde hesap açın veya giriş yapın.</li>
+    <li><b>Ayarlar → Geliştirici API</b> bölümünden anahtarınızı oluşturun.</li>
+    <li>Her istekte anahtarı <code>X-BM-Auth-Key</code> başlığıyla gönderin.</li>
+  </ol>
+  <code class="url">curl -H "X-BM-Auth-Key: ANAHTARINIZ" https://bumpermedia.online/api/v1/team/9464</code>
+  <p class="mu">Canlı deneme sayfası: <a href="/api-demo.html">API demo</a>. Anahtarınızı kimseyle paylaşmayın; sızarsa aynı yerden yenileyin.</p>
+
+  <h2 id="veri">API ve MCP'de hangi veriler var?</h2>
+  <div class="grid">
+    <div class="box"><h3>🌍 Dünya takım arşivi</h3><p>Her FRC takımı: konum, kuruluş yılı, web sitesi, sosyal medya, logo, Wayback arşivi, yapay zekâ wiki'si, alan doluluk istatistikleri.</p></div>
+    <div class="box"><h3>📊 Maç ve etkinlik analizi</h3><p>The Blue Alliance ve Statbotics (EPA) verisi tek yanıtta: maçlar, sıralamalar, ödüller, bölge puanları, ittifak karşılaştırması.</p></div>
+    <div class="box"><h3>📚 FRC kaynakları</h3><p>Kurallar, parçalar, 1992–2026 sezonları ve oyunları, WPILib kontrol sistemi donanımları, saha ve oyun arşivi görselleri, hibeler, kuruluşlar.</p></div>
+    <div class="box"><h3>📰 FRC haberleri</h3><p>Türkiye FRC haberleri ve istatistikleri: türe, şehre, takıma ve aya göre dağılım.</p></div>
+    <div class="box"><h3>🖼️ Takım fotoğrafları</h3><p>Kendi arşivimiz ve The Blue Alliance'tan son sezonların robot ve takım fotoğrafları.</p></div>
+    <div class="box"><h3>🔎 Bumper Media OSINT</h3><p>Topluluk içeriği ve Türk FRC takımlarına ait açık kaynak istihbaratı.</p></div>
+  </div>
+
+  <h3>Başlıca açık uç noktalar</h3>
+  <table>
+    <tr><th>Uç nokta</th><th>Ne döner</th></tr>
+    <tr><td><code>/api/world/teams?q=&amp;country=&amp;city=</code></td><td>Takım arama ve filtreleme</td></tr>
+    <tr><td><code>/api/world/team/{numara}</code></td><td>Tek takımın arşiv kaydı</td></tr>
+    <tr><td><code>/api/world/team/{numara}/photos</code></td><td>Takım fotoğrafları</td></tr>
+    <tr><td><code>/api/world/stats?group_by=country</code></td><td>Gruplu sayımlar</td></tr>
+    <tr><td><code>/api/world/kb/search?q=</code></td><td>FRC kaynaklarında arama</td></tr>
+    <tr><td><code>/api/world/kb/season/{yıl}</code></td><td>Sezon ve oyun bilgisi</td></tr>
+    <tr><td><code>/api/world/kb/news</code>, <code>/kb/news-stats</code></td><td>Haberler ve haber istatistikleri</td></tr>
+    <tr><td><code>/api/world/kb/hardware</code></td><td>Kontrol sistemi donanımları</td></tr>
+    <tr><td><code>/api/world/kb/game-archive/{yıl}</code></td><td>Saha ve oyun arşivi görselleri</td></tr>
+  </table>
+  <p class="mu">Aynı yollar anahtarla <code>/api/v1/world/...</code> altında da çalışır. <code>/api/v1/</code> ayrıca TBA ve Statbotics vekil uçlarını, il bazlı Türk takım listelerini ve ödülleri sunar.</p>
+
+  <h3>MCP araçları (herkese açık, salt okunur)</h3>
+  <p class="mu" style="font-size:14.5px"><code>get_team_full_profile</code> <code>get_event_analytics</code> <code>compare_teams_for_alliance</code> <code>search_bumper_media_intel</code> <code>list_events</code> <code>get_event_teams</code> <code>get_team_history</code> <code>get_team_matches</code> <code>get_team_competition_history</code> <code>get_match_details</code> <code>get_event_awards</code> <code>get_district_rankings</code> <code>search_world_teams</code> <code>get_world_team_detail</code> <code>get_world_stats</code> <code>get_team_wayback</code> <code>get_team_photos</code> <code>search_frc_resources</code> <code>get_frc_season</code> <code>get_frc_game_archive</code> <code>get_frc_news</code> <code>get_frc_news_stats</code> <code>get_control_system_hardware</code></p>
+
+  <h2 id="fark">Farkımız ne?</h2>
+  <ul>
+    <li><b>Hepsi tek yerde:</b> TBA, Statbotics ve kendi OSINT verimiz tek yanıtta birleşir. Bir kaynak çökse bile diğerleri yanıt vermeye devam eder.</li>
+    <li><b>Türkçe:</b> Türkiye FRC topluluğu için Türkçe içerik, Türk takımlarına il bazlı erişim, Türkçe FRC kaynakları.</li>
+    <li><b>Yapay zekâya hazır:</b> MCP bağlayıcısı sayesinde Claude gibi asistanlar verimizi doğrudan kullanır. Kopyala-yapıştır gerekmez.</li>
+    <li><b>Sadece maç değil:</b> Kurallar, oyun arşivi, donanım, hibeler ve haberler de aynı API'de.</li>
+    <li><b>Ücretsiz ve açık:</b> Temel veriler anahtarsız. Her yanıtta verinin hangi kaynaktan geldiği yazar.</li>
+    <li><b>Bağımsız ve tarafsız:</b> Hiçbir takımın değil, topluluğun medyasıyız.</li>
+  </ul>
+
+  <h2 id="biz">Biz kimiz?</h2>
+  <p>Bumper Media, robotik yarışmalarının ve özellikle FIRST Robotics Competition (FRC) ekosisteminin nabzını tutmak için 2025'te bir FRC mezunu ve takım üyesi tarafından kurulan bağımsız bir dijital medya ve içerik girişimidir.</p>
+  <p>Gençlerin ve mühendislik meraklılarının sesini duyurmak, Türkçe ve küresel ölçekte tarafsız, dinamik içerik üretmek için kurulduk. Haber ve yayın anlayışımız topluluğun içinden gelir.</p>
+  <h3>Ne yapıyoruz?</h3>
+  <div class="grid">
+    <div class="box"><h3>Haberler ve güncellemeler</h3><p>FRC ve robotik dünyasındaki gelişmeleri, kural güncellemelerini ve önemli haberleri yerel ve uluslararası olarak anında paylaşıyoruz. FRC, FTC, FLL, WRO, VEX ve TEKNOFEST.</p></div>
+    <div class="box"><h3>Vlog ve saha içerikleri</h3><p>Yarışma alanlarının atmosferini, pit heyecanını ve takımların hikâyelerini videoya taşıyoruz.</p></div>
+    <div class="box"><h3>Analiz ve rehberlik</h3><p>FRC takımları için hibe rehberleri, strateji kılavuzları ve derinlemesine analizler hazırlıyoruz.</p></div>
+    <div class="box"><h3>Sponsorluk</h3><p>Projelere ve etkinliklere web sitesi, tasarım, bilişim ve yazılım desteği veriyoruz.</p></div>
+  </div>
+  <h3>Dijital çözüm ortağı olduğumuz projeler</h3>
+  <ul>
+    <li><a href="https://hibebumpermedia.netlify.app/" target="_blank" rel="noopener">Hibe Rehberi</a>: FRC takımları için hibe, sponsorluk ve destek kaynakları.</li>
+    <li><a href="https://xn--kvlcmzirve-xubbc.online/" target="_blank" rel="noopener">Kıvılcım Zirvesi'26</a>: web sitesi, QR tabanlı canlı çekiliş ve yönetim paneli.</li>
+    <li><a href="https://yvycal.online/" target="_blank" rel="noopener">YVYÇAL'27</a>: resmî site, başvuru sistemi ve komite yönetimi.</li>
+    <li><a href="https://mvscall.online/" target="_blank" rel="noopener">MvsÇal'26</a>: resmî site, çevrim içi başvuru ve etkinlik paneli.</li>
+    <li><a href="https://xn--trkbis-3ya.online/" target="_blank" rel="noopener">Türk Bilim Sevdalıları</a>: resmî site ve yönetim paneli.</li>
+  </ul>
+
+  <h2 id="plan">Ne yapmayı planlıyoruz?</h2>
+  <p>Hedefimiz Türkiye'deki ve dünyadaki robotik topluluğunu tek çatı altında buluşturmak, ilham veren projeleri öne çıkarmak ve geleceği inşa eden gençlerin hikâyelerini dünyaya duyurmak.</p>
+  <ul>
+    <li>Dünya takım arşivini her FRC takımı için eksiksiz hâle getirmek.</li>
+    <li>FRC kaynaklarını (kurallar, sezonlar, donanım, hibeler) Türkçe ve İngilizce büyütmek.</li>
+    <li>Haberleri FRC'nin yanında FTC, FLL, WRO, VEX ve TEKNOFEST'e de genişletmek.</li>
+    <li>Takımlara web sitesi, scouting ve takım yönetimi altyapısı sağlamak.</li>
+    <li>API ve MCP'ye yeni araçlar eklemek; scouting ve strateji için daha derin analizler sunmak.</li>
+  </ul>
+
+  <h2 id="ihtiyac">Neye ihtiyacımız var?</h2>
+  <div class="grid">
+    <div class="box"><h3>🤝 Sponsorlar</h3><p>Sunucu, depolama ve saha içerikleri için destek. <a href="https://www.bumperapi.online/form.html" target="_blank" rel="noopener">Sponsorluk formu</a></p></div>
+    <div class="box"><h3>🙋 Gönüllüler</h3><p>Haber, tasarım, veri/OSINT, iletişim ve Bumper Mesh etkinlik ekibi. <a href="https://www.bumperapi.online/uye-formu.html" target="_blank" rel="noopener">Üye formu</a></p></div>
+    <div class="box"><h3>🤖 FRC takımları</h3><p>Takım bilgilerinizi güncel tutun, haber gönderin; site ve scouting altyapısı için başvurun. <a href="https://www.bumperapi.online/frc-form.html" target="_blank" rel="noopener">FRC takım formu</a></p></div>
+    <div class="box"><h3>📝 Veri katkısı</h3><p>FRC kaynaklarındaki her sayfada düzeltme önerebilirsiniz. Haber ipuçlarınızı bize yazın.</p></div>
+  </div>
+
+  <h2>İletişim</h2>
+  <p>Haber ipucu, iş birliği fikri veya soru için: <a href="mailto:contact@bumpermedia.online">contact@bumpermedia.online</a></p>
+  <div class="pills">
+    <a href="https://instagram.com/bumpermedia_tr" target="_blank" rel="noopener">📸 @bumpermedia_tr</a>
+    <a href="https://instagram.com/bumpermedia_" target="_blank" rel="noopener">📸 @bumpermedia_</a>
+    <a href="https://www.bumperapi.online/" target="_blank" rel="noopener">🌐 bumperapi.online</a>
+    <a href="/">🚀 Süper uygulamayı aç</a>
+  </div>
+
+  <footer class="mu">
+    <p>Bu sayfadaki tanıtım bilgileri <a href="https://www.bumperapi.online/" target="_blank" rel="noopener">bumperapi.online</a> adresinden alınmıştır.</p>
+    <p>FIRST® ve FRC®, FIRST'ün tescilli markalarıdır. Bumper Media bağımsız bir girişimdir ve FIRST ile bağlantılı değildir. Maç ve etkinlik verileri The Blue Alliance ve Statbotics'ten gelir.</p>
+  </footer>
+</main>
+</body>
+</html>

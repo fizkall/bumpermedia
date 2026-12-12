@@ -152,6 +152,16 @@
       "source": "/oyun-arsivi.html",
       "destination": "/oyun-arsivi",
       "permanent": true
+    },
+    {
+      "source": "/hakkimizda.html",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/tanitim",
+      "destination": "/hakkimizda",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -186,6 +196,10 @@
     {
       "source": "/oyun-arsivi",
       "destination": "/oyun-arsivi.html"
+    },
+    {
+      "source": "/hakkimizda",
+      "destination": "/hakkimizda.html"
     },
     {
       "source": "/takim/:n(\\d{1,5})",
