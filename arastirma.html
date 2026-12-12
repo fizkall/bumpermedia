@@ -1023,29 +1023,42 @@ loadForm(); refreshLinks();
 // Haber ekle: tek gonderi (metin + foto) ya da cok haberli dosya; yapay zeka kullanilmaz
 (function () {
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const log = (m) => { const el = $("newsLog"); el.innerHTML = m + "<br>" + el.innerHTML.split("<br>").slice(0, 30).join("<br>"); };
-  const shrink = (f) => new Promise((ok, no) => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.85)); }; im.onerror = () => no(new Error(f.name + " okunamadı")); im.src = u; });
+  const toast = (m) => { try { if (window.BMNative && window.BMNative.done) window.BMNative.done(String(m).replace(/<[^>]+>/g, "")); } catch (e) {} };
+  const log = (m) => { const el = $("newsLog"); el.innerHTML = m + "<br>" + el.innerHTML.split("<br>").slice(0, 30).join("<br>"); el.scrollIntoView({ block: "center", behavior: "smooth" }); };
+  const readUrl = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error(f.name + " okunamadı")); r.readAsDataURL(f); });
+  // Fotografi 1600 px JPEG'e kucultur; telefon bicimi tarayicida acilamazsa (or. HEIC) kucuk dosyaysa oldugu gibi gonderir
+  const shrink = async (f) => {
+    const src = await readUrl(f);
+    try {
+      return await new Promise((ok, no) => { const im = new Image(); im.onload = () => { try { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", 0.85)); } catch (e) { no(e); } }; im.onerror = () => no(new Error("açılamadı")); im.src = src; });
+    } catch (e) {
+      if (/^data:image\/(jpeg|jpg|png|webp);/.test(src) && src.length < 1.9e6) return src.replace("image/jpg;", "image/jpeg;");
+      throw new Error((f.name || "fotoğraf") + " işlenemedi (" + (f.type || "bilinmeyen biçim") + "); JPG ya da PNG seç");
+    }
+  };
   const links = (j) => j.titles.map((t, k) => '<a href="' + esc(j.pages[k] || "#") + '" target="_blank">' + esc(t) + "</a>").join(" · ");
-  $("newsPhoto").onchange = () => { const pv = $("newsPrev"); pv.innerHTML = ""; for (const f of [...$("newsPhoto").files].slice(0, 6)) { const i = document.createElement("img"); i.src = URL.createObjectURL(f); i.style.cssText = "height:80px;border-radius:8px;flex:0"; pv.appendChild(i); } };
+  $("newsPhoto").onchange = async () => { const pv = $("newsPrev"), fs = [...$("newsPhoto").files].slice(0, 6); pv.innerHTML = fs.length ? '<span class="mu" style="flex:0 0 100%">' + fs.length + " fotoğraf seçildi</span>" : ""; for (const f of fs) { try { const i = document.createElement("img"); i.src = await readUrl(f); i.style.cssText = "height:80px;border-radius:8px;flex:0;min-width:0"; pv.appendChild(i); } catch (e) {} } };
+  $("newsFile").onchange = () => { const n = $("newsFile").files.length; if (n) log("📄 " + n + " dosya seçildi: " + [...$("newsFile").files].map((f) => esc(f.name)).join(", ") + " – şimdi “Dosyadaki haberleri ekle”ye bas"); };
   $("newsGo").onclick = async () => {
-    if (!key()) { log("Önce yukarıdan anahtarı kaydet."); return; }
-    const t = $("newsText").value.trim(); if (!t) { log("Önce metni yapıştır."); return; }
+    if (!key()) { log("⚠ Önce en üstteki Anahtar kutusuna anahtarını yazıp Kaydet'e bas."); toast("Önce anahtarı kaydet"); return; }
+    const t = $("newsText").value.trim(); if (!t) { log("⚠ Önce metni yapıştır."); toast("Önce metni yapıştır"); return; }
     const b = $("newsGo"); b.disabled = true; b.textContent = "Ekleniyor…";
     try {
-      const photos = []; for (const f of [...$("newsPhoto").files].slice(0, 6)) photos.push(await shrink(f));
+      const photos = []; for (const f of [...$("newsPhoto").files].slice(0, 6)) { b.textContent = "Fotoğraf hazırlanıyor…"; photos.push(await shrink(f)); }
+      b.textContent = "Gönderiliyor…";
       const j = await server("news", { text: t, post: true, photos });
       if (!j.ok) throw new Error(j.reason || "eklenemedi");
-      log("✅ Yayında: " + links(j)); $("newsText").value = ""; $("newsPhoto").value = ""; $("newsPrev").innerHTML = "";
-    } catch (e) { log("✗ " + esc(e.message)); }
+      log("✅ Yayında: " + links(j)); toast("Haber yayında"); $("newsText").value = ""; $("newsPhoto").value = ""; $("newsPrev").innerHTML = "";
+    } catch (e) { const m = /401|yetki/i.test(e.message) ? "Anahtar geçersiz ya da yönetici anahtarı değil (" + e.message + ")" : /413|too large|büyük/i.test(e.message) ? "Fotoğraflar çok büyük; daha az fotoğraf seç" : e.message; log("✗ " + esc(m)); toast("Eklenemedi: " + m); }
     b.disabled = false; b.textContent = "📰 Haberi ekle";
   };
   $("newsFileGo").onclick = async () => {
-    if (!key()) { log("Önce yukarıdan anahtarı kaydet."); return; }
-    const fs = [...$("newsFile").files]; if (!fs.length) { log("Önce dosya seç."); return; }
+    if (!key()) { log("⚠ Önce en üstteki Anahtar kutusuna anahtarını yazıp Kaydet'e bas."); toast("Önce anahtarı kaydet"); return; }
+    const fs = [...$("newsFile").files]; if (!fs.length) { log("⚠ Önce dosya seç."); toast("Önce dosya seç"); return; }
     const b = $("newsFileGo"); b.disabled = true;
     for (const f of fs) {
       b.textContent = f.name.slice(0, 20) + "…";
-      try { const j = await server("news", { name: f.name, text: await f.text() }); log(j.found ? "✓ " + esc(f.name) + ": " + j.found + " haber bulundu, " + j.ok + " kayıt eklendi" : "– " + esc(f.name) + ": " + esc(j.reason || "haber bulunamadı")); }
+      try { const j = await server("news", { name: f.name, text: await f.text() }); toast(j.found ? j.ok + " haber eklendi" : "Haber bulunamadı"); log(j.found ? "✓ " + esc(f.name) + ": " + j.found + " haber bulundu, " + j.ok + " kayıt eklendi" : "– " + esc(f.name) + ": " + esc(j.reason || "haber bulunamadı")); }
       catch (e) { log("✗ " + esc(f.name) + ": " + esc(e.message)); }
     }
     b.disabled = false; b.textContent = "Dosyadaki haberleri ekle";
