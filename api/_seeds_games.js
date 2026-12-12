@@ -2,6 +2,8 @@
 // yilliklar, kit listeleri). Belge listesi _seeds_games.json'da (sayfadan ayiklandi); her sezon "kickoff"
 // kategorisine bir sayfa olarak eklenir. Ozetler Turkce, kisa ve kendi cumlelerimizle.
 const DATA = require("./_seeds_games.json");
+// Saha/puanlama notlari ve gorseller: /oyun-arsivi (Team358 arsiv goruntuleri)
+const OYUN = require("./_seeds_oyun.json");
 const { slug } = require("./_seeds_fyev");
 const SRC = { url: "https://first-a-holics.com/frc-games/", title: "FRC Games – FIRST-a-Holics arşivi" };
 const ARCH = { url: "https://www.firstinspires.org/resource-library/frc/archived-game-documentation", title: "FIRST – arşivlenmiş oyun belgeleri" };
@@ -55,10 +57,11 @@ const GAMES = DATA.map((g) => {
       sections: [
         { title: "Oyun", level: 1, text: D[g.year] || name + " oyunu." },
         docs.length ? { title: "Belgeler", level: 1, text: "Bu sezonun oyun kılavuzu, güncellemeleri, etkinlik programları ve diğer resmî belgeleri (FIRST telif hakkıyla, başvuru amacıyla arşivlenmiştir) aşağıdaki Bağlantılar bölümündedir. Toplam " + docs.length + " belge." } : null,
+        OYUN[g.year] ? { title: "Saha ve puanlama", level: 1, text: (OYUN[g.year].badge + "\n" + OYUN[g.year].text).trim() + "\n\nGörseller: Team358.org arşivi – https://bumpermedia.online/oyun-arsivi#s" + g.year } : null,
         contents ? { title: "Belge içerikleri", level: 2, text: contents.slice(0, 5900) } : null,
       ].filter(Boolean),
-      photos: g.cover ? [g.cover] : undefined,
-      links: [ALL, FRC].concat(docs, g.year >= 2009 ? [ARCH] : []),
+      photos: [].concat(g.cover ? [g.cover] : [], OYUN[g.year] ? OYUN[g.year].photos.map((p) => p.url) : []),
+      links: [ALL, FRC].concat(OYUN[g.year] ? [{ url: "https://bumpermedia.online/oyun-arsivi#s" + g.year, title: "Saha ve oyun arşivi (görseller)" }] : [], docs, g.year >= 2009 ? [ARCH] : []),
       sources: [SRC],
       tags: ["FRC", "oyun", "sezon", String(g.year)],
     },
