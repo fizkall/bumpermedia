@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -53,10 +54,27 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        s.setAllowContentAccess(true); // secilen dosyalar content:// adresiyle gelir
         s.setUserAgentString(s.getUserAgentString() + " BumperArastirma/1.0");
         web.addJavascriptInterface(new Bridge(), "BMNative");
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // <input type="file">: sistemin dosya/foto secicisini acar (haber fotografi, haber dosyasi)
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (!trusted) { cb.onReceiveValue(null); return true; }
+                if (pick != null) pick.onReceiveValue(null);
+                pick = cb;
+                Intent i = p.createIntent();
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                String[] types = p.getAcceptTypes();
+                boolean img = types != null && types.length > 0 && types[0] != null && types[0].startsWith("image/");
+                if (!img) i.setType("*/*");
+                try { startActivityForResult(Intent.createChooser(i, img ? "Fotoğraf seç" : "Dosya seç"), PICK); }
+                catch (Exception e) { pick = null; cb.onReceiveValue(null); Toast.makeText(MainActivity.this, "Dosya seçici açılamadı", Toast.LENGTH_SHORT).show(); }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -90,6 +108,25 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (Intent.ACTION_SEND.equals(i.getAction())) web.loadUrl(startUrl(i));
+    }
+
+    static final int PICK = 41;
+    ValueCallback<Uri[]> pick;
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK || pick == null) return;
+        Uri[] out = null;
+        if (res == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                int n = data.getClipData().getItemCount();
+                out = new Uri[n];
+                for (int k = 0; k < n; k++) out[k] = data.getClipData().getItemAt(k).getUri();
+            } else if (data.getData() != null) out = new Uri[] { data.getData() };
+        }
+        pick.onReceiveValue(out);
+        pick = null;
     }
 
     @Override
