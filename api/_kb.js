@@ -868,6 +868,35 @@ async function reclassPeople() {
 const AI_TRY = new Map(), AI_IP = new Map();
 function ipLimited(ip, max) { const now = Date.now(), m = (AI_IP.get(ip) || []).filter((t) => now - t < 3600000); if (m.length >= max) return true; m.push(now); AI_IP.set(ip, m); return false; }
 // Yuklenen dosya parcasi: yapay zeka kategoriyi, basligi, Turkce ozeti ve makaleyi yazar; bir parca = bir AI cagrisi
+
+// Haber dosyasi: bir metindeki (or. Gemini/ChatGPT sohbeti, haber taslaklari) her haberi ayri "olay" kaydi yapar.
+// Ayni haberin Turkce/Ingilizce surumleri tek kayit olur; kayitlar onay bekler (yonetici panelden onaylar).
+const NEWS_SYS = "Sen bir FRC/FTC/FLL haber editörüsün. Verilen metin bir sohbetten ya da taslaklardan alınmış haber metinleri içerir. " +
+  "Metindeki HER AYRI HABERİ çıkar. Aynı haberin Türkçe ve İngilizce sürümleri, kısa/uzun başlık denemeleri TEK haberdir: başlık ve açıklamayı metinde yazıldığı gibi al (Türkçesini title/summary'ye, İngilizcesini title_en/summary_en'e koy; yalnızca bir dil varsa diğerini boş bırak, çeviri uydurma). " +
+  "Sohbet soruları, yorumlar, nasıl yapılır açıklamaları, prompt taslakları, kişiler hakkında araştırmalar ve haber olmayan her şeyi atla. Uydurma bilgi ekleme; metinde olmayan tarih/yer yazma. " +
+  "Yalnızca şu JSON'u döndür: {\"news\":[{\"title\":\"Türkçe başlık\",\"title_en\":\"İngilizce başlık (varsa)\",\"summary\":\"Türkçe açıklama (metindeki gibi)\",\"summary_en\":\"İngilizce açıklama (varsa)\",\"date\":\"YYYY-MM-DD ya da boş\",\"city\":\"\",\"country\":\"\",\"organizer\":\"düzenleyen takım/kurum\",\"teams\":[takım numaraları],\"tags\":[\"FRC\",...],\"links\":[\"metinde geçen http adresleri\"]}]}";
+async function newsImport(o) {
+  o = o || {};
+  const text = str(o.text, 12000).replace(/\\?\[span\\?_\d+\\?\]\((start|end)\\?_span\)/g, "");
+  if (text.replace(/\s+/g, " ").length < 60) return { ok: 0, skipped: 1, reason: "metin çok kısa" };
+  const LLM = require("./_llm");
+  const r = await LLM.chat({ messages: [{ role: "system", content: NEWS_SYS }, { role: "user", content: text }], temperature: 0.1, max_tokens: 4000 }, { budgetMs: 25000 });
+  if (r.status !== 200) throw new Error((r.json && r.json.error && (r.json.error.message || r.json.error)) || "HTTP " + r.status);
+  const t = String(r.json.choices[0].message.content || "");
+  let j; try { j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch (e) { return { ok: 0, skipped: 1, reason: "yapay zekâ yanıtı okunamadı" }; }
+  const list = (Array.isArray(j.news) ? j.news : []).slice(0, 30).map((n) => {
+    const title = str(n && (n.title || n.title_en), 200); if (!title) return null;
+    const en = str(n.summary_en, 4000), sections = en || n.title_en ? [{ title: "English", level: 1, text: (n.title_en ? str(n.title_en, 200) + "\n\n" : "") + (en || "") }] : [];
+    const facts = [].concat(n.organizer ? [{ k: "Düzenleyen", v: str(n.organizer, 200) }] : [], n.title_en ? [{ k: "İngilizce başlık", v: str(n.title_en, 200) }] : []);
+    return { category: "olay", title, summary: str(n.summary || n.summary_en, 3000), sections, date: n.date, city: n.city, country: n.country,
+      teams: n.teams, tags: [].concat(n.tags || [], ["Bumper Media haberi"]), facts, links: (n.links || []).map((u) => ({ url: u })) };
+  }).filter(Boolean);
+  if (!list.length) return { ok: 0, skipped: 1, reason: "bu parçada haber yok" };
+  const imp = await importItems(list, { by: "haber dosyası" });
+  // Metin zaten editorden geldi: toplu yapay zeka duzenlemesi bunlari yeniden yazmasin
+  if (imp.ids.length) { const v = await readCat("olay", true), now = new Date().toISOString(); for (const k of imp.ids) { const it = v.items[k.split("/")[1]]; if (it && !it.aiAt) it.aiAt = now; } await writeCat("olay", v); }
+  return { ok: imp.ok, ids: imp.ids, titles: list.map((x) => x.title), provider: r.json.provider };
+}
 async function fileImport(o) {
   o = o || {};
   const name = str(o.name, 120).replace(/\.[a-z0-9]{1,5}$/i, "") || "dosya", text = str(o.text, 12000);
@@ -1298,4 +1327,4 @@ async function sitemapUrls() {
   return out;
 }
 
-module.exports = { suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };
+module.exports = { newsImport, suggest, suggestions, resolveSuggestion, approved, approveItems, editItem, trEvents, applyCanon, canonFor, CANON, docs, docType, fileImport, storageInfo, optimize, slim, mediaBatch, eventItemFromTba, teamHistory, eventTeams, reclassPeople, looksPerson, aiFixOne, aiBatch, aiApply, known, tbaEvents, linker, linkHtml, forTeam, CATS, clean, mergeItem, importItems, removeItems, sources, editSources, search, get, stats, page, sitemapUrls, brief, _mem: MEM };

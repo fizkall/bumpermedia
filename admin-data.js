@@ -44,7 +44,7 @@
       html += '<div class="bd-h">📝 Önerilen değişiklikler (wiki)</div><div class="bd-s">Ziyaretçiler sayfalardaki "✏️ Düzenle" ya da "Yeni sayfa öner" ile değişiklik önerir; sen uygulayınca yayına girer.</div><div id="bd-sug" class="bd-s">Yükleniyor…</div>';
       html += '<div class="bd-h">Depo (Cloudflare R2)</div><div id="bd-store" class="bd-s">Ölçülüyor…</div><div class="bd-row"><button class="bd-b p" id="bd-opt">🧹 Veriyi optimize et</button> <button class="bd-b" id="bd-t358">📜 Sezon arşivini çek (Team 358)</button></div><div id="bd-optlog" class="bd-s"></div>';
       html += '<div class="bd-h">Dosya yükle · yapay zekâ sıralasın</div><div class="bd-s">PDF, TXT, MD, CSV, JSON, HTML (Word için önce PDF olarak kaydet). Dosya parçalara bölünür; her parçayı yapay zekâ okuyup doğru kategoriye koyar, Türkçe özet ve makale yazar. Her parça 1 yapay zekâ kullanımıdır.</div>' +
-        '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><div id="bd-flog" class="bd-s"></div>';
+        '<div class="bd-row"><input type="file" id="bd-file" multiple accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml"><button class="bd-b p" id="bd-fgo">📄 Yükle ve sırala</button></div><label class="bd-s" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bd-fnews"> 📰 Haber dosyası: içindeki her haberi ayrı kayıt yap (Gemini/ChatGPT sohbeti, haber taslakları; Türkçe + İngilizce sürüm birlikte saklanır, kayıtlar onay bekler)</label><div id="bd-flog" class="bd-s"></div>';
       html += '<div class="bd-h">Veri ekle</div><div class="bd-row"><a class="bd-b p" href="/arastirma" target="_blank">Araştırma ekranını aç</a><a class="bd-b" href="/indir/bumper-arastirma.apk">Uygulamayı indir (APK)</a></div>' +
         '<div class="bd-row"><input id="bd-year" type="number" placeholder="Sezon (ör. 2025)" value="' + new Date().getFullYear() + '"><button class="bd-b" id="bd-tba">TBA etkinliklerini çek</button></div>' +
         '<div class="bd-h">Kaynak linkleri</div><div class="bd-s">Araştırma her çalıştığında bu linkler okunur ve sayfaya dönüşür.</div><div class="bd-row"><input id="bd-url" placeholder="https://…"><select id="bd-ucat"><option value="auto">Otomatik</option>' +
@@ -97,7 +97,7 @@
       document.getElementById("bd-fgo").onclick = async function () {
         var b = this, lg = document.getElementById("bd-flog"), fs = document.getElementById("bd-file").files;
         if (!fs.length) { toast("Önce dosya seç"); return; }
-        b.disabled = true; var lines = [], ok = 0;
+        b.disabled = true; var lines = [], ok = 0, news = document.getElementById("bd-fnews").checked;
         var say = function (m) { lines.unshift(m); lg.innerHTML = lines.slice(0, 40).map(h).join("<br>"); };
         for (var k = 0; k < fs.length; k++) {
           var f = fs[k];
@@ -107,6 +107,7 @@
             if (parts.length > 40 && !confirm(f.name + " " + parts.length + " parçaya bölündü (" + parts.length + " yapay zekâ kullanımı). Devam edilsin mi?")) { say(f.name + ": iptal edildi"); continue; }
             for (var i = 0; i < parts.length; i++) {
               b.textContent = f.name.slice(0, 20) + " " + (i + 1) + "/" + parts.length;
+              if (news) { try { var jn = await admin("kb/news", { name: f.name, text: parts[i] }); if (jn.ok) { ok += jn.ok; say("✓ parça " + (i + 1) + ": " + jn.titles.join(" · ")); } else say("– parça " + (i + 1) + ": " + (jn.reason || "atlandı")); } catch (e) { var wm = /(\d+)\s*sn/.exec(e.message); if (/429|beklemede|sınır/i.test(e.message) && wm) { var w = Math.min(Math.max(+wm[1], 10), 600); for (; w > 0; w--) { b.textContent = "⏳ " + w + " sn bekleniyor…"; await new Promise(function (r) { setTimeout(r, 1000); }); } i--; } else say("✗ parça " + (i + 1) + ": " + e.message); } continue; }
               try { var j = await admin("kb/file", { name: f.name, text: parts[i], part: i + 1, total: parts.length }); if (j.ok) { ok++; say("✓ " + j.title + " → " + (CATS[j.category] || j.category) + (j.irrelevant ? " (alakasız olabilir)" : "")); } else say("– " + f.name + " parça " + (i + 1) + ": " + (j.reason || "atlandı")); }
               catch (e) { say("✗ " + f.name + " parça " + (i + 1) + ": " + e.message); if (/kota|429|beklemede/i.test(e.message)) { i = parts.length; k = fs.length; } }
             }
