@@ -9,7 +9,7 @@ async function sitemap(req, res) {
   const day = new Date().toISOString().slice(0, 10);
   const u = (loc, pr, cf) => "<url><loc>" + loc + "</loc><lastmod>" + day + "</lastmod><changefreq>" + cf + "</changefreq><priority>" + pr + "</priority></url>";
   const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    u(SITE + "/", "1.0", "daily"), u(SITE + "/takimlar", "0.9", "daily"), u(SITE + "/wrapped", "0.5", "monthly"), u(SITE + "/privacy", "0.2", "yearly")];
+    u(SITE + "/", "1.0", "daily"), u(SITE + "/takimlar", "0.9", "daily"), u(SITE + "/hakkimizda", "0.9", "monthly"), u(SITE + "/claude", "0.6", "monthly"), u(SITE + "/oyun-arsivi", "0.6", "monthly"), u(SITE + "/wrapped", "0.5", "monthly"), u(SITE + "/privacy", "0.2", "yearly")];
   for (const t of d.teams) out.push(u(SITE + "/takim/" + t.number, t.status === "aktif" ? "0.8" : "0.6", "weekly"));
   try { for (const p of await require("./_kb").sitemapUrls()) out.push(u(SITE + p, p.split("/").length > 3 ? "0.6" : "0.7", "weekly")); } catch (e) {}
   out.push("</urlset>");
