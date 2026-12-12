@@ -870,7 +870,7 @@ function ipLimited(ip, max) { const now = Date.now(), m = (AI_IP.get(ip) || []).
 // Yuklenen dosya parcasi: yapay zeka kategoriyi, basligi, Turkce ozeti ve makaleyi yazar; bir parca = bir AI cagrisi
 
 // Haber dosyasi: bir metindeki (or. Gemini/ChatGPT sohbeti, haber taslaklari) her haberi ayri "olay" kaydi yapar.
-// Ayni haberin Turkce/Ingilizce surumleri tek kayit olur; kayitlar onay bekler (yonetici panelden onaylar).
+// Ayni haberin Turkce/Ingilizce surumleri tek kayit olur; yonetici yukledigi icin kayitlar dogrudan onayli yayina girer.
 const NEWS_SYS = "Sen bir FRC/FTC/FLL haber editörüsün. Verilen metin bir sohbetten ya da taslaklardan alınmış haber metinleri içerir. " +
   "Metindeki HER AYRI HABERİ çıkar. Aynı haberin Türkçe ve İngilizce sürümleri, kısa/uzun başlık denemeleri TEK haberdir: başlık ve açıklamayı metinde yazıldığı gibi al (Türkçesini title/summary'ye, İngilizcesini title_en/summary_en'e koy; yalnızca bir dil varsa diğerini boş bırak, çeviri uydurma). " +
   "Sohbet soruları, yorumlar, nasıl yapılır açıklamaları, prompt taslakları, kişiler hakkında araştırmalar ve haber olmayan her şeyi atla. Uydurma bilgi ekleme; metinde olmayan tarih/yer yazma. " +
@@ -894,7 +894,7 @@ async function newsImport(o) {
   if (!list.length) return { ok: 0, skipped: 1, reason: "bu parçada haber yok" };
   const imp = await importItems(list, { by: "haber dosyası" });
   // Metin zaten editorden geldi: toplu yapay zeka duzenlemesi bunlari yeniden yazmasin
-  if (imp.ids.length) { const v = await readCat("olay", true), now = new Date().toISOString(); for (const k of imp.ids) { const it = v.items[k.split("/")[1]]; if (it && !it.aiAt) it.aiAt = now; } await writeCat("olay", v); }
+  if (imp.ids.length) { const v = await readCat("olay", true), now = new Date().toISOString(); for (const k of imp.ids) { const it = v.items[k.split("/")[1]]; if (it && !it.aiAt) it.aiAt = now; } await writeCat("olay", v); await approveItems(imp.ids, true); }
   return { ok: imp.ok, ids: imp.ids, titles: list.map((x) => x.title), provider: r.json.provider };
 }
 async function fileImport(o) {
