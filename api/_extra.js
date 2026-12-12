@@ -121,10 +121,18 @@ async function activeStats(q) {
     teams: all.length, active: act, passive: pas, unknown: all.length - act - pas, active_percent: pct(act, pas),
   };
   const gb = String(q.group_by || (q.country ? (q.state ? "city" : "state") : "country"));
-  const keyF = { country: (t) => t.country || "?", state: (t) => t.state || "?", city: (t) => t.city || "?", rookie_year: (t) => t.rookieYear || "?", decade: (t) => (t.rookieYear ? Math.floor(t.rookieYear / 10) * 10 + "s" : "?") }[gb];
+  const stateOf = (t) => (t.state && !/^\d+$/.test(String(t.state).trim()) ? t.state : t.city) || "?";
+  const keyF = { country: (t) => t.country || "?", state: stateOf, city: (t) => t.city || "?", rookie_year: (t) => t.rookieYear || "?", decade: (t) => (t.rookieYear ? Math.floor(t.rookieYear / 10) * 10 + "s" : "?") }[gb];
   if (keyF) {
     const m = new Map();
-    for (const t of all) { const k = String(keyF(t)); const e = m.get(k) || { key: k, teams: 0, active: 0, passive: 0 }; e.teams++; if (t.status === "aktif") e.active++; else if (t.status === "pasif") e.passive++; m.set(k, e); }
+    for (const t of all) {
+      const label = String(keyF(t)).trim(), k = W.fold(label);
+      const e = m.get(k) || { key: label, teams: 0, active: 0, passive: 0, _l: {} };
+      e._l[label] = (e._l[label] || 0) + 1; e.teams++;
+      if (t.status === "aktif") e.active++; else if (t.status === "pasif") e.passive++;
+      m.set(k, e);
+    }
+    for (const e of m.values()) { e.key = Object.entries(e._l).sort((a, b) => b[1] - a[1] || (/[^\x00-\x7f]/.test(b[0]) ? 1 : -1))[0][0]; delete e._l; }
     const top = Math.min(500, parseInt(q.top, 10) || 100);
     out.group_by = gb;
     out.groups = [...m.values()].map((e) => Object.assign(e, { active_percent: pct(e.active, e.passive) })).sort((a, b) => (gb === "rookie_year" || gb === "decade" ? String(a.key).localeCompare(String(b.key)) : b.teams - a.teams)).slice(0, top);
