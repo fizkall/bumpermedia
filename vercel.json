@@ -162,6 +162,71 @@
       "source": "/tanitim",
       "destination": "/hakkimizda",
       "permanent": false
+    },
+    {
+      "source": "/hakk%C4%B1m%C4%B1zda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/hakkımızda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/Hakkımızda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/Hakk%C4%B1m%C4%B1zda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/Hakkimizda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/HAKKIMIZDA",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/hakkimizda/",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/hakkinda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/hakkında",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/hakk%C4%B1nda",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/about",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/about-us",
+      "destination": "/hakkimizda",
+      "permanent": true
+    },
+    {
+      "source": "/hakkimizda.html/",
+      "destination": "/hakkimizda",
+      "permanent": true
     }
   ],
   "rewrites": [
