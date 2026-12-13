@@ -20,6 +20,27 @@ function limited(k, max) {
   return ++h.c > max;
 }
 
+// Okul adi + gosterge etiketleri (her birinde kaynak ve yil). Gostergeler yalnizca ayni kapsamda karsilastirilir.
+function schoolHtml(t, s) {
+  const nm = esc((s && s.name) || t.school || "");
+  if (!s) return nm;
+  const fmt = (v, d) => Number(v).toLocaleString("tr-TR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  const chip = (txt, title, grey) => `<span class="sc${grey ? " g" : ""}"${title ? ` title="${esc(title)}"` : ""}>${esc(txt)}</span>`;
+  const I = (k) => (s.indicators || []).find((i) => i.key === k);
+  const st = s.match && s.match.status, C = [];
+  if (s.type && st !== "nodata") C.push(chip(s.type));
+  const g = I("grad_rate"); if (g) { C.push(chip("Mezuniyet %" + fmt(g.value) + " (" + g.source + " " + g.year + ")")); if (g.percentile != null) C.push(chip("Eyalet içi %" + g.percentile + ". dilim", g.scopeSize + " lise arasında")); }
+  if (s.enrollment) C.push(chip(fmt(s.enrollment) + " öğrenci (NCES CCD)"));
+  const f = I("frl_pct"); if (f) C.push(chip("Ücretsiz/indirimli öğle %" + fmt(f.value) + " (" + f.source + " " + f.year + ")"));
+  const hi = I("lgs_max"), lo = I("lgs_min");
+  if (hi) { C.push(chip("LGS taban " + fmt(hi.value, 2) + " (" + hi.year + ")", "LGS " + hi.year)); if (hi.percentile != null) C.push(chip("Türkiye geneli %" + hi.percentile + ". dilim", hi.scopeSize + " okul arasında")); if (lo && lo.value !== hi.value) C.push(chip("en düşük " + fmt(lo.value, 2))); }
+  const GREY = { private: "Özel okul – gösterge yok", org: "Okul dışı kurum", multi: "Birleşik takım", none: "Okul bilgisi yok", nodata: t.country === "Canada" ? "Okul verisi henüz yok" : "Okul verisi yok" };
+  if (GREY[st] && !(s.indicators || []).length) C.push(chip(GREY[st], s.note || "", true));
+  if (st === "review") C.push(`<span class="sc w" title="Otomatik eşleşme, henüz onaylanmadı">doğrulanmadı</span><button type="button" class="sch-ok" data-id="${esc(s.id || "")}" style="display:none">Bu okul mu? ✓</button>`);
+  const src = s.attribution ? `<br><small class="mu">${esc(s.attribution)}</small>` : "";
+  return nm + (s.sourceName && s.name && s.sourceName !== s.name ? ` <small class="mu">(${esc(s.sourceName)})</small>` : "") + (C.length ? `<div class="scs">${C.join("")}</div>` : "") + src;
+}
+
 function page(t, w, kb) {
   const n = t.number, nm = esc(t.name || "Team " + n), L = [t.city, t.state].filter(Boolean).join(", "), Lc = [L, t.country].filter(Boolean).join(", ");
   const A = t.awards || [], Y = t.yearsParticipated || [], S = t.social || {}, ai = w && w.ai;
@@ -28,7 +49,8 @@ function page(t, w, kb) {
   const photos = [...new Set((t.photos || []).filter((u) => /^\/(team-media|m)\//.test(u) || safe(u)).concat(tp.map((p) => p.url)))].filter((u) => !hid.has(u));
   const sponsors = ai && w.sponsors.length ? w.sponsors : t.sponsors || [];
   const R = [["Takım numarası", "<b>" + n + "</b>"]];
-  t.school && R.push(["Okul / kurum", esc(t.school)]);
+  const sch = kb && kb.school;
+  (t.school || (sch && sch.name)) && R.push(["Okul / kurum", schoolHtml(t, sch)]);
   L && R.push(["Şehir", esc(L)]);
   t.country && R.push(["Ülke", esc(t.country)]);
   t.rookieYear && R.push(["İlk sezon", t.rookieYear]);
@@ -91,6 +113,7 @@ function page(t, w, kb) {
 <title>${n} ${nm} – Bumper OSINT</title><meta name="description" content="${desc}"><link rel="canonical" href="https://bumpermedia.online/takim/${n}">
 <meta property="og:title" content="${n} ${nm}"><meta property="og:description" content="${desc}"><meta property="og:image" content="https://bumpermedia.online/api/world/team/${n}/logo"><link rel="icon" href="/favicon.ico">
 <script>try{var m=localStorage.getItem("bmMode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
+<style>.scs{margin-top:4px}.sc{display:inline-block;white-space:normal;border:1px solid var(--line);border-radius:12px;padding:0 7px;margin:2px 3px 0 0;font-size:.8em}.sc.g{color:var(--mute);background:var(--soft)}.sc.w{border-color:#c90;color:#a60}.sch-ok{font-size:.8em;margin:2px 0 0 2px;border:1px solid var(--acc);color:var(--acc);background:none;border-radius:12px;padding:0 8px;cursor:pointer}</style>
 <style>:root{--bg:#fff;--surf:#f8f9fa;--ink:#202122;--mute:#54595d;--line:#a2a9b1;--soft:#eaecf0;--acc:#3366cc;--ibh:#cedff2;--ser:"Linux Libertine","Georgia","Times",serif}
 @media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c}}
 :root[data-mode=dark]{--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c;color-scheme:dark}:root[data-mode=light]{color-scheme:light}
@@ -148,7 +171,7 @@ $("bigmap")&&mk("bigmap",{});if($("minimap")){mk("minimap",{zoomControl:!1,dragg
 <script>(function(){var N=${n},ls=function(k){try{return localStorage.getItem(k)}catch(e){return null}};var key=ls("bmArchiveKey");if(!key&&ls("bmAdmin")!=="1")return;
 var H=[];try{H=JSON.parse(localStorage.getItem("bmHidPh")||"[]")}catch(e){}document.querySelectorAll("img[data-ph]").forEach(function(o){if(H.indexOf(o.getAttribute("data-ph"))>=0){var a=o.parentNode.tagName==="A"?o.parentNode:o;a.remove()}});
 function tok(){if(key)return Promise.resolve(key);return new Promise(function(ok,no){function s(u){var e=document.createElement("script");e.src="https://www.gstatic.com/firebasejs/9.22.0/firebase-"+u+"-compat.js";document.head.appendChild(e);return new Promise(function(a,b){e.onload=a;e.onerror=b})}s("app").then(function(){return s("auth")}).then(function(){if(!firebase.apps.length)firebase.initializeApp({apiKey:"AIzaSyCCzFW5si5r2YWg2zPj20jwNJlGvRONy3I",authDomain:"bumpermediaapi.firebaseapp.com",projectId:"bumpermediaapi",appId:"1:497666236805:web:b48513b977523f2138a4ec"});var un=firebase.auth().onAuthStateChanged(function(u){un();if(!u)return no(new Error("Giriş yok"));u.getIdToken().then(ok,no)})}).catch(no)})}
-tok().then(function(t){document.querySelectorAll("img[data-ph]").forEach(function(im){var host=im.parentNode.tagName==="A"?im.parentNode:im,w=document.createElement("span");w.className="phx";w.style.cssText="position:relative;display:"+(im.classList.contains("ibi")?"block":"inline-block");host.parentNode.insertBefore(w,host);w.appendChild(host);var x=document.createElement("button");x.type="button";x.textContent="✕";x.title="Fotoğrafı sil (yönetici)";x.style.cssText="position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(200,0,0,.85);color:#fff;font-size:15px;line-height:28px;cursor:pointer;padding:0;z-index:2";
+tok().then(function(t){document.querySelectorAll(".sch-ok").forEach(function(b){b.style.display="inline-block";b.onclick=function(){if(!confirm("Bu takımın okulu bu mu? Onaylanınca eşleşme 'elle' olarak kaydedilir."))return;b.disabled=true;fetch("/api/world-archive/kb/school-set",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({team:N,schoolId:b.getAttribute("data-id")})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));b.textContent="Onaylandı ✓";var w=b.previousElementSibling;w&&w.remove()})}).catch(function(e){b.disabled=false;alert("Kaydedilemedi: "+e.message)})}});document.querySelectorAll("img[data-ph]").forEach(function(im){var host=im.parentNode.tagName==="A"?im.parentNode:im,w=document.createElement("span");w.className="phx";w.style.cssText="position:relative;display:"+(im.classList.contains("ibi")?"block":"inline-block");host.parentNode.insertBefore(w,host);w.appendChild(host);var x=document.createElement("button");x.type="button";x.textContent="✕";x.title="Fotoğrafı sil (yönetici)";x.style.cssText="position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(200,0,0,.85);color:#fff;font-size:15px;line-height:28px;cursor:pointer;padding:0;z-index:2";
 x.onclick=function(ev){ev.preventDefault();ev.stopPropagation();if(!confirm("Bu fotoğraf silinsin mi?"))return;x.disabled=true;var u=im.getAttribute("data-ph");fetch("/api/world-archive/kb/team-photo-remove",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({n:N,url:u})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));document.querySelectorAll("img[data-ph]").forEach(function(o){if(o.getAttribute("data-ph")===u){var sp=o.closest("span.phx");sp?sp.remove():o.remove()}});H.push(u);try{localStorage.setItem("bmHidPh",JSON.stringify(H.slice(-300)))}catch(e){}})}).catch(function(e){x.disabled=false;alert("Silinemedi: "+e.message)})};w.appendChild(x)})}).catch(function(){})})()</script></body></html>`;
 }
 
@@ -175,8 +198,8 @@ module.exports = async function handler(req, res) {
     try { w = await WK.wikiFor(t, { generate: !limited(ip, 20) }); } catch (e) { w = await WK.wikiFor(t, { generate: false }).catch(() => null); }
     res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
     const KB = require("./_kb");
-    const [L, hist, tbaPhotos, rm] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null), tbaPhotosFor(t).catch(() => []), KB.teamPhotosRemoved().catch(() => ({}))]);
-    return res.status(200).send(page(t, w, { L, hist, tbaPhotos, hidden: rm[n] || [] }));
+    const [L, hist, tbaPhotos, rm, school] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null), tbaPhotosFor(t).catch(() => []), KB.teamPhotosRemoved().catch(() => ({})), require("./_school").getSchool(n).catch(() => null)]);
+    return res.status(200).send(page(t, w, { L, hist, tbaPhotos, hidden: rm[n] || [], school }));
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");

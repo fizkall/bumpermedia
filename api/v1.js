@@ -23,6 +23,7 @@
 //   GET /api/v1/world/status | /world/countries
 //   GET /api/v1/world/teams?q=&country=&state=&city=&rookie=&since=&from=&to=&has=&sort=&order=&fields=&view=simple|full&limit<=1000&offset=
 //   GET /api/v1/world/team/{n}                  tum bilgiler (+TBA canli: sosyal, yillar, oduller)
+//   GET /api/v1/world/team/{n}/school           okul + gostergeler (ABD mezuniyet, TR LGS); /world/schools?country=&state= ozet
 //   GET /api/v1/world/team/{n}/events           yarisma gecmisi: yil, etkinlik, oduller (TBA "Competition List" gibi)
 //   GET /api/v1/world/kb | /world/kb/search?q=&category=&season= | /world/kb/{kategori}/{id}   FRC Kaynaklari (kurallar, parcalar, etkinlikler...)
 //   GET /api/v1/world/kb/event/{event_key}      etkinlik + katilan takimlar (logolariyla) + etkinlik logosu/fotografi
@@ -166,10 +167,28 @@ function csv(res, text) {
 module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") {
     res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "X-BM-Auth-Key, Authorization");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "X-BM-Auth-Key, Authorization, Content-Type");
     res.setHeader("Access-Control-Max-Age", "86400");
     return res.status(204).end();
+  }
+  // Okul verisi yonetici uclari (yalnizca yonetici hesabinin bm_ anahtari):
+  //   POST /api/v1/team/{n}/school {schoolId|null}  ;  GET /api/v1/schools/review?country=USA&state=MI
+  {
+    const pp = String((req.query || {}).p || "").split("/").filter(Boolean);
+    const isSet = req.method === "POST" && pp[0] === "team" && /^\d{1,5}$/.test(pp[1] || "") && pp[2] === "school" && !pp[3];
+    const isRev = req.method === "GET" && pp[0] === "schools" && pp[1] === "review" && !pp[2];
+    if (isSet || isRev) {
+      const h = req.headers || {}, m = /(bm_[A-Za-z0-9_-]{43})/.exec(String(h["x-bm-auth-key"] || h.authorization || ""));
+      const v = m ? await require("./_apikeys").verifyKey(m[1]).catch(() => null) : null;
+      if (!v || v.uid !== require("./_admin").SUPER_ADMIN) return err(res, 403, "Yalnızca yönetici anahtarı");
+      const SC = require("./_school");
+      try {
+        if (isRev) return send(res, 200, await SC.review(req.query || {}), "no-store");
+        let body = req.body; if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+        return send(res, 200, await SC.setOverride(pp[1], body && body.schoolId, "apikey:" + v.id), "no-store");
+      } catch (e) { return err(res, e.code || 500, String(e.message || e).slice(0, 200)); }
+    }
   }
   if (req.method !== "GET" && req.method !== "HEAD") return err(res, 405, "Sadece GET");
 

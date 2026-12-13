@@ -83,6 +83,7 @@ async function getTeamFullProfile(args) {
     settle(B.teamPhotos(n)),
     settle(B.dailyFor(n, 3)),
   ]);
+  const school = await require("./_school").getSchool(n).catch(() => null);
   const tbaTeam = T.team(val(tTeam));
   const osint = val(bOs);
   if (!tbaTeam && !osint) {
@@ -100,6 +101,7 @@ async function getTeamFullProfile(args) {
     team_number: n,
     season: year,
     source_status: status,
+    school,
     identity: {
       nickname: (tbaTeam && tbaTeam.nickname) || (osint && osint.name) || null,
       full_name: tbaTeam ? tbaTeam.full_name : osint && osint.organization,
@@ -507,6 +509,11 @@ function worldQ(args) {
   if (Array.isArray(args.numbers) && args.numbers.length) q.numbers = args.numbers.join(",");
   if (args.near_lat != null && args.near_lon != null) q.near = args.near_lat + "," + args.near_lon;
   if (Array.isArray(args.facets) && args.facets.length) q.facets = args.facets.join(",");
+  if (args.has_school_data) q.has_school_data = "1";
+  if (args.school_type) q.school_type = [].concat(args.school_type).join(",");
+  for (const k of ["min_lgs", "min_grad_rate"]) if (args[k] != null) q[k] = String(args[k]);
+  if (args.sort_by) q.sort = String(args.sort_by);
+  if (args.include_school) q.include = "school";
   const has = [].concat(args.has || [], (args.missing || []).map((x) => "!" + x));
   if (has.length) q.has = has.join(",");
   return q;
@@ -515,7 +522,8 @@ async function searchWorldTeams(args) {
   const d = await WD().data();
   const q = Object.assign(worldQ(args), { limit: String(Math.min(200, args.limit || 50)), offset: String(args.offset || 0), maxLimit: 200 });
   if (args.fields && args.fields.length) q.fields = args.fields.join(","); else q.view = "simple";
-  const r = WD().query(d, q);
+  const SC = require("./_school");
+  const r = SC.wantsSchool(q) ? await SC.filterTeams(d, q, 200) : WD().query(d, q);
   if (args.with_coverage) for (const t of r.teams) t.coverage = WQ().coverage(d.byNumber.get(t.number));
   return Object.assign(r, { source: "Bumper Media world archive (TBA + OSINT + archive)", has_options: HASLIST() });
 }
@@ -528,6 +536,12 @@ async function getWorldTeamDetail(args) {
 async function getWorldStats(args) {
   const d = await WD().data();
   const q = Object.assign(worldQ(args), { group_by: args.group_by || "country", top: String(args.top || 30) });
+  if (q.group_by === "school_type" || q.group_by === "school_match") {
+    const r = await require("./_school").filterTeams(d, Object.assign({}, q, { limit: "100000" }), 1e6), g = new Map();
+    for (const t of r.teams) { const k = (q.group_by === "school_type" ? t.school && t.school.type : t.school && t.school.match && t.school.match.status) || "?"; g.set(k, (g.get(k) || 0) + 1); }
+    const groups = [...g].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
+    return { total: r.total, group_by: q.group_by, groups: groups.slice(0, Number(q.top) || 30), with_indicators: r.teams.filter((t) => t.school && t.school.indicators && t.school.indicators.length).length, note: r.note };
+  }
   return WQ().stats(d, q);
 }
 
@@ -776,6 +790,12 @@ const TOOLS = [
         facets: { type: "array", maxItems: 4, items: { type: "string", enum: ["country", "state", "city", "status", "rookie_year", "source"] }, description: "Also return grouped counts of the whole result set (top 20 per facet)" },
         order: { type: "string", enum: ["asc", "desc"] },
         fields: { type: "array", maxItems: 30, items: { type: "string", maxLength: 40 }, description: "Only these fields, e.g. number,name,website,social,email,sponsors,about,logo,photos,rookieYear,city,country" },
+        has_school_data: { type: "boolean", description: "Only teams whose school has indicators (USA graduation rate or Turkey LGS score)" },
+        school_type: { type: "string", maxLength: 100, description: "School type, comma-separated: Devlet, Charter, Magnet, Meslek, Alternatif, Ozel / BILSEM" },
+        min_lgs: { type: "number", minimum: 0, maximum: 500, description: "Turkey: minimum LGS base score (highest program)" },
+        min_grad_rate: { type: "number", minimum: 0, maximum: 100, description: "USA: minimum school graduation rate (%)" },
+        sort_by: { type: "string", enum: ["lgs_max", "grad_rate"], description: "Sort by a school indicator (highest first; order=asc for lowest). Indicators are only comparable within the same scope (USA: state, Turkey: country)" },
+        include_school: { type: "boolean", description: "Add each team's school object with indicators" },
         with_coverage: { type: "boolean", description: "Add completeness score and missing fields per team" },
         limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
         offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 },
@@ -793,7 +813,7 @@ const TOOLS = [
       type: "object",
       properties: {
         team_number: { type: "integer", minimum: 1, maximum: 99999 },
-        include: { type: "array", maxItems: 6, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba", "geo"] }, description: "Parts to include (default coverage, wiki). geo: location (lat/lon, precision) with Google/Apple/OSM map and directions links" },
+        include: { type: "array", maxItems: 7, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba", "geo", "school"] }, description: "Parts to include (default coverage, wiki). geo: location (lat/lon, precision) with Google/Apple/OSM map and directions links. school: the team's school with indicators (USA: graduation rate, free/reduced lunch; Turkey: LGS base score); indicators are only comparable within the same scope (USA: state, Turkey: country)" },
       },
       required: ["team_number"],
       additionalProperties: false,
@@ -802,13 +822,21 @@ const TOOLS = [
     run: getWorldTeamDetail,
   },
   {
+    name: "get_team_school",
+    title: "Team school and school indicators",
+    description: "Returns a team's school and school indicators with source and year: USA (NCES CCD + EDFacts via Urban Institute): school type (public, charter, magnet, vocational), enrollment, graduation rate with in-state percentile, free/reduced lunch share; Turkey: LGS base score (highest and lowest program) with country-wide percentile. match.status tells how the school was matched: auto, review (not yet verified), manual, none, multi (merged team), org (not a school), private (private school or BILSEM, no indicators), nodata (no data for this country yet, e.g. Canada). Indicators are only comparable within the same scope (USA: state, Turkey: country); never compare across countries or US states.",
+    inputSchema: { type: "object", properties: { team: { type: "integer", minimum: 1, maximum: 99999, description: "Team number" } }, required: ["team"], additionalProperties: false },
+    annotations: Object.assign({ title: "Team school" }, RO),
+    run: async (a) => { const s = await require("./_school").getSchool(a.team); if (!s) throw new ToolError("Takım bulunamadı: " + a.team); return Object.assign({ number: a.team, scope_note: "Indicators are only comparable within the same scope (USA: state, Turkey: country)." }, s); },
+  },
+  {
     name: "get_world_stats",
     title: "World FRC team statistics",
     description: "Counts world FRC teams grouped by country, state, city, rookie_year, decade, source, completeness level or score, after the same filters as search_world_teams. Also returns how many filtered teams have each field (website, instagram, email, sponsors, logo...), completeness totals and rookie year range. Use for 'how many teams per country', 'how many Turkish teams have Instagram', 'teams founded per decade'.",
     inputSchema: {
       type: "object",
       properties: {
-        group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade", "source", "status", "level", "score"], default: "country" },
+        group_by: { type: "string", enum: ["country", "state", "city", "rookie_year", "decade", "source", "status", "level", "score", "school_type", "school_match"], default: "country", description: "school_type groups by the team's school type (Devlet, Charter, Magnet, Meslek...), school_match by school match status" },
         top: { type: "integer", minimum: 1, maximum: 200, default: 30, description: "Number of groups to return" },
         q: { type: "string", maxLength: 120, description: "Free text: team number, name, school, city, country" },
         country: { type: "string", maxLength: 300, description: "Exact country, or several separated by commas, e.g. Turkey or Turkey,Azerbaijan,Israel" },

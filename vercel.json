@@ -399,6 +399,18 @@
     {
       "path": "/api/world-archive/kb/daily",
       "schedule": "13 6 * * *"
+    },
+    {
+      "path": "/api/world-archive/kb/school",
+      "schedule": "17 2 * * *"
+    },
+    {
+      "path": "/api/world-archive/kb/school",
+      "schedule": "47 10 * * *"
+    },
+    {
+      "path": "/api/world-archive/kb/school",
+      "schedule": "29 18 * * *"
     }
   ],
   "functions": {

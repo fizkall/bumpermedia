@@ -16,7 +16,9 @@
 //   GET /api/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=30&level=complete|partial|weak&(teams filtreleri)
 //                                        gruplu sayim, alan dolulugu ve tamamlanma (filtreler /teams ile ayni)
 //   GET /api/world/team/{n}/geo          takimin konumu (okul koordinati ya da OpenStreetMap ile sehir/okul) + harita/yol tarifi linkleri
-//   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba   tek istekte secmeli ayrinti
+//   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba,school   tek istekte secmeli ayrinti
+//   GET /api/world/team/{n}/school              okul + gostergeler (ABD: mezuniyet, TR: LGS taban)
+//   GET /api/world/schools?country=&state=      okul ozeti ; teams?include=school&has_school_data=1&sort=grad_rate|lgs_max
 //   GET /api/world/team/{n}/events          takimin yarisma gecmisi (yil, etkinlik, oduller; TBA)
 //   GET /api/world/kb/event/{event_key}     etkinlik: bilgi, logo/foto, katilan takimlar (logolariyla)
 //   GET /api/world/kb | /kb/search?q=&category=&season=&vendor=&tag=&team= | /kb/{kategori} | /kb/{kategori}/{id}   FRC Kaynaklari
@@ -61,11 +63,16 @@ async function route(parts, q, opts) {
   const [a, b, c] = parts;
   if (!a || a === "status") return [200, Object.assign({ name: "Bumper OSINT Dünya", attribution: ATTR }, W.status(d))];
   if (a === "teams" && !b) {
+    const SC = require("./_school");
+    if (SC.wantsSchool(q)) { const r = await SC.filterTeams(d, q, opts.maxLimit); return [200, Object.assign(r, { attribution: ATTR })]; }
     const r = W.query(d, Object.assign({}, q, { maxLimit: opts.maxLimit }));
     if (q.format === "csv") return [200, { __csv: toCsv(r.teams) }];
     return [200, Object.assign(r, { attribution: ATTR })];
   }
   if (a === "countries" && !b) return [200, W.countries(d)];
+  // Okul ozeti: /api/world/schools?country=USA&state=MI ; /api/world/schools/status
+  if (a === "schools" && !b) return [200, await require("./_school").summary(q), "public, max-age=600, s-maxage=3600"];
+  if (a === "schools" && b === "status") return [200, await require("./_school").status(), "public, max-age=120"];
   // Harita: konumu bilinen tum takimlar [no, enlem, boylam, "s"=okul|"c"=sehir, ad, sehir, ulke, durum]
   if (a === "map" && !b) {
     let G = {}; try { G = require("./_data/world-geo.json").teams || {}; } catch (e) {}
@@ -128,6 +135,7 @@ async function route(parts, q, opts) {
       const g = await GEO.locate(t);
       return [200, Object.assign({ number: n, name: t.name, found: !!g }, g || {}, { links: GEO.links(g, t) }), g ? "public, max-age=86400, s-maxage=604800" : "public, max-age=600"];
     }
+    if (c === "school") { const s = await require("./_school").getSchool(n); return s ? [200, Object.assign({ number: n, scope_note: "Göstergeler yalnızca aynı scope içinde karşılaştırılabilir (ABD: eyalet, Türkiye: ülke)." }, s), "public, max-age=600, s-maxage=3600"] : [404, { error: "Takım bulunamadı", number: n }]; }
     if (c === "detail") {
       const x = await Q.detail(d, n, q.include);
       return x ? [200, Object.assign(x, { attribution: ATTR })] : [404, { error: "Takım bulunamadı", number: n }];
