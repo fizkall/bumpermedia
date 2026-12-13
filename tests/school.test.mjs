@@ -25,6 +25,7 @@ const D = { teams: TEAMS, byNumber: new Map(TEAMS.map((t) => [t.number, t])) };
 W.data = async () => D;
 W.query = (d, q) => { let l = d.teams; if (q.country) l = l.filter((t) => /usa/i.test(q.country) ? t.country === "USA" : /tur|tür/i.test(q.country) ? t.country === "Türkiye" : t.country === q.country); if (q.state) l = l.filter((t) => t.state === require("../api/_states.js").stateName("usa", q.state)); return { total: l.length, teams: l.map((t) => ({ number: t.number, name: t.name, city: t.city, state: t.state, country: t.country })) }; };
 const SC = require("../api/_school.js");
+SC._seed({}); // gercek seed dosyasi test takimlariyla karismasin
 
 // eslestirme
 ok(SC.classifyTeam("Lincoln High School & Washington High School") === "multi", "birlesik takim");
@@ -113,4 +114,24 @@ const rv = await SC.review({ country: "USA", state: "MI", all: 1 }); ok(Array.is
   global.fetch = realFetch;
 }
 console.log(pass + " geçti, " + fail + " kaldı");
+if (fail) process.exit(1);
+
+// seed: depoda kaydi olmayan takim seed'den gelir, depodaki kayit onceliklidir
+{
+  SC._mem();
+  SC._seed({ 4: { name: "SEED", country: "USA", match: { status: "auto" }, indicators: [{ key: "grad_rate", value: 50 }] }, 9999: { name: "Sadece seed", country: "USA", match: { status: "review" }, indicators: [] } });
+  const a = await SC.getSchool(9999, { v: { teams: {} }, d: D });
+  ok(a && a.name === "Sadece seed", "seed kaydi okunur");
+  const b = await SC.getSchool(4, { v: { teams: { 4: { name: "DEPO", match: { status: "manual" }, indicators: [] } } }, d: D });
+  ok(b && b.name === "DEPO", "depo seed'e gore oncelikli");
+  SC._seed({});
+}
+// gercek seed dosyasi gecerli
+{
+  const f = require("../api/_data/school-seed.json");
+  const vals = Object.values(f.teams);
+  ok(vals.length > 100 && vals.every((x) => x.match && x.match.status && Array.isArray(x.indicators)), "seed dosyasi bicimi");
+  ok(vals.every((x) => x.indicators.every((i) => i.key !== "grad_rate" || i.scope === "state")) && vals.every((x) => x.indicators.every((i) => i.key !== "lgs_max" || i.scope === "country")), "seed scope kurali");
+}
+console.log(pass + " geçti, " + fail + " kaldı (seed testleri dahil)");
 if (fail) process.exit(1);

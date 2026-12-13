@@ -139,6 +139,10 @@ const W = () => require("./_world");
 async function readJ(k, fresh) { try { return (await S.getJson(k, { fresh })) || null; } catch (e) { return null; } }
 let MEM = null, MEM_AT = 0;
 async function teamsData(fresh) { if (!fresh && MEM && Date.now() - MEM_AT < 300e3) return MEM; MEM = (await readJ(K_TEAMS, fresh)) || { teams: {} }; MEM.teams = MEM.teams || {}; MEM_AT = Date.now(); return MEM; }
+// Uygulamadan gelen hazir okul verisi (scripts/build-school-seed.py). Depoda kaydi olan takimda depo onceliklidir.
+let SEED = null;
+const seedTeams = () => SEED || (SEED = (() => { try { return require("./_data/school-seed.json").teams || {}; } catch (e) { return {}; } })());
+const rec = (v, n) => v.teams[n] || seedTeams()[n] || null;
 async function saveTeams(v) { v.updatedAt = new Date().toISOString(); await S.putJson(K_TEAMS, v); MEM = v; MEM_AT = Date.now(); }
 
 // Bir eyaleti isle: okullari cek, takimlari eslestir, elle duzeltmeleri uygula
@@ -244,7 +248,7 @@ async function autoLgs() { // depoda LGS yoksa repodaki dosyayi bir kez yukle
 async function getSchool(n, ctx) {
   n = Number(n);
   const v = (ctx && ctx.v) || (await teamsData());
-  if (v.teams[n]) return v.teams[n];
+  const r = rec(v, n); if (r) return r;
   const d = (ctx && ctx.d) || (await W().data());
   const t = d.byNumber.get(n); if (!t) return null;
   const cls = classifyTeam(t.school);
@@ -308,7 +312,7 @@ async function review(q) {
   const teams = W().query(d, { country: q.country || "USA", state: q.state || "", limit: 1e6, maxLimit: 1e6, view: "simple" }).teams;
   const out = [];
   for (const t of teams) {
-    const s = v.teams[t.number]; if (!s || (s.match.status !== "review" && !(q.all && s.match.status === "none"))) continue;
+    const s = rec(v, t.number); if (!s || (s.match.status !== "review" && !(q.all && s.match.status === "none"))) continue;
     const full = d.byNumber.get(t.number);
     out.push({ number: t.number, name: t.name, city: t.city, school: full && full.school, current: { id: s.id || null, name: s.name, status: s.match.status, confidence: s.match.confidence ?? null },
       candidates: st ? matchTeam(full, st.schools).candidates : [] });
@@ -332,4 +336,4 @@ async function setOverride(n, schoolId, who) {
 }
 
 module.exports = { getSchool, attach, filterTeams, wantsSchool, summary, status, review, setOverride, runUS, importLgs, autoLgs, lgsRows,
-  matchTeam, nameScore, classifyTeam, tokens, core, percentile, FIPS, STATUS, _mem: () => { MEM = null; } };
+  matchTeam, nameScore, classifyTeam, tokens, core, percentile, FIPS, STATUS, _mem: () => { MEM = null; }, _seed: (x) => { SEED = x; } };
