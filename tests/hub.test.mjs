@@ -222,5 +222,14 @@ ok(v.code === 403, "POST score anahtarsız 403", v);
   ok(res.code === 200 && /text\/markdown/.test(res.h["Content-Type"]) && /^---\ntitle: Bölge Fabrikaları/.test(res.body), "GET ?format=md Markdown dosyası", res);
 }
 
+// --- repodaki varsayilan puan (api/_data/hub-scores.json) ---
+await H.ingest({ title: "Bölge OSB ve Sanayi Kayıtları", data: osb }, "t");
+ok(STORE["hub/data/bolge-osb-ve-sanayi-kayitlari.json"].scores === undefined, "varsayılan puan depoya yazılmaz");
+tdo = (await H.teamData({ number: 6014 })).find((x) => x.dataset === "bolge-osb-ve-sanayi-kayitlari");
+ok(tdo && tdo.scores[0].label === "Sanayi puanı" && tdo.scores[0].value === 100, "varsayılan puan okuma anında uygulanır", tdo && tdo.scores);
+await H.setScore("bolge-osb-ve-sanayi-kayitlari", null, "t");
+tdo = (await H.teamData({ number: 6014 })).find((x) => x.dataset === "bolge-osb-ve-sanayi-kayitlari");
+ok(tdo && !tdo.scores.length, "kaldırılan puan varsayılanla geri gelmez", tdo && tdo.scores);
+
 console.log(`hub: ${pass} geçti, ${fail} kaldı`);
 if (fail) process.exit(1);

@@ -321,6 +321,19 @@ function computeScores(rows, cfgs) {
     return Object.assign({}, c, { stats: { n, min: rnd(min, 4), max: rnd(max, 4), mean: rnd(mean, 4), median: rnd(median, 4) }, values });
   });
 }
+// Repodaki varsayilan puanlar (api/_data/hub-scores.json): veri kumesinde puan alani hic yoksa okuma aninda hesaplanir
+let SEED = null;
+function seedScores(slug) { if (!SEED) { try { SEED = require("./_data/hub-scores.json"); } catch (e) { SEED = {}; } } return Array.isArray(SEED[slug]) ? SEED[slug] : null; }
+const SEEDED = new Map();
+function withSeed(ds) {
+  if (!ds || ds.scores !== undefined || !ds.slug) return ds;
+  const cfg = seedScores(ds.slug); if (!cfg) return ds;
+  const key = ds.slug + "|" + ds.updatedAt, c = SEEDED.get(key);
+  if (c) { ds.scores = c; return ds; }
+  try { ds.scores = computeScores(ds.rows || [], scoreConfigs(cfg, ds.columns || [])); ds.seeded = true; SEEDED.set(key, ds.scores); } catch (e) { ds.scores = []; }
+  return ds;
+}
+const getDs = async (slug, o) => withSeed(await S.getJson(K_DATA(slug), o).catch(() => null));
 const scoreMeta = (sc) => { const o = Object.assign({}, sc); delete o.values; return o; };
 const ID_COLS = ["team", "team_number", "takim", "name", "ad", "isim", "title", "city", "sehir", "state", "country"];
 function topRows(ds, sc, k) {
@@ -333,7 +346,7 @@ async function setScore(slug, score, who, opts) {
   opts = opts || {};
   slug = slugify(slug);
   if (!slug) throw err("slug gerekli");
-  const ds = await S.getJson(K_DATA(slug), { fresh: true }).catch(() => null);
+  const ds = await getDs(slug, { fresh: true });
   if (!ds) throw err("Veri kümesi yok: " + slug + " (önce tablo biçimli veri gönder)", 404);
   const help = { columns: ds.columns || [], functions: F().FUNCTIONS, scales: SCALES };
   if (score === undefined) return Object.assign({ ok: true, slug, scores: (ds.scores || []).map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) })) }, help);
@@ -341,7 +354,7 @@ async function setScore(slug, score, who, opts) {
   const scores = computeScores(ds.rows || [], cfgs);
   const preview = scores.map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) }));
   if (opts.dry) return Object.assign({ ok: true, dry_run: true, slug, scores: preview }, help);
-  ds.scores = scores; ds.scoredAt = new Date().toISOString(); ds.scoredBy = str(who, 80) || undefined;
+  delete ds.seeded; ds.scores = scores; ds.scoredAt = new Date().toISOString(); ds.scoredBy = str(who, 80) || undefined;
   await S.putJson(K_DATA(slug), ds);
   IDX.delete(slug);
   const att = await readAttach(true);
@@ -356,7 +369,7 @@ async function execCommand(name, rawArgs) {
   const a = readArgs(c, rawArgs);
   const base = { command: c.name, kind: c.kind, args: a };
   if (c.kind === "dataset") {
-    const ds = await S.getJson(K_DATA(c.source)).catch(() => null);
+    const ds = await getDs(c.source);
     if (!ds) throw err("Veri kümesi bulunamadı: " + c.source, 404);
     const SC = ds.scores || [];
     let rows = (ds.rows || []).map((r, i) => ({ r, i }));
@@ -401,7 +414,7 @@ async function fetchWiki(slug, opts) {
   if (!it || !KB.approved(Object.assign({ category: cat }, it))) throw err("Wiki sayfası bulunamadı: " + slug, 404);
   const page = { key: cat + "/" + it.id, url: SITE + KB.itemPath(Object.assign({ category: cat }, it)), title: it.title, summary: it.summary || "", body: it.body || "",
     facts: it.facts || [], sections: it.sections || [], tags: it.tags || [], updatedAt: it.updatedAt || null, markdown: toMarkdown(it) };
-  const ds = cat === "wiki" ? await S.getJson(K_DATA(it.id)).catch(() => null) : null;
+  const ds = cat === "wiki" ? await getDs(it.id) : null;
   if (ds && ds.scores && ds.scores.length) page.scores = ds.scores.map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) }));
   if (ds) { page.dataset = { rows: (ds.rows || []).length, columns: ds.columns || [], updatedAt: ds.updatedAt }; page.markdown = toMarkdown(it, ds); }
   page.markdown_url = "/api/v1/wiki/fetch/" + (cat === "wiki" ? it.id : cat + "/" + it.id) + "?format=md";
@@ -454,7 +467,7 @@ async function ingest(input, who) {
   input = prepare(input);
   const { item, slug, table } = compile(input);
   // Puan ayari (istege bagli): yazmadan once dogrula; verilmezse onceki puan formulu yeni satirlarla yeniden hesaplanir
-  const prevDs = table ? await S.getJson(K_DATA(slug), { fresh: true }).catch(() => null) : null;
+  const prevDs = table ? await getDs(slug, { fresh: true }) : null;
   const scoreCfgs = table ? scoreConfigs(input.score !== undefined ? input.score : prevDs && prevDs.scores ? prevDs.scores.map(scoreMeta).filter((c) => { try { scoreConfigs(c, table.cols); return true; } catch (e) { return false; } }) : null, table.cols) : [];
   const attachCfg = table ? attachConfig(table, input) : input.attach === false ? null : undefined; // hatali baglama hicbir sey yazilmadan reddedilir
   let key = "wiki/" + slug;
@@ -473,7 +486,7 @@ async function ingest(input, who) {
     const sn = new Set(scoreCfgs.map((c) => c.name));
     if (table.cols.some((c) => sn.has(c))) { table.cols = table.cols.filter((c) => !sn.has(c)); for (const r of table.rows) for (const k of sn) delete r[k]; }
     const scores = computeScores(table.rows, scoreCfgs);
-    await S.putJson(K_DATA(out.slug), Object.assign({ slug: out.slug, title: item.title, columns: table.cols, rows: table.rows, updatedAt: new Date().toISOString() }, scores.length ? { scores, scoredAt: new Date().toISOString() } : {}));
+    await S.putJson(K_DATA(out.slug), Object.assign({ slug: out.slug, title: item.title, columns: table.cols, rows: table.rows, updatedAt: new Date().toISOString() }, scores.length ? { scores, scoredAt: new Date().toISOString() } : input.score === false ? { scores: [] } : {}));
     IDX.delete(out.slug);
     if (scores.length) out.scores = scores.map(scoreMeta);
   }
@@ -540,7 +553,7 @@ const placeKey = (country, state, city) => {
 async function index(slug, cfg) {
   const c = IDX.get(slug);
   if (c && c.at === cfg.updatedAt && Date.now() - c.t < 600000) return c.map;
-  const ds = await S.getJson(K_DATA(slug)).catch(() => null);
+  const ds = await getDs(slug);
   const map = new Map();
   const rowsArr = (ds && ds.rows) || [];
   for (let i = 0; i < rowsArr.length; i++) {

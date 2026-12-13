@@ -1,0 +1,6 @@
+{
+  "_note": "Varsayilan puan ayarlari. Veri kumesinde kayitli puan yoksa okuma aninda uygulanir. POST /api/v1/score ile kaydedilen puan ya da {remove:true} bunun yerine gecer.",
+  "bolge-osb-ve-sanayi-kayitlari": [
+    { "label": "Sanayi puanı", "formula": "osb_sayisi*2 + sanayi_sayisi", "scale": "minmax", "description": "Bölgedeki OSB kayıtları iki, sanayi sitesi kayıtları bir kat ağırlıklı. En yüksek bölge 100, kaydı olmayan bölge 0. OSM kayıtlarına dayanır; bölgeyi anlatır, takımı değil." }
+  ]
+}
