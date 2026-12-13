@@ -70,30 +70,48 @@ function percentile(v, all) { if (v == null || !all.length) return null; let lo 
 
 // ---------- ABD: Urban Institute (NCES CCD + EDFacts) ----------
 const num = (v) => (typeof v === "number" && v >= 0 ? v : null); // Urban: negatif = eksik/gizli
-async function urban(path, end) {
-  let url = BASE + path; const out = []; let pages = 0;
-  while (url) {
-    if (Date.now() > end) { const e = new Error("süre doldu"); e.partial = true; throw e; }
-    const r = await fetch(url, { headers: { "User-Agent": "BumperMedia/1.0 (+https://bumpermedia.online)", Accept: "application/json" }, signal: AbortSignal.timeout(Math.max(3000, Math.min(30000, end - Date.now()))) });
-    if (!r.ok) { const e = new Error("Urban API HTTP " + r.status); e.status = r.status; throw e; }
-    const j = await r.json();
-    for (const x of j.results || []) out.push(x);
-    url = j.next ? String(j.next).replace(/^http:\/\//, "https://") : null;
-    if (++pages > 60) break;
+// Tek sayfa getir (Urban API yavas olabilir; sayfa sayfa ilerler, ilerleme depoya yazilir ve sonraki calismada kaldigi yerden surer)
+async function urbanPage(url, end) {
+  const r = await fetch(url, { headers: { "User-Agent": "BumperMedia/1.0 (+https://bumpermedia.online)", Accept: "application/json" }, signal: AbortSignal.timeout(Math.max(3000, Math.min(40000, end - Date.now()))) });
+  if (!r.ok) { const e = new Error("Urban API HTTP " + r.status); e.status = r.status; throw e; }
+  const j = await r.json();
+  return { results: j.results || [], next: j.next ? String(j.next).replace(/^http:\/\//, "https://") : null };
+}
+const DIRF = ["ncessch", "school_name", "city_location", "lea_name", "school_type", "charter", "magnet", "enrollment", "free_or_reduced_price_lunch"];
+const GRADK = ["race", "disability", "econ_disadvantaged", "lep", "homeless", "foster_care"];
+async function pull(part, end) {
+  while (part.url) {
+    if (end - Date.now() < 5000) { const e = new Error("süre doldu"); e.partial = true; throw e; }
+    let pg;
+    try { pg = await urbanPage(part.url, end); }
+    catch (e) { if (e.name === "TimeoutError" || e.name === "AbortError") { const x = new Error("süre doldu (sayfa)"); x.partial = true; throw x; } throw e; }
+    for (const x of pg.results) {
+      if (part.grad) { if (GRADK.every((k) => x[k] == null || x[k] === 99) && num(x.grad_rate_midpt) != null) part.rows.push([String(x.ncessch), x.grad_rate_midpt]); }
+      else { const o = {}; for (const k of DIRF) o[k] = x[k]; part.rows.push(o); }
+    }
+    part.url = pg.next; part.pages = (part.pages || 0) + 1;
+    if (part.pages > 80) part.url = null;
   }
-  return out;
+  part.done = true;
 }
 function schoolType(x) { if (x.charter === 1) return "Charter"; if (x.magnet === 1) return "Magnet"; return { 2: "Özel eğitim", 3: "Meslek", 4: "Alternatif" }[x.school_type] || "Devlet"; }
 async function fetchState(fips, end) {
-  const dir = [];
-  for (const lvl of [3, 4]) for (const x of await urban(`/schools/ccd/directory/${CCD_YEAR}/?fips=${fips}&school_level=${lvl}`, end)) dir.push(x);
-  let grad = [], gradYear = null;
-  for (const y of GRAD_YEARS) {
-    try { grad = await urban(`/schools/edfacts/grad-rates/${y}/?fips=${fips}&race=99&disability=99&econ_disadvantaged=99&lep=99&homeless=99&foster_care=99`, end); } catch (e) { if (e.partial) throw e; grad = []; }
-    grad = grad.filter((g) => ["race", "disability", "econ_disadvantaged", "lep", "homeless", "foster_care"].every((k) => g[k] == null || g[k] === 99));
-    if (grad.length) { gradYear = y; break; }
-  }
-  const G = new Map(); for (const g of grad) { const v = num(g.grad_rate_midpt); if (v != null) G.set(String(g.ncessch), v); }
+  const k = "school/tmp/" + fips + ".json", gq = "&" + GRADK.map((x) => x + "=99").join("&");
+  const tmp = (await readJ(k, true)) || { at: new Date().toISOString(), parts: [
+    { key: "dir3", url: `${BASE}/schools/ccd/directory/${CCD_YEAR}/?fips=${fips}&school_level=3`, rows: [] },
+    { key: "dir4", url: `${BASE}/schools/ccd/directory/${CCD_YEAR}/?fips=${fips}&school_level=4`, rows: [] },
+    ...GRAD_YEARS.map((y) => ({ key: "grad" + y, year: y, grad: true, url: `${BASE}/schools/edfacts/grad-rates/${y}/?fips=${fips}${gq}`, rows: [] })) ] };
+  try {
+    for (const p of tmp.parts) {
+      if (p.done) continue;
+      if (p.grad && tmp.parts.some((x) => x.grad && x.done && x.rows.length)) { p.done = true; continue; } // onceki yil varsa digerine gerek yok
+      try { await pull(p, end); } catch (e) { if (e.partial || !p.grad) throw e; p.done = true; p.error = String(e.message).slice(0, 80); }
+    }
+  } catch (e) { if (e.partial) { tmp.savedAt = new Date().toISOString(); await S.putJson(k, tmp); e.progress = true; } throw e; }
+  const dir = tmp.parts.filter((p) => !p.grad).flatMap((p) => p.rows);
+  const gp = tmp.parts.find((p) => p.grad && p.rows.length), gradYear = gp ? gp.year : null;
+  const G = new Map((gp ? gp.rows : []).map(([id, v]) => [id, v]));
+  S.del && S.del(k).catch(() => {});
   const seen = new Set(), schools = [];
   for (const x of dir) {
     const id = String(x.ncessch || ""); if (!id || seen.has(id)) continue; seen.add(id);
@@ -162,14 +180,18 @@ async function runUSInner(o, end, state) {
   const want = o.states && o.states.length ? o.states.map((s) => require("./_states").stateName("usa", s)).filter((s) => FIPS[s]) : Object.keys(FIPS);
   const todo = want.filter((s) => o.force || !(state.states[FIPS[s]] && Date.now() - Date.parse(state.states[FIPS[s]].at || 0) < WEEK && !state.states[FIPS[s]].error))
     .sort((a, b) => Date.parse((state.states[FIPS[a]] || {}).at || 0) - Date.parse((state.states[FIPS[b]] || {}).at || 0));
-  const done = [];
+  const done = []; let progress = false;
   for (const s of todo) {
     if (end - Date.now() < 12000) break;
     try { const c = await processState(s, end - 3000, { d, ovr, v }); state.states[FIPS[s]] = Object.assign({ at: new Date().toISOString() }, c); done.push(c); }
-    catch (e) { const er = { at: new Date().toISOString(), state: s, error: String(e.message || e).slice(0, 160) }; if (!e.partial) state.states[FIPS[s]] = er; done.push(er); if (e.partial) break; }
+    catch (e) { const er = { at: new Date().toISOString(), state: s, error: String(e.message || e).slice(0, 160), partial: !!e.partial }; if (e.progress) progress = true; if (!e.partial) state.states[FIPS[s]] = er; done.push(er); if (e.partial) break; }
     await saveTeams(v); await S.putJson(K_STATE, state);
   }
-  return { ok: true, processed: done, remaining: todo.length - done.filter((x) => !x.error).length, statesDone: Object.values(state.states).filter((x) => !x.error).length, statesTotal: Object.keys(FIPS).length };
+  const okN = done.filter((x) => !x.error).length;
+  state.lastRun = { at: new Date().toISOString(), ok: okN, results: done.map((x) => x.error ? x.state + ": " + x.error : x.state + ": " + x.schools + " okul, " + x.teams + " takım") };
+  await S.putJson(K_STATE, state).catch(() => {});
+  console.log("okul isi:", JSON.stringify(state.lastRun));
+  return { ok: true, progress: progress || okN > 0, processed: done, remaining: todo.length - done.filter((x) => !x.error).length, statesDone: Object.values(state.states).filter((x) => !x.error).length, statesTotal: Object.keys(FIPS).length };
 }
 
 // ---------- Turkiye: LGS dosyasi ----------
@@ -271,7 +293,7 @@ async function summary(q) {
     scope_note: "Göstergeler yalnızca aynı scope içinde karşılaştırılabilir (ABD: eyalet, Türkiye: ülke).",
     processed: fips ? st.states[fips] || null : undefined, lgs: st.lgs || null, attribution: [ATTR_US, ATTR_LGS] };
 }
-async function status() { const st = (await readJ(K_STATE)) || { states: {} }; return { statesDone: Object.values(st.states).filter((x) => !x.error).length, statesTotal: Object.keys(FIPS).length, states: st.states, lgs: st.lgs || null }; }
+async function status() { const st = (await readJ(K_STATE, true)) || { states: {} }; return { statesDone: Object.values(st.states).filter((x) => !x.error).length, statesTotal: Object.keys(FIPS).length, lastRun: st.lastRun || null, running: !!(st.lockAt && Date.now() - st.lockAt < 70000), states: st.states, lgs: st.lgs || null }; }
 
 // ---------- yonetici ----------
 async function review(q) {

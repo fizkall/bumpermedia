@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
       if (b === "indexnow" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron yalnızca GET" }); const items = await KB.newsItems().catch(() => []); const urls = ["https://bumpermedia.online/", "https://bumpermedia.online/hakkimizda", "https://bumpermedia.online/haberler"].concat(items.map((x) => "https://bumpermedia.online" + KB.itemPath(x.it))); return send(res, 200, Object.assign({ urls: urls.length }, await require("./_indexnow").submit(urls, { force: true, timeoutMs: 15000 }))); }
       // Okul verisi: cron her gun birkac ABD eyaleti isler (haftalik yenileme); yonetici states/force ile hemen calistirir
       // Tek seferde hepsi: bir calisma 60 sn sinirinda birkac eyalet isler, kalan varsa kendini yeniden tetikler (zincir, en fazla 40 halka)
-      const chainNext = async (r, k) => { if (!(r && r.remaining > 0 && r.processed && r.processed.some((x) => !x.error)) || k >= 40 || !process.env.CRON_SECRET) return false;
+      const chainNext = async (r, k) => { if (!(r && r.remaining > 0 && r.progress) || k >= 60 || !process.env.CRON_SECRET) return false;
         try { await fetch("https://bumpermedia.online/api/world-archive/kb/school?chain=" + (k + 1), { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(2500) }); } catch (e) {}
         return true; };
       if (b === "school" && req.method === "GET" && cron) { const k = parseInt(q.chain, 10) || 0; if (!k) await require("./_school").autoLgs(); const r = await require("./_school").runUS({ budgetMs: 50000 }); r.chained = await chainNext(r, k); return send(res, 200, r); }

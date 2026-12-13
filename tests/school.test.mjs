@@ -9,6 +9,7 @@ const STORE = {};
 const S = require("../api/_store.js");
 S.getJson = async (k) => (STORE[k] ? JSON.parse(JSON.stringify(STORE[k])) : null);
 S.putJson = async (k, v) => { STORE[k] = JSON.parse(JSON.stringify(v)); };
+S.del = async (k) => { delete STORE[k]; };
 const TEAMS = [
   { number: 33, name: "Killer Bees", school: "Notre Dame Preparatory", city: "Auburn Hills", state: "Michigan", country: "USA" },
   { number: 1, name: "Juggernauts", school: "Clarkston High School", city: "Clarkston", state: "Michigan", country: "USA" },
@@ -98,5 +99,18 @@ const sm = await SC.summary({ country: "USA", state: "MI" });
 ok(sm.teams === 5 && sm.by_status.manual >= 1 && sm.processed && sm.processed.schools === 3, "ozet: " + JSON.stringify(sm.by_status));
 const rv = await SC.review({ country: "USA", state: "MI", all: 1 }); ok(Array.isArray(rv.teams), "onay listesi");
 
+// yavas API: sure dolunca ilerleme kaydedilir, sonraki calisma kaldigi yerden surer
+{
+  const MS = require("../api/_states.js");
+  let calls = 0; const realFetch = global.fetch;
+  global.fetch = async (u, o) => { calls++; if (calls === 2) { const e = new Error("t"); e.name = "TimeoutError"; throw e; } return realFetch(u, o); };
+  delete STORE["school/state.json"];
+  const r1 = await SC.runUS({ budgetMs: 40000, states: ["MI"], force: true });
+  ok(r1.progress === true && r1.processed[0].partial && STORE["school/tmp/26.json"] && STORE["school/tmp/26.json"].parts[0].rows.length === 1, "yarim kalan eyalet kaydedildi: " + JSON.stringify(r1.processed));
+  const st = await SC.status(); ok(st.lastRun && st.lastRun.results.length === 1 && st.running === false, "son calisma bilgisi");
+  const r2 = await SC.runUS({ budgetMs: 40000, states: ["MI"], force: true });
+  ok(r2.processed[0].schools === 3 && !STORE["school/tmp/26.json"], "kaldigi yerden tamamlandi: " + JSON.stringify(r2.processed));
+  global.fetch = realFetch;
+}
 console.log(pass + " geçti, " + fail + " kaldı");
 if (fail) process.exit(1);
