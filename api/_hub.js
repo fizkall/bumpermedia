@@ -21,6 +21,7 @@ const PARAM_RE = /^[a-z][a-z0-9_]{0,30}$/;
 const TYPES = new Set(["string", "integer", "number", "boolean"]);
 const KINDS = new Set(["dataset", "wiki", "route"]);
 const RESERVED = new Set(["register", "unregister", "list"]);
+const RESERVED_ARGS = new Set(["limit", "offset", "q", "sort", "order", "format"]);
 const SITE = "https://bumpermedia.online";
 
 const err = (msg, code) => Object.assign(new Error(msg), { code: code || 400 });
@@ -36,15 +37,15 @@ const show = (v) => (v == null ? "—" : typeof v === "boolean" ? (v ? "evet" : 
 // Markdown/metin: "# Baslik" sayfa basligi, "##"/"###" bolumler, tablolar madde satirlarina,
 // "- / *" listeleri madde isaretine cevrilir; ilk bolumden onceki metin ozet olur.
 function compileText(text) {
-  const out = { title: "", lead: [], sections: [] };
-  let cur = null;
+  const out = { title: "", lead: [], sections: [], tables: [] };
+  let cur = null, tbl = null;
   const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
   let header = null; // markdown tablo basliklari
   for (let raw of lines) {
     const line = raw.replace(/\s+$/, "");
     const h = /^(#{1,6})\s+(.+)$/.exec(line);
     if (h) {
-      header = null;
+      header = null; tbl = null;
       const lvl = h[1].length, t = clean(h[2]);
       if (lvl === 1 && !out.title) { out.title = t; continue; }
       cur = { title: t.slice(0, 120), level: Math.min(3, Math.max(1, lvl - 1)), text: [] };
@@ -55,13 +56,17 @@ function compileText(text) {
     if (tr) {
       const cells = tr[1].split("|").map((c) => clean(c));
       if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // ayirici satir
-      if (!header) { header = cells; continue; }
-      l = "• " + cells.map((c, i) => (header[i] ? header[i] + ": " : "") + c).filter((c) => !/:\s*$/.test(c)).join(" · ");
-    } else { header = null; l = clean(l).replace(/^\s*[-*+]\s+/, "• "); }
+      if (!header) { header = cells; tbl = { cols: cells.filter(Boolean).slice(0, 40), rows: [] }; out.tables.push(tbl); continue; }
+      // Markdown tablo satiri ayrica veri kumesi satiri olur (sayi gorunumlu hucreler sayiya cevrilir)
+      if (tbl.rows.length < MAX_ROWS) { const o = {}; header.forEach((k, i) => { if (k && i < 40 && cells[i] !== undefined && cells[i] !== "") o[k] = /^-?\d+(\.\d+)?$/.test(cells[i]) && cells[i].length < 16 ? Number(cells[i]) : cells[i]; }); tbl.rows.push(o); }
+      if (tbl.rows.length > 100) continue; // uzun tablonun tamami veri kumesinde; sayfaya ilk 100 satir
+      l = "• " + cells.map((c, i) => (header[i] ? header[i] + ": " : "") + brief(c)).filter((c) => !/:\s*$/.test(c)).join(" · ");
+    } else { header = null; tbl = null; l = clean(l).replace(/^\s*[-*+]\s+/, "• "); }
     (cur ? cur.text : out.lead).push(l);
   }
   const join = (a) => a.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return { title: out.title, lead: join(out.lead), sections: out.sections.map((s) => ({ title: s.title, level: s.level, text: join(s.text) })).filter((s) => s.title && s.text) };
+  const big = out.tables.filter((t) => t.rows.length).sort((a, b) => b.rows.length - a.rows.length)[0] || null;
+  return { title: out.title, lead: join(out.lead), sections: out.sections.map((s) => ({ title: s.title, level: s.level, text: join(s.text) })).filter((s) => s.title && s.text), table: big };
 }
 function clean(s) { return String(s || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/`([^`]*)`/g, "$1").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1 ($2)").trim(); }
 
@@ -73,7 +78,10 @@ function tableOf(data) {
   const rows = data.slice(0, MAX_ROWS).map((r) => { const o = {}; for (const k of cols) if (scalar(r[k])) o[k] = r[k]; else if (r[k] != null) o[k] = JSON.stringify(r[k]).slice(0, 500); return o; });
   return { cols, rows };
 }
-const rowLine = (r, cols) => "• " + cols.filter((c) => r[c] != null && r[c] !== "").slice(0, 8).map((c) => human(c) + ": " + str(show(r[c]), 160)).join(" · ");
+// Uzun ";" listeleri ilk 3 oge + kalan sayisi olarak kisaltilir (sayfa okunur kalsin; tamami API'de)
+const listItems = (v) => (typeof v === "string" && /;/.test(v) ? [...new Set(v.split(/\s*;\s*/).map((x) => x.trim()).filter(Boolean))] : null);
+const brief = (v) => { const L = listItems(v); if (L && L.length > 3) return L.slice(0, 3).join("; ") + " … (+" + (L.length - 3) + ")"; return str(show(v), 160); };
+const rowLine = (r, cols) => "• " + cols.filter((c) => r[c] != null && r[c] !== "").slice(0, 8).map((c) => human(c) + ": " + brief(r[c])).join(" · ");
 
 function compileData(data) {
   const facts = [], sections = [];
@@ -100,14 +108,53 @@ function tableSection(title, t) {
   return { title: title.slice(0, 120), level: 1, text: t.rows.slice(0, n).map((r) => rowLine(r, t.cols)).join("\n") + more };
 }
 
+// Markdown dosyasinin basindaki ayarlar (istege bagli):
+//   ---
+//   title: OSB verisi          slug: osb      attach: team | place | false      year: 2026
+//   puan: osb_sayisi*2 + count(sanayi_adlari)      puan_adi: Sanayi puanı      puan_olcek: minmax | percentile | raw
+//   ---
+// ya da ```puan { ...JSON... }``` blogu (birden cok puan icin dizi). Istekteki alanlar onceliklidir.
+const FM_KEYS = { title: "title", baslik: "title", slug: "slug", summary: "summary", ozet: "summary", tags: "tags", etiketler: "tags", source: "source", kaynak: "source",
+  attach: "attach", bagla: "attach", attach_note: "attach_note", not: "attach_note", year: "year", yil: "year", command: "command" };
+const FM_SCORE = { puan: "formula", score: "formula", formula: "formula", formul: "formula", puan_adi: "label", score_label: "label", puan_olcek: "scale", score_scale: "scale",
+  puan_birim: "unit", score_unit: "unit", puan_yon: "higher_is", score_higher: "higher_is", puan_aciklama: "description", score_description: "description", puan_ondalik: "decimals", score_decimals: "decimals" };
+function prepare(input) {
+  if (!input || typeof input !== "object") return input;
+  let content = typeof input.content === "string" ? input.content : typeof input.markdown === "string" ? input.markdown : typeof input.text === "string" ? input.text : null;
+  if (content == null) return input;
+  const meta = {}, sc = {};
+  const fm = /^\uFEFF?---[ \t]*\n([\s\S]{0,4000}?)\n---[ \t]*(?:\n|$)/.exec(content.replace(/\r\n?/g, "\n"));
+  if (fm) {
+    content = content.replace(/\r\n?/g, "\n").slice(fm[0].length);
+    for (const line of fm[1].split("\n")) {
+      const m = /^\s*([A-Za-z_çğıöşüÇĞİÖŞÜ]+)\s*:\s*(.*?)\s*$/.exec(line); if (!m) continue;
+      const k = fold(m[1]), v = m[2].replace(/^["']|["']$/g, "");
+      if (FM_SCORE[k]) sc[FM_SCORE[k]] = v;
+      else if (FM_KEYS[k]) {
+        const f = FM_KEYS[k];
+        meta[f] = f === "tags" ? v.split(",").map((x) => x.trim()).filter(Boolean) : f === "year" ? parseInt(v, 10) || undefined
+          : (f === "attach" || f === "command") && /^(false|hayir|hayır|no|yok)$/i.test(v) ? false : v;
+      }
+    }
+  }
+  // ```puan / ```score JSON blogu
+  content = content.replace(/```(?:puan|score)[ \t]*\n([\s\S]*?)```/i, (all, j) => { try { meta.score = JSON.parse(j); } catch (e) { throw err("puan bloğu geçerli JSON değil"); } return ""; });
+  if (sc.formula && meta.score === undefined) meta.score = sc;
+  const out = Object.assign({}, meta, input, { content });
+  delete out.markdown; delete out.text;
+  return out;
+}
+
 // ingest girdisi -> { item (FRC Kaynaklari kaydi), table }
 function compile(input) {
   if (!input || typeof input !== "object") throw err("Beklenen: { title, content | data }");
+  input = prepare(input);
   const content = typeof input.content === "string" ? input.content : typeof input.markdown === "string" ? input.markdown : typeof input.text === "string" ? input.text : "";
   let data = input.data;
   if (data === undefined && content && /^\s*[[{]/.test(content)) { try { data = JSON.parse(content); } catch (e) {} }
-  const tx = content && data === undefined ? compileText(content) : { title: "", lead: "", sections: [] };
-  const dx = data !== undefined ? compileData(data) : { facts: [], sections: [], table: null };
+  const tx = content && data === undefined ? compileText(content) : { title: "", lead: "", sections: [], table: null };
+  const dx = data !== undefined ? compileData(data) : { facts: [], sections: [], table: tx.table && tx.table.cols.length ? tx.table : null };
+  if (data === undefined && dx.table) dx.facts.push({ k: "Kayıt sayısı", v: String(dx.table.rows.length) }, { k: "Alanlar", v: dx.table.cols.map(human).join(", ").slice(0, 400) });
   const title = str(input.title || tx.title || (data && !Array.isArray(data) && typeof data === "object" && (data.title || data.name)), 200);
   if (!title) throw err("Başlık gerekli (title ya da '# Başlık')");
   const slug = slugify(input.slug || title);
@@ -144,7 +191,7 @@ function validateParams(list) {
   const seen = new Set();
   return list.map((p) => {
     const name = str(p && p.name, 31);
-    if (!PARAM_RE.test(name) || seen.has(name) || ["limit", "offset", "q"].includes(name)) throw err("Geçersiz ya da ayrılmış parametre adı: " + name);
+    if (!PARAM_RE.test(name) || seen.has(name) || RESERVED_ARGS.has(name)) throw err("Geçersiz ya da ayrılmış parametre adı: " + name);
     seen.add(name);
     const type = TYPES.has(p.type) ? p.type : "string";
     const o = { name, type, required: !!p.required, description: str(p.description, 300) };
@@ -223,9 +270,84 @@ function readArgs(c, args) {
   out.q = str(args.q, 200) || undefined;
   out.limit = Math.min(200, Math.max(1, parseInt(args.limit, 10) || 50));
   out.offset = Math.max(0, parseInt(args.offset, 10) || 0);
+  if (args.sort) { out.sort = str(args.sort, 80); out.order = String(args.order || "").toLowerCase() === "asc" ? "asc" : "desc"; }
   return out;
 }
 const fold = (s) => String(s == null ? "" : s).toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+
+// ---------- Puan / oran (guvenli formul, kod calistirmaz) ----------
+// score: { name, label, formula, scale: minmax|percentile|raw, unit, decimals, higher_is: better|worse, description }
+//   minmax: 0-100 arasi (en dusuk 0, en yuksek 100)   percentile: kayitlarin yuzde kacindan yuksek   raw: formulun kendi sonucu (oran vb.)
+const SCALES = ["minmax", "percentile", "raw"];
+const F = () => require("./_formula");
+function scoreConfigs(score, cols) {
+  if (score == null || score === false) return [];
+  const list = (Array.isArray(score) ? score : [score]).slice(0, 5);
+  const seen = new Set();
+  return list.map((x, k) => {
+    if (typeof x === "string") x = { formula: x };
+    if (!x || typeof x !== "object") throw err("score: { formula, label, scale } nesnesi olmalı");
+    const name = cmdName(x.name || x.label || (k ? "puan_" + (k + 1) : "puan")).slice(0, 31) || "puan";
+    if (!PARAM_RE.test(name) || seen.has(name) || RESERVED_ARGS.has(name)) throw err("score.name geçersiz ya da tekrar: " + name);
+    seen.add(name);
+    const fx = F().compile(x.formula);
+    const unknown = fx.columns.filter((c) => !cols.includes(c));
+    if (unknown.length) throw err("Formülde bilinmeyen sütun: " + unknown.join(", ") + " (sütunlar: " + cols.join(", ") + ")");
+    const scale = SCALES.includes(String(x.scale || "").toLowerCase()) ? String(x.scale).toLowerCase() : /^(oran|ratio|ham)$/i.test(String(x.scale || "")) ? "raw" : /^(yuzdelik|yüzdelik)$/i.test(String(x.scale || "")) ? "percentile" : "minmax";
+    const worse = /^(worse|lower|dusuk|düşük|kotu|kötü|asc)$/i.test(String(x.higher_is || ""));
+    const dec = parseInt(x.decimals, 10);
+    return { name, label: str(x.label || human(name), 80), formula: str(x.formula, 400), scale, unit: str(x.unit, 16) || (scale === "raw" ? "" : "/100"),
+      decimals: Number.isFinite(dec) ? Math.max(0, Math.min(4, dec)) : scale === "raw" ? 2 : 1, higher_is: worse ? "worse" : "better", description: str(x.description, 400) || undefined };
+  });
+}
+const rnd = (x, d) => { const k = Math.pow(10, d); return Math.round(x * k) / k; };
+function computeScores(rows, cfgs) {
+  return cfgs.map((c) => {
+    const fx = F().compile(c.formula);
+    const raw = rows.map((r) => fx.run(r));
+    const n = raw.length, sorted = raw.slice().sort((a, b) => a - b);
+    const min = n ? sorted[0] : 0, max = n ? sorted[n - 1] : 0, mean = n ? raw.reduce((s, x) => s + x, 0) / n : 0, median = n ? (n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2) : 0;
+    const below = (x) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < x) lo = m + 1; else hi = m; } return lo; };
+    const above = (x) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] <= x) lo = m + 1; else hi = m; } return n - lo; };
+    const values = raw.map((x) => {
+      const lt = below(x), gt = above(x), eq = n - lt - gt;
+      let pct = n > 1 ? ((lt + (eq - 1) / 2) / (n - 1)) * 100 : 100; // kayitlarin yuzde kacindan yuksek
+      if (c.higher_is === "worse") pct = 100 - pct;
+      let val = c.scale === "raw" ? x : c.scale === "percentile" ? pct : max === min ? 100 : ((x - min) / (max - min)) * 100;
+      if (c.higher_is === "worse" && c.scale === "minmax") val = 100 - val;
+      const rank = (c.higher_is === "worse" ? lt : gt) + 1; // 1 = en iyi
+      return [rnd(x, 6), rnd(val, c.decimals), rnd(pct, 1), rank];
+    });
+    return Object.assign({}, c, { stats: { n, min: rnd(min, 4), max: rnd(max, 4), mean: rnd(mean, 4), median: rnd(median, 4) }, values });
+  });
+}
+const scoreMeta = (sc) => { const o = Object.assign({}, sc); delete o.values; return o; };
+const ID_COLS = ["team", "team_number", "takim", "name", "ad", "isim", "title", "city", "sehir", "state", "country"];
+function topRows(ds, sc, k) {
+  const idc = (ds.columns || []).filter((c) => ID_COLS.includes(fold(c))).slice(0, 4);
+  return sc.values.map((v, i) => ({ i, v })).sort((a, b) => a.v[3] - b.v[3]).slice(0, k || 10)
+    .map(({ i, v }) => { const o = {}; for (const c of idc) o[c] = ds.rows[i][c]; return Object.assign(o, { [sc.name]: v[1], raw: v[0], percentile: v[2], rank: v[3] }); });
+}
+// Puani istedigin an ekle / degistir / kaldir (veriyi yeniden gondermeden). dry_run: kaydetmeden onizleme.
+async function setScore(slug, score, who, opts) {
+  opts = opts || {};
+  slug = slugify(slug);
+  if (!slug) throw err("slug gerekli");
+  const ds = await S.getJson(K_DATA(slug), { fresh: true }).catch(() => null);
+  if (!ds) throw err("Veri kümesi yok: " + slug + " (önce tablo biçimli veri gönder)", 404);
+  const help = { columns: ds.columns || [], functions: F().FUNCTIONS, scales: SCALES };
+  if (score === undefined) return Object.assign({ ok: true, slug, scores: (ds.scores || []).map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) })) }, help);
+  const cfgs = scoreConfigs(score, ds.columns || []);
+  const scores = computeScores(ds.rows || [], cfgs);
+  const preview = scores.map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) }));
+  if (opts.dry) return Object.assign({ ok: true, dry_run: true, slug, scores: preview }, help);
+  ds.scores = scores; ds.scoredAt = new Date().toISOString(); ds.scoredBy = str(who, 80) || undefined;
+  await S.putJson(K_DATA(slug), ds);
+  IDX.delete(slug);
+  const att = await readAttach(true);
+  if (att.datasets && att.datasets[slug]) { att.datasets[slug].updatedAt = ds.scoredAt; await S.putJson(K_ATTACH, att); ATT = null; } // diger sunucular da yenilesin
+  return { ok: true, slug, removed: !scores.length || undefined, scores: preview, page: SITE + "/kaynaklar/wiki/" + slug, api: "/api/v1/commands/" + cmdName(slug) + (scores[0] ? "?sort=" + scores[0].name : "") };
+}
 
 async function execCommand(name, rawArgs) {
   const r = await registry();
@@ -236,14 +358,25 @@ async function execCommand(name, rawArgs) {
   if (c.kind === "dataset") {
     const ds = await S.getJson(K_DATA(c.source)).catch(() => null);
     if (!ds) throw err("Veri kümesi bulunamadı: " + c.source, 404);
-    let rows = ds.rows || [];
+    const SC = ds.scores || [];
+    let rows = (ds.rows || []).map((r, i) => ({ r, i }));
     for (const p of c.params || []) {
       if (a[p.name] === undefined) continue;
       const want = a[p.name], col = p.column || p.name;
-      rows = rows.filter((row) => p.type === "string" ? (p.match === "exact" ? fold(row[col]) === fold(want) : fold(row[col]).includes(fold(want))) : row[col] == want); // eslint-disable-line eqeqeq
+      rows = rows.filter(({ r: row }) => p.type === "string" ? (p.match === "exact" ? fold(row[col]) === fold(want) : fold(row[col]).includes(fold(want))) : row[col] == want); // eslint-disable-line eqeqeq
     }
-    if (a.q) { const w = fold(a.q).split(/\s+/).filter(Boolean); rows = rows.filter((row) => { const h = fold(Object.values(row).join(" ")); return w.every((x) => h.includes(x)); }); }
-    return Object.assign(base, { source: c.source, updatedAt: ds.updatedAt, total: rows.length, offset: a.offset, limit: a.limit, rows: rows.slice(a.offset, a.offset + a.limit), page: SITE + "/kaynaklar/wiki/" + c.source });
+    if (a.q) { const w = fold(a.q).split(/\s+/).filter(Boolean); rows = rows.filter(({ r: row }) => { const h = fold(Object.values(row).join(" ")); return w.every((x) => h.includes(x)); }); }
+    // Puan sutunlari satira eklenir (ad: puanin adi); sort=puan ya da herhangi bir sutun
+    const withScores = ({ r, i }) => { if (!SC.length) return r; const o = Object.assign({}, r); for (const sc of SC) { const v = sc.values && sc.values[i]; if (v) o[sc.name] = v[1]; } return o; };
+    if (a.sort) {
+      const sc = SC.find((x) => x.name === a.sort), cols = ds.columns || [];
+      if (!sc && !cols.includes(a.sort)) throw err("sort: sütun ya da puan adı olmalı (" + cols.concat(SC.map((x) => x.name)).join(", ") + ")");
+      const key = sc ? ({ i }) => (sc.values[i] ? sc.values[i][1] : -Infinity) : ({ r }) => r[a.sort];
+      const dir = a.order === "asc" ? 1 : -1;
+      rows.sort((x, y) => { const p = key(x), q = key(y); const pn = typeof p === "number", qn = typeof q === "number"; return dir * (pn && qn ? p - q : String(p == null ? "" : p).localeCompare(String(q == null ? "" : q), "tr")); });
+    }
+    return Object.assign(base, { source: c.source, updatedAt: ds.updatedAt, total: rows.length, offset: a.offset, limit: a.limit,
+      scores: SC.length ? SC.map(scoreMeta) : undefined, rows: rows.slice(a.offset, a.offset + a.limit).map(withScores), page: SITE + "/kaynaklar/wiki/" + c.source });
   }
   if (c.kind === "wiki") { const w = await fetchWiki(c.source, { live: false }); return Object.assign(base, w); }
   // route: sablonu doldur, Bumper dunya API'sine yonlendir (dis adres yok)
@@ -268,23 +401,49 @@ async function fetchWiki(slug, opts) {
   if (!it || !KB.approved(Object.assign({ category: cat }, it))) throw err("Wiki sayfası bulunamadı: " + slug, 404);
   const page = { key: cat + "/" + it.id, url: SITE + KB.itemPath(Object.assign({ category: cat }, it)), title: it.title, summary: it.summary || "", body: it.body || "",
     facts: it.facts || [], sections: it.sections || [], tags: it.tags || [], updatedAt: it.updatedAt || null, markdown: toMarkdown(it) };
+  const ds = cat === "wiki" ? await S.getJson(K_DATA(it.id)).catch(() => null) : null;
+  if (ds && ds.scores && ds.scores.length) page.scores = ds.scores.map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) }));
+  if (ds) { page.dataset = { rows: (ds.rows || []).length, columns: ds.columns || [], updatedAt: ds.updatedAt }; page.markdown = toMarkdown(it, ds); }
+  page.markdown_url = "/api/v1/wiki/fetch/" + (cat === "wiki" ? it.id : cat + "/" + it.id) + "?format=md";
   if (opts.live === false) return { page };
   const r = await registry();
   const linked = Object.values(r.commands).filter((c) => c.page === it.id || c.source === it.id).slice(0, 5);
   const live = [];
   for (const c of linked) {
     if ((c.params || []).some((p) => p.required)) { live.push({ command: c.name, skipped: "zorunlu parametre ister", api: "/api/v1/commands/" + c.name }); continue; }
-    try { const x = await execCommand(c.name, { limit: opts.limit || 20 }); live.push({ command: c.name, total: x.total, rows: x.rows, result: x.result, api: "/api/v1/commands/" + c.name }); }
+    const sortBy = c.kind === "dataset" && c.source === it.id && page.scores && page.scores[0] ? page.scores[0].name : undefined; // puan varsa en yuksekten
+    try { const x = await execCommand(c.name, { limit: opts.limit || 20, sort: sortBy }); live.push({ command: c.name, total: x.total, rows: x.rows, result: x.result, scores: x.scores, api: "/api/v1/commands/" + c.name + (sortBy ? "?sort=" + sortBy : "") }); }
     catch (e) { live.push({ command: c.name, error: String(e.message || e).slice(0, 200) }); }
   }
   return { page, live, fetchedAt: new Date().toISOString() };
 }
-function toMarkdown(it) {
-  const L = ["# " + it.title, ""];
+// Sayfanin Markdown hali; veri kumesi varsa tablo (en fazla 1000 satir) ve puan formulleri de eklenir.
+// Bu dosya duzenlenip ayni slug ile geri gonderilebilir (POST /api/v1/ingest, Content-Type: text/markdown).
+const mdCell = (v) => String(v == null ? "" : typeof v === "object" ? JSON.stringify(v) : v).replace(/\|/g, "/").replace(/\r?\n/g, " ");
+function toMarkdown(it, ds) {
+  const L = [];
+  if (ds) {
+    L.push("---", "title: " + it.title, "slug: " + it.id);
+    const sc = (ds.scores || [])[0];
+    if (sc) L.push("puan: " + sc.formula, "puan_adi: " + sc.label, "puan_olcek: " + sc.scale, "puan_yon: " + sc.higher_is);
+    L.push("---", "");
+  }
+  L.push("# " + it.title, "");
   if (it.summary) L.push(it.summary, "");
   if (it.body) L.push(it.body, "");
-  if (it.facts && it.facts.length) { L.push("| Alan | Değer |", "|---|---|"); for (const f of it.facts) L.push("| " + String(f.k).replace(/\|/g, "/") + " | " + String(f.v).replace(/\|/g, "/").replace(/\n/g, " ") + " |"); L.push(""); }
-  for (const s of it.sections || []) L.push("#".repeat(1 + (s.level || 1)) + " " + s.title, "", String(s.text || "").replace(/^• /gm, "- "), "");
+  if (ds && it.facts && it.facts.length) { for (const f of it.facts) if (!["Kayıt sayısı", "Alanlar"].includes(f.k)) L.push("- " + f.k + ": " + String(f.v).replace(/\n/g, " ")); L.push(""); }
+  else if (it.facts && it.facts.length) { L.push("| Alan | Değer |", "|---|---|"); for (const f of it.facts) L.push("| " + String(f.k).replace(/\|/g, "/") + " | " + String(f.v).replace(/\|/g, "/").replace(/\n/g, " ") + " |"); L.push(""); }
+  if (!ds) { for (const s of it.sections || []) L.push("#".repeat(1 + (s.level || 1)) + " " + s.title, "", String(s.text || "").replace(/^• /gm, "- "), ""); return L.join("\n").trim() + "\n"; }
+  for (const s of it.sections || []) if (s.title !== "Kayıtlar") L.push("#".repeat(1 + (s.level || 1)) + " " + s.title, "", String(s.text || "").replace(/^• /gm, "- "), "");
+  for (const sc of ds.scores || []) {
+    L.push("## Puan: " + sc.label, "", "- Formül: `" + sc.formula + "`", "- Ölçek: " + sc.scale + (sc.higher_is === "worse" ? " (düşük daha iyi)" : ""), "- Kayıt: " + sc.stats.n + " · en düşük " + sc.stats.min + " · en yüksek " + sc.stats.max + " · ortalama " + sc.stats.mean);
+    if (sc.description) L.push("- " + sc.description);
+    L.push("");
+  }
+  const SC = ds.scores || [], cols = (ds.columns || []).concat(SC.map((x) => x.name)), rows = (ds.rows || []).slice(0, 1000);
+  L.push("## Kayıtlar", "", "| " + cols.map(mdCell).join(" | ") + " |", "|" + cols.map(() => "---").join("|") + "|");
+  rows.forEach((r, i) => L.push("| " + cols.map((c) => { const sc = SC.find((x) => x.name === c); return mdCell(sc ? sc.values[i] && sc.values[i][1] : r[c]); }).join(" | ") + " |"));
+  if ((ds.rows || []).length > rows.length) L.push("", "_" + ds.rows.length + " kaydın ilk " + rows.length + " tanesi; tamamı: /api/v1/commands/" + cmdName(it.id) + "_");
   return L.join("\n").trim() + "\n";
 }
 
@@ -292,7 +451,11 @@ function toMarkdown(it) {
 async function ingest(input, who) {
   if (!S.enabled()) throw err("Depo yapılandırılmamış", 500);
   const KB = require("./_kb");
+  input = prepare(input);
   const { item, slug, table } = compile(input);
+  // Puan ayari (istege bagli): yazmadan once dogrula; verilmezse onceki puan formulu yeni satirlarla yeniden hesaplanir
+  const prevDs = table ? await S.getJson(K_DATA(slug), { fresh: true }).catch(() => null) : null;
+  const scoreCfgs = table ? scoreConfigs(input.score !== undefined ? input.score : prevDs && prevDs.scores ? prevDs.scores.map(scoreMeta).filter((c) => { try { scoreConfigs(c, table.cols); return true; } catch (e) { return false; } }) : null, table.cols) : [];
   const attachCfg = table ? attachConfig(table, input) : input.attach === false ? null : undefined; // hatali baglama hicbir sey yazilmadan reddedilir
   let key = "wiki/" + slug;
   if (await KB.get("wiki", slug)) {
@@ -305,12 +468,20 @@ async function ingest(input, who) {
     await KB.approveItems([key]);
   }
   const out = { ok: true, slug: key.split("/")[1], key, page: SITE + "/kaynaklar/" + key, fetch: "/api/v1/wiki/fetch/" + key.split("/")[1], rows: table ? table.rows.length : 0, commands: [] };
-  if (table) await S.putJson(K_DATA(out.slug), { slug: out.slug, title: item.title, columns: table.cols, rows: table.rows, updatedAt: new Date().toISOString() });
+  if (table) {
+    // Disa aktarilan .md dosyasindaki hesaplanmis puan sutunu geri gelirse atilir (puan her zaman formulden hesaplanir)
+    const sn = new Set(scoreCfgs.map((c) => c.name));
+    if (table.cols.some((c) => sn.has(c))) { table.cols = table.cols.filter((c) => !sn.has(c)); for (const r of table.rows) for (const k of sn) delete r[k]; }
+    const scores = computeScores(table.rows, scoreCfgs);
+    await S.putJson(K_DATA(out.slug), Object.assign({ slug: out.slug, title: item.title, columns: table.cols, rows: table.rows, updatedAt: new Date().toISOString() }, scores.length ? { scores, scoredAt: new Date().toISOString() } : {}));
+    IDX.delete(out.slug);
+    if (scores.length) out.scores = scores.map(scoreMeta);
+  }
   // Tablo bicimli veri: otomatik dataset komutu (command:false ile kapatilir)
   if (table && input.command !== false) {
     const cdef = input.command && typeof input.command === "object" ? input.command : {};
     const name = cdef.name ? str(cdef.name, 41) : cmdName(out.slug);
-    const params = cdef.params || table.cols.filter((c) => PARAM_RE.test(cmdName(c)) && !["limit", "offset", "q"].includes(cmdName(c))).slice(0, 8)
+    const params = cdef.params || table.cols.filter((c) => PARAM_RE.test(cmdName(c)) && !RESERVED_ARGS.has(cmdName(c))).slice(0, 8)
       .map((c) => ({ name: cmdName(c), column: c, type: table.rows.every((r) => r[c] == null || Number.isInteger(r[c])) ? "integer" : "string", description: "Filter by " + c }));
     const res = await registerCommand({ name, kind: "dataset", source: out.slug, page: out.slug, params,
       title: cdef.title || item.title, description: cdef.description || "Query the '" + item.title + "' dataset from Bumper Media Wiki (" + table.rows.length + " rows; columns: " + table.cols.slice(0, 15).join(", ") + "). Filters match case-insensitively; q searches all columns." }, who);
@@ -371,12 +542,15 @@ async function index(slug, cfg) {
   if (c && c.at === cfg.updatedAt && Date.now() - c.t < 600000) return c.map;
   const ds = await S.getJson(K_DATA(slug)).catch(() => null);
   const map = new Map();
-  for (const r of (ds && ds.rows) || []) {
+  const rowsArr = (ds && ds.rows) || [];
+  for (let i = 0; i < rowsArr.length; i++) {
+    const r = rowsArr[i];
     let k;
     if (cfg.by === "team") { const n = parseInt(r[cfg.columns.team], 10); if (!(n > 0)) continue; k = String(n); }
     else { const [cn, st, ci] = placeKey(cfg.columns.country && r[cfg.columns.country], cfg.columns.state && r[cfg.columns.state], cfg.columns.city && r[cfg.columns.city]); k = [cn, st, ci].join("|"); }
-    if (!map.has(k)) map.set(k, r);
+    if (!map.has(k)) map.set(k, { r, i });
   }
+  map.scores = (ds && ds.scores) || [];
   IDX.set(slug, { at: cfg.updatedAt, t: Date.now(), map });
   return map;
 }
@@ -387,21 +561,23 @@ async function teamData(t) {
   const out = [];
   for (const [slug, cfg] of Object.entries(ATT.datasets || {}).slice(0, 40)) {
     let map; try { map = await index(slug, cfg); } catch (e) { continue; }
-    let row = null, scope = null;
-    if (cfg.by === "team") { row = map.get(String(t.number)); scope = "team"; }
+    let hit = null, scope = null;
+    if (cfg.by === "team") { hit = map.get(String(t.number)) || null; scope = "team"; }
     else {
       const [cn, st, ci] = placeKey(cfg.columns.country ? t.country : null, cfg.columns.state ? t.state : null, cfg.columns.city ? t.city : null);
       // en ozelden genele: sehir+eyalet, sonra yalnizca eyalet (veri kumesinde sehir sutunu bossa)
-      if (cfg.columns.city && ci) { row = map.get([cn, st, ci].join("|")) || null; scope = "city"; }
-      if (!row && cfg.columns.state && st) { row = map.get([cn, st, ""].join("|")) || null; scope = "state"; }
-      if (!row && !cfg.columns.city && !cfg.columns.state) row = null;
+      if (cfg.columns.city && ci) { hit = map.get([cn, st, ci].join("|")) || null; scope = "city"; }
+      if (!hit && cfg.columns.state && st) { hit = map.get([cn, st, ""].join("|")) || null; scope = "state"; }
     }
-    if (!row) continue;
+    if (!hit) continue;
+    const row = hit.r;
+    const scores = (map.scores || []).filter((sc) => sc.values && sc.values[hit.i]).map((sc) => { const v = sc.values[hit.i];
+      return { name: sc.name, label: sc.label, value: v[1], raw: v[0], percentile: v[2], rank: v[3], n: sc.stats.n, unit: sc.unit, scale: sc.scale, higher_is: sc.higher_is, formula: sc.formula, description: sc.description || null }; });
     const hide = new Set(Object.values(cfg.columns));
     const keys = (cfg.fields && cfg.fields.length ? cfg.fields : Object.keys(row).filter((k) => !hide.has(k))).slice(0, 20);
     const values = keys.filter((k) => row[k] != null && row[k] !== "").map((k) => ({ key: k, label: human(k), value: row[k] }));
     out.push({ dataset: slug, title: cfg.label || cfg.title, scope, scope_label: scope === "team" ? "Takıma özel" : scope === "city" ? "Şehir verisi: " + (t.city || "") : "Eyalet/il verisi: " + (t.state || ""),
-      note: cfg.note || null, year: cfg.year || null, source: cfg.source || null, page: SITE + "/kaynaklar/wiki/" + slug, values });
+      note: cfg.note || null, year: cfg.year || null, source: cfg.source || null, page: SITE + "/kaynaklar/wiki/" + slug, scores, values });
   }
   return out;
 }
@@ -417,7 +593,8 @@ async function attachList() { const a = await readAttach(); return Object.entrie
 function mcpToolDef(c) {
   const props = {}, req = [];
   for (const p of c.params || []) { props[p.name] = Object.assign({ type: p.type }, p.description ? { description: p.description } : {}, p.enum ? { enum: p.enum } : {}); if (p.required) req.push(p.name); }
-  if (c.kind === "dataset") { props.q = { type: "string", description: "Free-text search across all columns" }; props.offset = { type: "integer", minimum: 0 }; }
+  if (c.kind === "dataset") { props.q = { type: "string", description: "Free-text search across all columns" }; props.offset = { type: "integer", minimum: 0 };
+    props.sort = { type: "string", description: "Sort by a column or a score name (score values are added to each row)" }; props.order = { type: "string", enum: ["desc", "asc"] }; }
   if (c.kind !== "wiki") props.limit = { type: "integer", minimum: 1, maximum: 200, default: 50 };
   return { name: toolName(c.name), title: c.title, description: c.description + " (Dynamic Bumper Media Wiki Hub command; REST: GET /api/v1/commands/" + c.name + ")",
     inputSchema: Object.assign({ type: "object", properties: props, additionalProperties: false }, req.length ? { required: req } : {}),
@@ -443,4 +620,4 @@ function claudeBlock(list) {
   return L.join("\n");
 }
 
-module.exports = { teamData, teamDataByNumber, attachList, setAttach, compile, compileText, compileData, ingest, registerCommand, unregisterCommand, listCommands, execCommand, fetchWiki, mcpTools, mcpToolDef, toolName, claudeBlock, toMarkdown, _reset: () => { REG = null; } };
+module.exports = { setScore, prepare, scoreConfigs, computeScores, teamData, teamDataByNumber, attachList, setAttach, compile, compileText, compileData, ingest, registerCommand, unregisterCommand, listCommands, execCommand, fetchWiki, mcpTools, mcpToolDef, toolName, claudeBlock, toMarkdown, _reset: () => { REG = null; } };

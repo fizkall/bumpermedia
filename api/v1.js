@@ -42,6 +42,8 @@
 //   GET  /api/v1/commands | /commands/{ad}?...  kayitli komutlar | komutu calistir (MCP: bumper_exec_{ad})
 //   POST /api/v1/ingest                         ham veri -> wiki sayfasi (+ tablo veride otomatik komut)
 //   POST /api/v1/commands/register | unregister komut ekle / sil
+//   POST /api/v1/score/{slug} {score|formula, dry_run} puan formulu ekle/degistir/kaldir (istenen an)
+//   GET  /api/v1/score/{slug}?formula=...       puan onizleme (kaydetmez) ; ?format=md ile sayfa .md dosyasi
 "use strict";
 
 const O = require("./_osint");
@@ -201,15 +203,26 @@ module.exports = async function handler(req, res) {
   {
     const pp = String((req.query || {}).p || "").split("/").filter(Boolean);
     const isIngest = pp[0] === "ingest" && !pp[1], isReg = pp[0] === "commands" && (pp[1] === "register" || pp[1] === "unregister") && !pp[2];
-    if (isIngest || isReg) {
+    const isScore = pp[0] === "score" && !pp[2] && req.method !== "GET" && req.method !== "HEAD";
+    if (isIngest || isReg || isScore) {
       if (req.method !== "POST") return err(res, 405, "Sadece POST");
       const h = req.headers || {}, m = /(bm_[A-Za-z0-9_-]{43})/.exec(String(h["x-bm-auth-key"] || h.authorization || ""));
       const v = m ? await require("./_apikeys").verifyKey(m[1]).catch(() => null) : null;
       if (!v || v.uid !== require("./_admin").SUPER_ADMIN) return err(res, 403, "Yalnızca yönetici anahtarı");
-      let body = req.body; if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { return err(res, 400, "Geçersiz JSON"); } }
+      // Govde JSON ya da dogrudan Markdown dosyasi olabilir (Content-Type: text/markdown, --data-binary @veri.md)
+      let body = req.body;
+      if (body === undefined || body === null) body = await new Promise((ok) => { let b = ""; try { req.setEncoding("utf8"); req.on("data", (c) => { if (b.length < 6e6) b += c; }); req.on("end", () => ok(b)); req.on("error", () => ok("")); } catch (e) { ok(""); } });
+      if (Buffer.isBuffer(body)) body = body.toString("utf8");
+      const ct = String((req.headers || {})["content-type"] || "");
+      if (typeof body === "string") {
+        if (/json/i.test(ct) || /^\s*\{/.test(body)) { try { body = JSON.parse(body); } catch (e) { return err(res, 400, "Geçersiz JSON"); } }
+        else if (isIngest) { const rq = req.query || {}; body = { content: body }; for (const k of ["title", "slug", "summary", "source", "attach", "year"]) if (rq[k]) body[k] = rq[k]; if (rq.attach === "false") body.attach = false; }
+        else return err(res, 400, "Geçersiz JSON");
+      }
       const HUB = require("./_hub");
       try {
         if (isIngest) return send(res, 200, await HUB.ingest(body, "apikey:" + v.id), "no-store");
+        if (isScore) { const b = body || {}; return send(res, 200, await HUB.setScore(pp[1] || b.slug, b.score !== undefined ? b.score : b.formula ? { formula: b.formula, label: b.label, scale: b.scale, unit: b.unit, higher_is: b.higher_is, decimals: b.decimals, description: b.description, name: b.name } : b.remove ? null : undefined, "apikey:" + v.id, { dry: !!(b.dry_run || b.dry) }), "no-store"); }
         if (pp[1] === "unregister") return send(res, 200, await HUB.unregisterCommand(String((body && body.name) || "")), "no-store");
         return send(res, 200, await HUB.registerCommand(body, "apikey:" + v.id), "no-store");
       } catch (e) { return err(res, e.code || 500, String(e.message || e).slice(0, 300)); }
@@ -243,11 +256,22 @@ module.exports = async function handler(req, res) {
     //   GET /api/v1/wiki/fetch/{slug}   sayfa + bagli komutlarin canli sonucu (slug: id ya da kategori/id)
     //   GET /api/v1/commands            kayitli komutlar (+ MCP arac tanimlari)
     //   GET /api/v1/commands/{ad}?...   komutu calistir
-    if ((parts[0] === "wiki" && parts[1] === "fetch" && parts[2]) || parts[0] === "commands") {
+    if ((parts[0] === "wiki" && parts[1] === "fetch" && parts[2]) || parts[0] === "commands" || (parts[0] === "score" && parts[1] && !parts[2])) {
       if (limited("hub:" + ip, 120)) return err(res, 429, "Çok fazla istek");
       const HUB = require("./_hub");
       try {
-        if (parts[0] === "wiki") return send(res, 200, await HUB.fetchWiki(all.slice(2, 4).join("/"), { limit: q.limit }), "public, max-age=60");
+        if (parts[0] === "wiki") {
+          // ?format=md ya da .md uzantisi: sayfanin (ve veri kumesinin) Markdown dosyasi
+          let slug = all.slice(2, 4).join("/"); const md = /\.md$/i.test(slug) || /^(md|markdown)$/i.test(String(q.format || ""));
+          slug = slug.replace(/\.md$/i, "");
+          const w = await HUB.fetchWiki(slug, { limit: q.limit, live: md ? false : undefined });
+          if (!md) return send(res, 200, w, "public, max-age=60");
+          res.setHeader("Content-Type", "text/markdown; charset=utf-8"); res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Cache-Control", "public, max-age=60");
+          res.setHeader("Content-Disposition", 'inline; filename="' + slug.split("/").pop() + '.md"');
+          return res.status(200).send(w.page.markdown);
+        }
+        // Puan onizleme (kaydetmez): GET /api/v1/score/{slug}?formula=...&scale=minmax|percentile|raw&higher_is=better|worse
+        if (parts[0] === "score") return send(res, 200, await HUB.setScore(parts[1], q.formula ? { formula: String(q.formula), label: q.label, scale: q.scale, unit: q.unit, higher_is: q.higher_is, decimals: q.decimals } : undefined, "preview", { dry: true }), "no-store");
         if (!parts[1]) return send(res, 200, await HUB.listCommands(), "public, max-age=30");
         if (parts[2]) return err(res, 404, "Bilinmeyen yol");
         return send(res, 200, await HUB.execCommand(parts[1], q), "public, max-age=30");
@@ -270,7 +294,7 @@ module.exports = async function handler(req, res) {
           "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/team/{numara}/detail?include=coverage,site,wiki,wayback,tba", "/api/v1/world/team/{numara}/wiki", "/api/v1/world/team/{numara}/wayback", "/api/v1/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=&level=&(teams filtreleri)", "/api/v1/world/export?view=simple|full",
           "/api/v1/world/team/{numara}/photos", "/api/v1/world/active?country=&state=&city=&group_by=&list=active|passive&limit=&offset=&closures=1", "/api/v1/world/kb?q=", "/api/v1/world/kb/search?q=&category=&season=&vendor=&tag=&team=", "/api/v1/world/kb/{kategori}/{id}", "/api/v1/world/kb/season/{yil}", "/api/v1/world/kb/news?q=&team=&city=&type=&exclude=", "/api/v1/world/kb/news-stats?exclude=", "/api/v1/world/kb/hardware", "/api/v1/world/kb/game-archive/{yil}", "/api/v1/world/kb/event/{event_key}",
           "/api/v1/tba/{TBA v3 yolu}", "/api/v1/statbotics/{Statbotics v3 yolu}",
-          "/api/v1/wiki/fetch/{slug}", "/api/v1/commands", "/api/v1/commands/{ad}?...", "POST /api/v1/ingest (yönetici)", "POST /api/v1/commands/register (yönetici)",
+          "/api/v1/wiki/fetch/{slug}", "/api/v1/commands", "/api/v1/commands/{ad}?...", "POST /api/v1/ingest (yönetici; JSON ya da text/markdown)", "POST /api/v1/score/{slug} (yönetici)", "GET /api/v1/score/{slug}?formula=... (önizleme)", "/api/v1/wiki/fetch/{slug}?format=md", "POST /api/v1/commands/register (yönetici)",
         ],
         query: {
           fields: "Sadece istenen alanlar: ?fields=number,name,website",

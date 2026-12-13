@@ -90,7 +90,20 @@ function page(t, w, kb) {
   sponsors.length && sec.push(["Sponsorlar (" + sponsors.length + ")", '<ul class="cols">' + sponsors.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>"]);
   const LD = (kb && kb.linked) || [];
   LD.length && sec.push(["Bağlı veriler (" + LD.length + ")", LD.map((x) => '<h3><a href="' + esc(x.page) + '">' + esc(x.title) + '</a> <span class="mu">· ' + esc(x.scope_label) + (x.year ? " · " + esc(x.year) : "") + "</span></h3>"
-    + '<table class="ct"><tbody>' + x.values.map((v) => "<tr><th>" + esc(v.label) + "</th><td>" + esc(typeof v.value === "boolean" ? (v.value ? "evet" : "hayır") : v.value) + "</td></tr>").join("") + "</tbody></table>"
+    + (x.scores || []).map((s) => {
+      const bar = s.scale !== "raw" && s.value >= 0 && s.value <= 100;
+      return '<div class="hubsc"><p><b>' + esc(s.label) + ": " + esc(s.value) + esc(s.unit || "") + "</b>"
+        + ' <span class="mu">· ' + esc(s.n) + " kayıt içinde " + esc(s.rank) + ". · kayıtların %" + esc(Math.round(s.percentile)) + "'inden " + (s.higher_is === "worse" ? "iyi" : "yüksek") + "</span></p>"
+        + (bar ? '<div class="hubbar"><i style="width:' + Math.max(0, Math.min(100, Number(s.value) || 0)) + '%"></i></div>' : "")
+        + '<details class="mu"><summary>Nasıl hesaplandı?</summary><p>Formül: <code>' + esc(s.formula) + "</code> · " + (s.scale === "minmax" ? "0–100 ölçek: en düşük kayıt 0, en yüksek 100" : s.scale === "percentile" ? "yüzdelik dilim" : "formülün ham değeri") + (s.higher_is === "worse" ? " · düşük değer daha iyi" : "") + (s.description ? "<br>" + esc(s.description) : "") + "</p></details></div>";
+    }).join("")
+    + '<table class="ct"><tbody>' + x.values.map((v) => {
+      // ";" ile ayrilmis uzun listeler: sayi + acilir liste (mobilde tasmasin)
+      const L = typeof v.value === "string" && v.value.includes(";") ? [...new Set(v.value.split(/\s*;\s*/).map((y) => y.trim()).filter(Boolean))] : null;
+      const val = L && L.length > 1 ? "<details><summary>" + L.length + " kayıt</summary><ul>" + L.slice(0, 200).map((y) => "<li>" + esc(y) + "</li>").join("") + "</ul></details>"
+        : safe(v.value) ? lk(v.value) : esc(typeof v.value === "boolean" ? (v.value ? "evet" : "hayır") : v.value);
+      return "<tr><th>" + esc(v.label) + '</th><td style="overflow-wrap:anywhere">' + val + "</td></tr>";
+    }).join("") + "</tbody></table>"
     + (x.note || x.scope !== "team" ? '<p class="mu">' + esc(x.note || "Bu veri takımı ya da okulu değil, bulunduğu bölgeyi anlatır.") + "</p>" : "")
     + (x.source ? '<p class="mu">Kaynak: ' + (safe(x.source) ? lk(x.source) : esc(x.source)) + "</p>" : "")).join("")]);
   Y.length && sec.push(["Sezonlar", "<p>" + Y.slice().sort((a, b) => a - b).join(", ") + "</p>"]);
@@ -136,7 +149,7 @@ h1{font:400 2rem/1.25 var(--ser);margin:0;border-bottom:1px solid var(--line);pa
 .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:3px}
 ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#wbd{margin-top:10px}.bg{border:1px solid var(--line);border-radius:2px;padding:0 6px;font-size:.8rem}
 .map{width:100%;height:320px;border:1px solid var(--line);border-radius:4px;background:var(--soft);z-index:0}.map.mini{height:170px;cursor:pointer}.ibm{border-top:1px solid var(--soft);padding-top:6px;margin-top:4px}.qb.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.leaflet-container{font:inherit}
-.ct{width:100%;border-collapse:collapse;font-size:.92rem}.ct th{text-align:left;border-bottom:2px solid var(--line);padding:6px}.ct td{padding:6px;border-top:1px solid var(--soft);vertical-align:top}.ct tr:nth-child(odd) td{background:var(--surf)}.ct td:first-child{width:56px}
+.hubsc{border:1px solid var(--soft);background:var(--surf);padding:6px 10px;margin:6px 0}.hubsc p{margin:2px 0}.hubbar{height:6px;background:var(--soft);margin:4px 0}.hubbar i{display:block;height:100%;background:var(--acc)}.ct{width:100%;border-collapse:collapse;font-size:.92rem}.ct th{text-align:left;border-bottom:2px solid var(--line);padding:6px}.ct td{padding:6px;border-top:1px solid var(--soft);vertical-align:top}.ct tr:nth-child(odd) td{background:var(--surf)}.ct td:first-child{width:56px}
 .ai{border-left:3px solid var(--acc);padding:2px 10px;font-size:.84rem;color:var(--mute);margin:8px 0}
 @media (max-width:820px){.wrap{grid-template-columns:1fr;gap:0}nav.toc{position:static;border:1px solid var(--soft);padding:10px 14px;margin-bottom:16px;background:var(--surf)}.ib{float:none;width:100%;margin:0 0 16px}}</style></head>
 <body><header><a href="/"><b>Bumper Media</b></a><a href="/#/osint/${n}">‹ Bumper OSINT'te aç</a><a href="/takimlar">Tüm takımlar</a><span class="mu">FRC takım ansiklopedisi</span></header>

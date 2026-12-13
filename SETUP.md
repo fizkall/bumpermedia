@@ -70,6 +70,60 @@ Takımın bağlı verilerini oku. Aynı veri takım sayfasında "Bağlı veriler
 curl -sS https://bumpermedia.online/api/world/team/6232/data
 ```
 
+### 2.2c Puan / oran formülü (istediğin an)
+Formül güvenlidir: kod çalıştırmaz, yalnızca sütunlardan hesaplar. Sonuç takım sayfasında "Bağlı veriler" altında puan, sıra ve yüzdelik dilim olarak görünür.
+- Kullanılabilenler: sütun adları (boşluklu ad: `` `sütun adı` ``), sayılar, `+ - * / % ^`, `< <= > >= == !=`, `&& || !`, `koşul ? a : b`.
+- Fonksiyonlar: `min max sum avg abs sqrt log ln log10 log2 exp round floor ceil clamp if pow ratio count len has num`.
+  - `count(sütun)`: ";" ile ayrılmış listedeki farklı öğe sayısı.
+  - `ratio(a,b)`: a/b oranı. Sıfıra bölme 0 verir.
+  - Eksik değer 0 sayılır.
+- `scale`:
+  - `minmax`: 0–100 (varsayılan).
+  - `percentile`: kayıtların yüzde kaçından yüksek.
+  - `raw`: formülün kendi değeri, oran için.
+- `higher_is: worse`: düşük değer daha iyi demek (örn. suç oranı).
+
+Önce kaydetmeden dene (anahtarsız):
+```bash
+curl -sS "https://bumpermedia.online/api/v1/score/bolge-osb-ve-sanayi-kayitlari?formula=osb_sayisi*2%2Bcount(sanayi_adlari)&scale=minmax"
+```
+Kaydet. Veriyi yeniden göndermek gerekmez:
+```bash
+curl -sS -X POST https://bumpermedia.online/api/v1/score/bolge-osb-ve-sanayi-kayitlari -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: application/json" -d '{"label":"Sanayi puanı","formula":"osb_sayisi*2 + count(sanayi_adlari)","scale":"minmax","description":"OSB iki kat ağırlıklı"}'
+```
+Notlar:
+- Birden çok puan: `{"score":[{...},{...}]}` (en fazla 5).
+- Kaldırmak: `{"remove":true}`.
+- MCP aracı: `bumper_set_score`. Ingest sırasında `"score":{...}` alanıyla da verilebilir.
+- Puanlar komutta sıralanabilir: `GET /api/v1/commands/{ad}?sort=sanayi_puani`.
+
+### 2.2d Veriyi Markdown dosyası olarak gönder ve indir
+Bir `.md` dosyasındaki tablo, sayfa ve veri kümesi olur. Baştaki ayarlar isteğe bağlıdır:
+```markdown
+---
+title: Bölge Fabrikaları
+attach: team
+yil: 2025
+puan: fabrika * 10
+puan_adi: Fabrika puanı
+puan_olcek: raw
+---
+
+Açıklama metni.
+
+| team | fabrika | adlar |
+|---|---|---|
+| 6014 | 3 | F1; F2; F3 |
+```
+Gönder:
+```bash
+curl -sS -X POST https://bumpermedia.online/api/v1/ingest -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: text/markdown" --data-binary @veri.md
+```
+- Her sayfa `.md` olarak inebilir: `GET /api/v1/wiki/fetch/{slug}?format=md`. Wiki sayfasındaki "Markdown (.md)" bağlantısı aynı dosyayı verir.
+- İndirilen dosya düzenlenip aynı şekilde geri gönderilebilir.
+- Puan sütunu her zaman formülden yeniden hesaplanır.
+- Birden çok puan için dosyaya ```` ```puan ```` bloğu içinde JSON yaz.
+
 ### 2.3 Yeni komutu elle kaydet (route: takımın okul verisi)
 ```bash
 curl -sS -X POST https://bumpermedia.online/api/v1/commands/register -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: application/json" -d '{"name":"takim_okulu","kind":"route","route":"team/{team}/school","title":"Team school","description":"School and indicators of an FRC team (USA graduation rate, Turkey LGS).","params":[{"name":"team","type":"integer","required":true,"description":"FRC team number"}]}'

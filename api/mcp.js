@@ -276,6 +276,7 @@ ADMIN_TOOLS.push(
       attach: { description: "Link table rows to teams: 'team' (a team number column, auto-detected for columns like team/team_number), 'place' or { by: 'place', city, state, country, note, fields, label } to match team location (area statistics such as crime rates; state codes like CA work), or false to unlink. Linked data shows on team pages, GET /api/world/team/{n}/data and get_world_team_detail include data." },
       attach_note: { type: "string", maxLength: 400, description: "Short note shown with linked data, e.g. unit and that area data describes the location, not the team" },
       year: { type: "integer", minimum: 1990, maximum: 2100, description: "Data year shown with linked data" },
+      score: { description: "Optional score or ratio computed per row with a safe formula, e.g. { label: 'Industry score', formula: 'osb_sayisi*2 + count(sanayi_adlari)', scale: 'minmax' }. Same shape as bumper_set_score. Shown on linked team pages." },
     }, additionalProperties: false },
     annotations: { title: "Ingest and compile", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: async (a, ctx) => { admin(ctx); return require("./_hub").ingest(a, "mcp"); },
@@ -293,6 +294,25 @@ ADMIN_TOOLS.push(
     run: async (a, ctx) => { admin(ctx); const H = require("./_hub"); return a.remove ? H.unregisterCommand(a.name) : H.registerCommand(a, "mcp"); },
   },
 );
+ADMIN_TOOLS.push({
+  name: "bumper_set_score",
+  title: "Set a score or ratio formula on a Wiki Hub dataset (admin)",
+  description: "Admin only. Adds, replaces or removes a score computed per row of a stored dataset, at any time and without resending the data. The formula is a safe expression (no code runs): column names (backticks for names with spaces), numbers, + - * / % ^, comparisons, && || !, cond ? a : b, and functions " + require("./_formula").FUNCTIONS.join(", ") + ". count(col) counts items in a ';' separated list. Missing values count as 0 and division by zero gives 0. scale: minmax (0-100, default), percentile (share of rows below), raw (the formula value itself, for ratios). higher_is: better or worse. Scores show on linked team pages, in GET /api/world/team/{n}/data and as sortable columns of the dataset command (sort=<name>). dry_run previews the top rows without saving. remove: true deletes all scores.",
+  inputSchema: { type: "object", properties: {
+    slug: { type: "string", maxLength: 80, description: "Dataset slug" },
+    formula: { type: "string", maxLength: 400 }, label: { type: "string", maxLength: 80 }, name: { type: "string", maxLength: 31 },
+    scale: { type: "string", enum: ["minmax", "percentile", "raw"] }, higher_is: { type: "string", enum: ["better", "worse"] },
+    unit: { type: "string", maxLength: 16 }, decimals: { type: "integer", minimum: 0, maximum: 4 }, description: { type: "string", maxLength: 400 },
+    scores: { type: "array", maxItems: 5, items: { type: "object" }, description: "Several scores at once, each with the fields above" },
+    dry_run: { type: "boolean" }, remove: { type: "boolean" },
+  }, required: ["slug"], additionalProperties: false },
+  annotations: { title: "Set score", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  run: async (a, ctx) => {
+    admin(ctx);
+    const sc = a.remove ? null : a.scores ? a.scores : a.formula ? { formula: a.formula, label: a.label, name: a.name, scale: a.scale, higher_is: a.higher_is, unit: a.unit, decimals: a.decimals, description: a.description } : undefined;
+    return require("./_hub").setScore(a.slug, sc, "mcp", { dry: !!a.dry_run });
+  },
+});
 function admin(ctx) { if (!ctx || ctx.uid !== SUPER_ADMIN) throw new ToolError("Yalnızca yönetici"); }
 
 async function handle(msg, ip, env) {

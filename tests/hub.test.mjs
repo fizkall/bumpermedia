@@ -63,7 +63,7 @@ await throwsAsync(() => H.execCommand("ornek_takimlar", { team: "abc" }), /tam s
 
 // okuma: sayfa + bagli canli veri
 const w = await H.fetchWiki("ornek-takimlar");
-ok(w.page.key === "wiki/ornek-takimlar" && /^# Örnek Takımlar/.test(w.page.markdown) && w.page.url.endsWith("/kaynaklar/wiki/ornek-takimlar"), "fetchWiki sayfa + Markdown", w.page);
+ok(w.page.key === "wiki/ornek-takimlar" && /^---\ntitle: Örnek Takımlar\nslug: ornek-takimlar\n---\n\n# Örnek Takımlar/.test(w.page.markdown) && /\| 254 \| The Cheesy Poofs \|/.test(w.page.markdown) && w.page.url.endsWith("/kaynaklar/wiki/ornek-takimlar"), "fetchWiki sayfa + Markdown", w.page);
 ok(w.live.length === 1 && w.live[0].command === "ornek_takimlar" && w.live[0].total === 3, "fetchWiki canlı veri", w.live);
 await throwsAsync(() => H.fetchWiki("yok-boyle"), /bulunamadı/, "olmayan sayfa 404");
 await throwsAsync(() => H.fetchWiki("../x"), /Geçersiz/, "geçersiz slug");
@@ -151,6 +151,76 @@ v = await call1("POST", "commands/register", {}, { name: "abc", kind: "wiki", so
 ok(v.code === 403, "POST register geçersiz anahtar 403", v);
 v = await call1("GET", "ingest");
 ok(v.code === 405, "GET ingest 405", v);
+
+// --- puan formulu (guvenli, eval yok) ---
+const FX = require("../api/_formula.js");
+const fr = (f, r) => FX.compile(f).run(r || {});
+ok(fr("1 + 2 * 3 ^ 2") === 19 && fr("(1+2)*3") === 9 && fr("-2^2") === -4, "öncelik ve üs");
+ok(fr("a / b", { a: 5, b: 0 }) === 0 && fr("x + 1", {}) === 1 && fr("a*2", { a: "3,5" }) === 7, "sıfıra bölme 0, eksik 0, virgüllü sayı");
+ok(fr("count(l)", { l: "A; B; a; C" }) === 3 && fr("len(s)", { s: "abcd" }) === 4 && fr("has(s)", { s: "" }) === 0, "count / len / has");
+ok(fr("if(a > 2, 10, 20)", { a: 3 }) === 10 && fr("a > 2 ? 1 : 2", { a: 1 }) === 2 && fr("max(1, a, 3) + min(4, 2)", { a: 7 }) === 9 && fr("clamp(150, 0, 100)") === 100, "if, ?:, min/max/clamp");
+ok(fr("`osb sayisi` * 2", { "osb sayisi": 4 }) === 8 && fr("round(ratio(a, b) * 100, 1)", { a: 1, b: 3 }) === 33.3, "boşluklu sütun ve oran");
+for (const bad of ["process.exit()", "constructor", "a[0]", "x => 1", "require('fs')", "this.x", "a = 1", "foo(1)", "1 +", "'a'"]) {
+  let threw = false, val; try { val = FX.compile(bad).run({}); } catch (e) { threw = true; }
+  ok(threw || val === 0, "güvensiz ifade çalışmaz: " + bad, val);
+}
+ok(FX.compile("constructor").run({}) === 0, "constructor adı yalnızca sütun (0)");
+await throwsAsync(async () => FX.compile("a".repeat(500)), /en fazla/, "uzun formül reddedilir");
+
+// --- puan: ingest ile, sonradan, onizleme, kaldirma ---
+const osb = [
+  { team: 6014, country: "Türkiye", city: "Istanbul", osb_sayisi: 9, sanayi_sayisi: 4, osb_adlari: "A OSB; B OSB; A OSB; C OSB" },
+  { team: 5993, country: "Türkiye", city: "Bakirkoy", osb_sayisi: 0, sanayi_sayisi: 0, osb_adlari: "" },
+  { team: 6232, country: "Türkiye", city: "Ankara", osb_sayisi: 3, sanayi_sayisi: 2, osb_adlari: "X; Y" },
+];
+await throwsAsync(() => H.ingest({ title: "OSB Bölge", data: osb, score: { formula: "osb*2" } }, "t"), /bilinmeyen sütun: osb/, "formülde bilinmeyen sütun hata (yazmadan)");
+ok(!STORE["hub/data/osb-bolge.json"], "hatalı puan hiçbir şey yazmaz");
+const oi = await H.ingest({ title: "OSB Bölge", data: osb, score: { label: "Sanayi puanı", formula: "osb_sayisi*2 + sanayi_sayisi + count(osb_adlari)" } }, "t");
+ok(oi.scores && oi.scores[0].name === "sanayi_puani" && oi.scores[0].stats.max === 25 && oi.scores[0].stats.min === 0, "ingest ile puan", oi.scores);
+let tdo = (await H.teamData({ number: 6014, city: "Istanbul", country: "Turkey" })).find((x) => x.dataset === "osb-bolge");
+ok(tdo && tdo.scores[0].value === 100 && tdo.scores[0].rank === 1 && tdo.scores[0].percentile === 100 && tdo.scores[0].formula, "takım verisinde puan (0-100, sıra, yüzdelik)", tdo && tdo.scores);
+tdo = (await H.teamData({ number: 6232 })).find((x) => x.dataset === "osb-bolge");
+ok(tdo && tdo.scores[0].value === 40 && tdo.scores[0].rank === 2, "orta takım minmax 40", tdo && tdo.scores);
+const ex = await H.execCommand("osb_bolge", { sort: "sanayi_puani", order: "asc" });
+ok(ex.rows.map((r) => r.team).join(",") === "5993,6232,6014" && ex.rows[2].sanayi_puani === 100 && ex.scores[0].label === "Sanayi puanı", "komutta puan sütunu + sort", ex.rows);
+await throwsAsync(() => H.execCommand("osb_bolge", { sort: "yok" }), /sort/, "bilinmeyen sort hata");
+const dry = await H.setScore("osb-bolge", { formula: "ratio(sanayi_sayisi, osb_sayisi)", label: "Oran", scale: "raw" }, "t", { dry: true });
+ok(dry.dry_run && dry.scores[0].top[0].oran === 0.67 && dry.scores[0].top[0].team === 6232 && dry.columns.includes("osb_sayisi"), "önizleme (kaydetmez)", dry.scores);
+ok(STORE["hub/data/osb-bolge.json"].scores[0].name === "sanayi_puani", "önizleme kaydı değiştirmez");
+const set2 = await H.setScore("osb-bolge", [{ formula: "osb_sayisi", label: "OSB", scale: "percentile" }, { formula: "sanayi_sayisi", name: "az_sanayi", higher_is: "worse" }], "t");
+tdo = (await H.teamData({ number: 5993 })).find((x) => x.dataset === "osb-bolge");
+ok(set2.scores.length === 2 && tdo.scores[0].value === 0 && tdo.scores[1].name === "az_sanayi" && tdo.scores[1].value === 100 && tdo.scores[1].rank === 1, "sonradan puan: yüzdelik + düşük iyi", tdo && tdo.scores);
+await H.ingest({ title: "OSB Bölge", data: osb.slice(0, 2) }, "t");
+ok(STORE["hub/data/osb-bolge.json"].scores.length === 2 && STORE["hub/data/osb-bolge.json"].scores[0].stats.n === 2, "yeniden gönderimde puan korunur ve yeniden hesaplanır");
+const rm = await H.setScore("osb-bolge", null, "t");
+ok(rm.removed && !(STORE["hub/data/osb-bolge.json"].scores || []).length, "puan kaldırma");
+await throwsAsync(() => H.setScore("yok-boyle", { formula: "1" }, "t"), /Veri kümesi yok/, "olmayan veri kümesi");
+
+// --- Markdown dosyasi: on ayar + tablo -> veri kumesi + puan ---
+const mdFile = "---\ntitle: Bölge Fabrikaları\nattach: team\nyil: 2025\npuan: fabrika * 10\npuan_adi: Fabrika puanı\npuan_olcek: raw\n---\n\nTakım bölgelerindeki fabrika sayısı.\n\n## Tablo\n| team | fabrika | adlar |\n|---|---|---|\n| 6014 | 3 | F1; F2; F3 |\n| 5993 | 1 | F9 |\n";
+const mi = await H.ingest({ content: mdFile }, "t");
+ok(mi.slug === "bolge-fabrikalari" && mi.rows === 2 && mi.attach && mi.attach.by === "team" && mi.attach.year === 2025 && mi.scores[0].label === "Fabrika puanı", "md: ön ayar, tablo veri kümesi, bağlama, puan", mi);
+tdo = (await H.teamData({ number: 6014 })).find((x) => x.dataset === "bolge-fabrikalari");
+ok(tdo && tdo.scores[0].value === 30 && tdo.values.find((x) => x.key === "fabrika").value === 3, "md tablosu sayıları sayı olur, puan ham değer", tdo);
+const mdBlock = "# Blok Puan\n\n| team | a |\n|---|---|\n| 1 | 5 |\n| 2 | 7 |\n\n```puan\n{\"formula\": \"a\", \"label\": \"A puanı\", \"scale\": \"minmax\"}\n```\n";
+const mb = await H.ingest({ content: mdBlock }, "t");
+ok(mb.scores && mb.scores[0].name === "a_puani" && STORE["hub/data/blok-puan.json"].scores[0].values[1][1] === 100, "md: ```puan JSON bloğu", mb);
+const exp = (await H.fetchWiki("bolge-fabrikalari", { live: false })).page;
+ok(/^---\ntitle: Bölge Fabrikaları\nslug: bolge-fabrikalari\npuan: fabrika \* 10/.test(exp.markdown) && /\| team \| fabrika \| adlar \| fabrika_puani \|/.test(exp.markdown) && /\| 6014 \| 3 \| F1; F2; F3 \| 30 \|/.test(exp.markdown) && exp.markdown_url === "/api/v1/wiki/fetch/bolge-fabrikalari?format=md", "md dışa aktarma (puan sütunuyla)", exp.markdown);
+const back = await H.ingest({ content: exp.markdown }, "t");
+ok(back.rows === 2 && !STORE["hub/data/bolge-fabrikalari.json"].columns.includes("fabrika_puani") && back.scores[0].stats.max === 30, "dışa aktarılan md geri gönderilebilir (puan sütunu atılır)", STORE["hub/data/bolge-fabrikalari.json"].columns);
+{ const u = H.compile({ title: "Uzun", data: [{ a: 1, b: "x;y;z;t;u" }] }).item.sections[0].text; ok(u === "• A: 1 · B: x; y; z … (+2)", "sayfada uzun liste kısaltılır", u); }
+
+// --- REST: puan ve md ---
+v = await call1("GET", "score/osb-bolge", { formula: "osb_sayisi + 1" });
+ok(v.code === 200 && v.json.dry_run && v.json.scores[0].stats.max === 10, "GET /api/v1/score önizleme", v);
+v = await call1("POST", "score/osb-bolge", {}, { formula: "1" });
+ok(v.code === 403, "POST score anahtarsız 403", v);
+{
+  const res = { code: 0, h: {}, body: "", setHeader(k, x) { this.h[k] = x; }, status(c) { this.code = c; return this; }, send(b) { this.body = b; return this; } };
+  await V1({ method: "GET", query: { p: "wiki/fetch/bolge-fabrikalari", format: "md" }, headers: { "x-forwarded-for": "8.8.8.8" } }, res);
+  ok(res.code === 200 && /text\/markdown/.test(res.h["Content-Type"]) && /^---\ntitle: Bölge Fabrikaları/.test(res.body), "GET ?format=md Markdown dosyası", res);
+}
 
 console.log(`hub: ${pass} geçti, ${fail} kaldı`);
 if (fail) process.exit(1);

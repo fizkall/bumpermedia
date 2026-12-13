@@ -41,6 +41,16 @@ Kod: `api/_hub.js` · Testler: `tests/hub.test.mjs` · Kurulum: `SETUP.md`
     - `{by:"place", city?, state?, country?, note?, fields?, label?}`: takımın konumuyla eşleşir (şehir, yoksa eyalet/il; `CA` = California, Turkey = Türkiye).
       Suç oranı gibi bölge verileri böyle bağlanır; sayfada "bölgeyi anlatır, takımı değil" notu çıkar.
     - `attach:false` bağlantıyı kaldırır; `attach_note`, `year` gösterilir.
+- Puan/oran: `POST /api/v1/score/{slug} {label, formula, scale: minmax|percentile|raw, higher_is}`, ya da ingest içinde `score`.
+  - İstenen an çalışır; `{remove:true}` kaldırır.
+  - Önizleme anahtarsız: `GET /api/v1/score/{slug}?formula=`.
+  - MCP aracı: `bumper_set_score`.
+  - Formül `api/_formula.js` ile çözülür. eval yoktur; fonksiyon listesi oradadır.
+  - Sonuç takım sayfasında puan, sıra ve yüzdelik olarak görünür.
+- Markdown dosyası: `Content-Type: text/markdown` ile gönderilir.
+  - Ön ayar `---` bloğunda: title, attach, yil, puan, puan_adi, puan_olcek.
+  - Tablo veri kümesi olur.
+  - İndirme: `GET /api/v1/wiki/fetch/{slug}?format=md`.
 - `POST /api/v1/commands/register {name, kind, ...}`, `POST /api/v1/commands/unregister {name}`.
   - `kind: dataset`: veri kümesinde süzme (`source` = slug).
   - `kind: wiki`: sayfayı döndürür.
