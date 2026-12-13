@@ -402,7 +402,7 @@
     },
     {
       "path": "/api/world-archive/kb/school",
-      "schedule": "17 2 * * *"
+      "schedule": "7 1 * * *"
     },
     {
       "path": "/api/world-archive/kb/school",
