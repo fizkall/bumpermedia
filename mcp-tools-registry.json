@@ -1,0 +1,15 @@
+{
+  "$comment": "scripts/hub-sync.mjs tarafindan uretilir. Canli kaynak: https://bumpermedia.online/api/v1/commands (R2: hub/registry.json). Elle duzenleme; komut eklemek icin POST /api/v1/commands/register.",
+  "source": "https://bumpermedia.online/api/v1/commands",
+  "version": 0,
+  "updatedAt": null,
+  "count": 0,
+  "base_tools": [
+    "bumper_read_wiki",
+    "bumper_query_data",
+    "bumper_ingest_and_compile",
+    "bumper_register_command"
+  ],
+  "commands": [],
+  "mcp_tools": []
+}

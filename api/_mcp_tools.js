@@ -887,7 +887,7 @@ const TOOLS = [
       type: "object",
       properties: {
         q: { type: "string", maxLength: 120, description: "Free text, e.g. swerve, NEO, Chief Delphi, robotics grant" },
-        category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay"] },
+        category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay", "wiki"] },
         categories: { type: "array", maxItems: 12, items: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay"] } },
         id: { type: "string", maxLength: 80, description: "Record id (with category) to get one full record" },
         season: { type: "integer", minimum: 1992, maximum: 2100, description: "Season/year the item belongs to or was used in" },
@@ -1073,12 +1073,33 @@ async function askFrc(text, limit) {
 async function X(f) { try { return await f(); } catch (e) { if (e && e.code && e.code < 500) throw new ToolError(String(e.message || e)); throw e; } }
 
 // Oturum acmis kullanicilara (/mcp/team) acik yazma araci: oneri gonderir, yonetici onaylar
+// Wiki Hub: wiki sayfalarini ve kayitli komutlari okur (anahtarsiz). Kayitli her komut ayrica
+// bumper_exec_<ad> adli dinamik bir arac olarak listelenir (api/mcp.js).
+TOOLS.push(
+  {
+    name: "bumper_read_wiki",
+    title: "Read a Bumper Media Wiki page",
+    description: "Reads a Bumper Media Wiki Hub page (compiled from data sent to the Bumper API) with its Markdown text, facts and sections, plus the live results of the commands linked to it. slug is the page id (e.g. 'frc-okul-ozeti') or 'category/id' for any FRC resources page. Use bumper_query_data to list or run commands.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", maxLength: 120, description: "Page id, or category/id" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 20, description: "Rows per linked live command" } }, required: ["slug"], additionalProperties: false },
+    annotations: { title: "Read wiki", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: (a) => X(() => require("./_hub").fetchWiki(a.slug, { limit: a.limit })),
+  },
+  {
+    name: "bumper_query_data",
+    title: "List or run Bumper Media Wiki Hub commands",
+    description: "Without command: lists every registered Bumper Media Wiki Hub command (name, kind, parameters, REST route, MCP tool name). With command: runs it with args (dataset commands accept column filters, q for free text, limit and offset). Each command is also available as its own tool named bumper_exec_<command>.",
+    inputSchema: { type: "object", properties: { command: { type: "string", maxLength: 41 }, args: { type: "object", description: "Command arguments" } }, additionalProperties: false },
+    annotations: { title: "Query hub data", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: (a) => X(() => (a.command ? require("./_hub").execCommand(a.command, a.args || {}) : require("./_hub").listCommands())),
+  },
+);
+
 const USER_TOOLS = [
   {
     name: "suggest_frc_resource_edit",
     title: "Suggest an edit to the FRC resources wiki",
     description: "Sends an edit suggestion for a Bumper Media FRC resources page (like a wiki edit). It is NOT published directly: the site admin reviews and applies or rejects it. Give key as 'category/id' (from search_frc_resources) and only the fields to change in patch (title, summary, sections [{title,level,text}], facts [{k,v}], links/sources [{url,title}], photos [url], tags, year, date, city, country, url, vendor, partNumber, price). For a new page set is_new true with category and patch.title.",
-    inputSchema: { type: "object", properties: { key: { type: "string", maxLength: 120 }, is_new: { type: "boolean" }, category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay"] }, patch: { type: "object" }, note: { type: "string", maxLength: 500 }, name: { type: "string", maxLength: 80 } }, required: ["patch"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { key: { type: "string", maxLength: 120 }, is_new: { type: "boolean" }, category: { type: "string", enum: ["kural", "veri", "yarisma", "offseason", "kickoff", "parca", "proje", "hibe", "kurulus", "kisi", "sirket", "olay", "wiki"] }, patch: { type: "object" }, note: { type: "string", maxLength: 500 }, name: { type: "string", maxLength: 80 } }, required: ["patch"], additionalProperties: false },
     annotations: { title: "Suggest wiki edit", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     run: (a, ctx) => X(() => require("./_kb").suggest({ key: a.key, isNew: !!a.is_new, category: a.category, patch: a.patch, note: a.note, name: a.name || "MCP" }, "mcp:" + (ctx && ctx.uid ? ctx.uid : "anon"))),
   },

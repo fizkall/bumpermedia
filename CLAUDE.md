@@ -1,0 +1,57 @@
+# Bumper Media – Claude için proje notları
+
+FRC (FIRST Robotics Competition) sitesi: **bumpermedia.online**. Kullanıcıyla Türkçe ve kısa yazış.
+
+## Yayın ve sınırlar
+- `main`'e her push Vercel'de otomatik yayınlanır (proje `bumper_4-1`). Push'tan sonra canlıda doğrula.
+- Vercel Hobby: `api/` altında **12 sunucusuz fonksiyonun hepsi dolu**. Yeni dosya açma; yeni uçları mevcut
+  yönlendiricilere ekle (`api/v1.js`, `api/world.js`, `api/world-archive.js`, `api/mcp.js`).
+  `_` ile başlayan dosyalar modüldür, fonksiyon sayılmaz. Fonksiyon süresi en fazla 60 sn.
+- Depolama: Cloudflare R2, `api/_store.js` (`getJson`, `putJson`). Çalışma anında dosya sistemine yazılamaz.
+- Runtime logları yalnızca 1 saat tutulur.
+
+## Testler
+```bash
+node --test tests/world.test.mjs tests/archive*.test.* tests/llm.test.mjs tests/mcp*.test.* tests/school.test.mjs tests/hub.test.mjs
+```
+- MCP araç açıklamaları İngilizce ve Türkçe karakter içermemeli (`tests/mcp.test.mjs`); sabit araç sayısı 31.
+
+## Güvenlik
+- Anahtar, token ya da parola isteme, tekrar etme, commit'leme. Gizli değerler Vercel ortam değişkenlerine girer.
+- Yazma uçları yalnızca yönetici hesabının `bm_` anahtarıyla çalışır (`SUPER_ADMIN`).
+
+## Wiki Hub (çift yönlü wiki + kendini genişleten komutlar)
+Kod: `api/_hub.js` · Testler: `tests/hub.test.mjs` · Kurulum: `SETUP.md`
+
+**Okuma (anahtarsız)**
+- `GET /api/v1/wiki/fetch/{slug}`: sayfa (Markdown dahil) ve bağlı komutların canlı sonucu.
+- `GET /api/v1/commands`: kayıtlı komutlar; `GET /api/v1/commands/{ad}?param=..&q=..&limit=..`: komutu çalıştırır.
+- MCP (`https://bumpermedia.online/mcp`): `bumper_read_wiki`, `bumper_query_data` ve her komut için `bumper_exec_{ad}`.
+
+**Yazma (yönetici `bm_` anahtarı, başlık `X-BM-Auth-Key`)**
+- `POST /api/v1/ingest {title?, slug?, summary?, content | data, tags?, source?, command?, commands?}`
+  - Ham veri `/kaynaklar/wiki/{slug}` sayfasına derlenir.
+  - Markdown kuralları: `#` başlık, `##` bölüm, listeler ve tablolar madde satırına dönüşür.
+  - JSON kuralları: düz alanlar bilgi kutusuna, iç içe yapılar bölümlere gider.
+  - Nesne dizisi (tablo veri) ayrıca veri kümesi olarak saklanır ve **otomatik komut** olur: `bumper_exec_{slug}`.
+  - Aynı slug yeniden gönderilirse sayfa değişir.
+- `POST /api/v1/commands/register {name, kind, ...}`, `POST /api/v1/commands/unregister {name}`.
+  - `kind: dataset`: veri kümesinde süzme (`source` = slug).
+  - `kind: wiki`: sayfayı döndürür.
+  - `kind: route`: Bumper dünya API'sinin salt okunur yolu, örn. `team/{team}/school`.
+  - Komutlar bildirimseldir: kod çalıştırmaz, dış adres çağırmaz.
+- MCP yönetici araçları: `bumper_ingest_and_compile`, `bumper_register_command`.
+
+**Kurallar**
+- Yeni komut eklemek için kod yazma; `register` ucunu ya da MCP aracını kullan. Kayıt anında API'de ve MCP'de görünür.
+- Canlı kayıt defteri R2'de (`hub/registry.json`). `mcp-tools-registry.json` ve aşağıdaki blok onun kopyasıdır.
+  `node scripts/hub-sync.mjs` ya da günlük GitHub Action ile güncellenir; elle düzenleme.
+- Bir komutu kullanmadan önce `bumper_query_data` (argümansız) ile güncel listeyi al; aşağıdaki liste bir gün geride olabilir.
+
+<!-- HUB:START (scripts/hub-sync.mjs tarafindan uretilir; elle duzenleme) -->
+
+### Kayıtlı Wiki Hub komutları (0)
+
+_Henüz komut yok._
+
+<!-- HUB:END -->

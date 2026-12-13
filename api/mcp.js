@@ -262,11 +262,41 @@ const ADMIN_TOOLS = [
     run: async (a, ctx) => { admin(ctx); return require("./_kb").removeTeamPhoto(a.team_number, a.url, "mcp"); },
   },
 ];
+ADMIN_TOOLS.push(
+  {
+    name: "bumper_ingest_and_compile",
+    title: "Compile raw data into a Bumper Media Wiki page (admin)",
+    description: "Admin only. Compiles raw data into a published Bumper Media Wiki page (/kaynaklar/wiki/<slug>): content is Markdown or plain text ('# Title', '## Section', lists, tables, 'Label: value' lines) or data is any JSON. An array of objects is also stored as a dataset and auto-registered as a command (tool bumper_exec_<slug>, REST GET /api/v1/commands/<slug>) unless command is false. Re-sending the same slug replaces the page. Extra commands (kind dataset, wiki or route) can be registered in commands.",
+    inputSchema: { type: "object", properties: {
+      title: { type: "string", maxLength: 200 }, slug: { type: "string", maxLength: 80 }, summary: { type: "string", maxLength: 2000 },
+      content: { type: "string", maxLength: 500000, description: "Markdown or plain text" }, data: { description: "Any JSON (object or array of objects)" },
+      tags: { type: "array", maxItems: 30, items: { type: "string", maxLength: 40 } }, source: { type: "string", maxLength: 1000, description: "Source URL" },
+      command: { description: "false to skip the automatic dataset command, or { name, title, description, params }" },
+      commands: { type: "array", maxItems: 10, items: { type: "object" }, description: "Extra command definitions, same shape as bumper_register_command" },
+    }, additionalProperties: false },
+    annotations: { title: "Ingest and compile", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); return require("./_hub").ingest(a, "mcp"); },
+  },
+  {
+    name: "bumper_register_command",
+    title: "Register a Bumper Media Wiki Hub command (admin)",
+    description: "Admin only. Registers (or updates) a declarative command; it becomes REST GET /api/v1/commands/<name> and MCP tool bumper_exec_<name> at once. kind dataset: query a dataset stored by ingest (source = its slug); kind wiki: return a wiki page (source = slug); kind route: a read-only Bumper world API path template such as 'team/{team}/school' (allowed roots: team, teams, kb, stats, active, countries, schools, status; every {placeholder} must be a required param). params: [{ name, type string|integer|number|boolean, required, description, enum, column, match exact|contains }]. remove: true deletes the command.",
+    inputSchema: { type: "object", properties: {
+      name: { type: "string", maxLength: 41 }, kind: { type: "string", enum: ["dataset", "wiki", "route"] }, title: { type: "string", maxLength: 120 }, description: { type: "string", maxLength: 1000 },
+      source: { type: "string", maxLength: 80 }, route: { type: "string", maxLength: 120 }, page: { type: "string", maxLength: 80 },
+      params: { type: "array", maxItems: 12, items: { type: "object" } }, remove: { type: "boolean" },
+    }, required: ["name"], additionalProperties: false },
+    annotations: { title: "Register command", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (a, ctx) => { admin(ctx); const H = require("./_hub"); return a.remove ? H.unregisterCommand(a.name) : H.registerCommand(a, "mcp"); },
+  },
+);
 function admin(ctx) { if (!ctx || ctx.uid !== SUPER_ADMIN) throw new ToolError("Yalnızca yönetici"); }
 
 async function handle(msg, ip, env) {
   env = env || {};
-  const tools = env.team ? TOOLS.concat(TEAM.TEAM_TOOLS, require("./_mcp_tools").USER_TOOLS, env.ctx && env.ctx.uid === SUPER_ADMIN ? ADMIN_TOOLS : []) : TOOLS;
+  // Wiki Hub kayit defterindeki komutlar her istekte dinamik arac olarak eklenir (bumper_exec_<ad>)
+  const dyn = msg && (msg.method === "tools/list" || msg.method === "tools/call") ? (await require("./_hub").mcpTools()).map((t) => Object.assign({}, t, { run: async (a) => { try { return await t.run(a); } catch (e) { if (e && e.code && e.code < 500) throw new ToolError(String(e.message || e)); throw e; } } })) : [];
+  const tools = (env.team ? TOOLS.concat(TEAM.TEAM_TOOLS, require("./_mcp_tools").USER_TOOLS, env.ctx && env.ctx.uid === SUPER_ADMIN ? ADMIN_TOOLS : []) : TOOLS).concat(dyn);
   // Istemciden gelen JSON-RPC yanitlari (bizim istegimiz yok): kabul et, yanit verme
   if (msg && typeof msg === "object" && msg.jsonrpc === "2.0" && msg.method === undefined && ("result" in msg || "error" in msg)) return null;
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {

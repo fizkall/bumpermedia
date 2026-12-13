@@ -1,0 +1,27 @@
+# Wiki Hub kayit defterini repoya yansitir: mcp-tools-registry.json + CLAUDE.md komut listesi.
+# Okuma anahtarsiz oldugu icin gizli anahtar gerekmez. Elle: Actions > Hub sync > Run workflow.
+name: Hub sync
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: hub-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/hub-sync.mjs
+      - name: Commit
+        run: |
+          if git diff --quiet -- mcp-tools-registry.json CLAUDE.md; then echo "Degisiklik yok"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mcp-tools-registry.json CLAUDE.md
+          git commit -m "Hub: komut kayit defteri senkronu"
+          git push

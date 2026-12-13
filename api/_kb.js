@@ -18,6 +18,7 @@ const CATS = {
   kisi: { tr: "Kişiler", one: "Kişi", d: "FIRST ve FRC dünyasından kişiler: kurucular, mentorlar, mühendisler, gönüllüler" },
   sirket: { tr: "Şirketler", one: "Şirket", d: "FRC parça üreticileri, sponsorlar ve tedarikçiler" },
   olay: { tr: "Haberler", one: "Haber", d: "FRC dünyasındaki duyurular, haberler ve önemli olaylar" },
+  wiki: { tr: "Wiki", one: "Wiki", d: "API ile gönderilen ham veriden derlenen sayfalar; canlı veri ve komutlarla" },
 };
 const MAX_ITEMS = 20000;
 const slug = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i")
@@ -805,7 +806,7 @@ async function aiBatch(opts) {
   const cats = opts.category && CATS[opts.category] ? [opts.category] : Object.keys(CATS);
   const want = new Set((Array.isArray(opts.ids) ? opts.ids : []).map(String));
   const todo = [];
-  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : it.edited ? false : (c === "parca" && !opts.category && !famousPart(it)) ? false : opts.force ? true : !it.aiAt) todo.push(key); } }
+  for (const c of cats) { const v = await readCat(c, true); for (const it of Object.values(v.items)) { const key = c + "/" + it.id; if (want.size ? want.has(key) : it.edited || c === "wiki" ? false : (c === "parca" && !opts.category && !famousPart(it)) ? false : opts.force ? true : !it.aiAt) todo.push(key); } }
   const out = { done: 0, moved: 0, irrelevant: 0, errors: 0, lastError: null, left: todo.length, changes: [] };
   const queue = todo.slice(0, Math.max(1, Math.min(200, opts.limit || 60)));
   const results = [];
@@ -1297,7 +1298,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
     let aiNow = false; if (it && !it.aiAt) SHORT = true;
     // Ziyaretle yapay zeka: botlar/onizlemeler tetiklemez, parcalar tetiklemez (gece toplu duzenlenir), saatlik genel sinir var
     const ua = String((req.headers || {})["user-agent"] || "");
-    if (it && approved(it) && !it.aiAt && !q.ham && cat !== "parca" && !/bot|crawl|spider|slurp|preview|fetch|curl|wget|python|headless|facebookexternalhit|whatsapp|telegram/i.test(ua) && !ipLimited("__all__", 20)) {
+    if (it && approved(it) && !it.aiAt && !q.ham && cat !== "parca" && cat !== "wiki" && !/bot|crawl|spider|slurp|preview|fetch|curl|wget|python|headless|facebookexternalhit|whatsapp|telegram/i.test(ua) && !ipLimited("__all__", 20)) {
       const ip = String((req.headers || {})["x-forwarded-for"] || "").split(",")[0].trim() || "x";
       try { const f = await aiFixOne(cat, String(id), ip); if (f) { aiNow = true; if (f.cat !== cat) { res.setHeader("Location", "/kaynaklar/" + f.cat + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "no-store"); return res.status(302).end(); } it = f.item; SHORT = false; } } catch (e) {}
     }
@@ -1322,7 +1323,8 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const L = await linker().catch(() => null), self = itemPath(it), used = new Set();
       let paras = (t) => String(t || "").split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).slice(0, 80).map((p) => /^•/.test(p) ? "<ul>" + p.split(/\n+/).map((l) => "<li>" + esc(l.replace(/^•\s*/, "")) + "</li>").join("") + "</ul>" : "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
       const NEWS = cat === "olay";
-      if (NEWS) paras = newsParas;
+      const HUB = cat === "wiki";
+      if (NEWS || HUB) paras = newsParas;
       const body = linkHtml(L, paras(it.body), { self, used });
       const sum = linkHtml(L, it.summaryTr ? paras(it.summaryTr) + (it.summary ? `<details class="sec"><summary><h3>Orijinal metin</h3></summary>${paras(it.summary)}</details>` : "") : it.summary ? paras(it.summary) : "<p>Henüz açıklama yok.</p>", { self, used });
       const art = Array.isArray(it.article) && it.article.length ? it.article : null;
@@ -1339,7 +1341,7 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
       const raw = `<details class="sec raw"><summary><h2>Toplanan veri</h2></summary><p class="mu">Bu sayfanın arkasındaki kaydın tüm alanları. Makine okuması için: <a href="/api/world/kb/${cat}/${encodeURIComponent(it.id)}">JSON</a></p><table class="rt">${Object.keys(RAW).filter((k) => it[k] != null && !(Array.isArray(it[k]) && !it[k].length)).map((k) => `<tr><th>${RAW[k]}</th><td>${rawVal(k, it[k])}</td></tr>`).join("")}</table></details>`;
       html = shell(NEWS ? it.title : it.title + " – " + CATS[cat].one, it.summaryTr || it.summary || it.title, itemPath(it),
         `<h1>${esc(it.title)}</h1>${NEWS ? newsByline(it) : ""}<p class="mu">${esc(CATS[cat].one)} · FRC Kaynakları · <a href="/kaynaklar/duzenle?k=${cat}/${encodeURIComponent(it.id)}" rel="nofollow">✏️ Düzenle</a></p><div class="info">${ph[0] ? `<img data-ph="${esc(ph[0])}" src="${esc(ph[0])}" alt="${esc(it.title)}">` : ""}<div class="ib">${esc(it.title)}</div>${it.logo && httpUrl(it.logo) && !it.aiIrrelevant ? `<div class="lg"><img src="${esc(it.logo)}" alt="${esc(it.title)} logosu" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ""}<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
-${sum}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}${trList ? `<details class="sec" id="etkinlikler" open><summary><h2>Düzenlediği yarışmalar ve off-season'lar</h2></summary>${trEventsHtml(trList)}<p><a href="/kaynaklar/turkiye">Ayrı sayfada aç →</a></p></details>` : ""}
+${sum}${HUB ? `<details class="sec" id="canli" open><summary><h2>Canlı veri</h2></summary><div data-bm-wiki="${esc(it.id)}"><p class="mu">Yükleniyor…</p></div><p class="mu">API: <a href="/api/v1/wiki/fetch/${esc(it.id)}">/api/v1/wiki/fetch/${esc(it.id)}</a> · MCP: <code>bumper_read_wiki</code></p></details><script src="/wiki-sync-client.js" defer></script>` : ""}${evTeams != null ? `<details class="sec" id="takimlar" open><summary><h2>Takımlar${evTeams.list ? " (" + evTeams.list.length + ")" : ""}</h2></summary>${eventTeamsHtml(evTeams.list)}<p class="mu">Kaynak: The Blue Alliance · <a rel="nofollow noopener" href="https://www.thebluealliance.com/event/${esc(it.extra.eventKey)}#teams">TBA'da aç</a></p></details>` : ""}${toc}${art ? "" : body}${secHtml}${trList ? `<details class="sec" id="etkinlikler" open><summary><h2>Düzenlediği yarışmalar ve off-season'lar</h2></summary>${trEventsHtml(trList)}<p><a href="/kaynaklar/turkiye">Ayrı sayfada aç →</a></p></details>` : ""}
 ${art && (it.sections || it.body) ? `<details class="sec raw"><summary><h2>Kaynak sayfanın metni</h2></summary><p class="mu">Yukarıdaki makale yapay zekâ ile bu metinden yazıldı.</p>${paras(it.body)}${(it.sections || []).map((x) => `<h3>${esc(x.title)}</h3>${paras(x.text)}`).join("")}</details>` : ""}
 ${ph.length > 1 ? `<details class="sec"><summary><h2>Fotoğraflar (${ph.length})</h2></summary><div class="gal">${ph.map((u) => `<img loading="lazy" data-ph="${esc(u)}" src="${esc(u)}" alt="${esc(it.title)}">`).join("")}</div></details>` : ""}
 ${it.tags ? `<p>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>` : ""}
@@ -1353,7 +1355,7 @@ tok().then(function(t){document.querySelectorAll("img[data-ph]").forEach(functio
 x.onclick=function(){if(!confirm("Bu fotoğraf silinsin mi?"))return;x.disabled=true;fetch("/api/world-archive/kb/photo-remove",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({key:K,url:im.getAttribute("data-ph")})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||("HTTP "+r.status));document.querySelectorAll("img[data-ph]").forEach(function(o){if(o.getAttribute("data-ph")===im.getAttribute("data-ph"))o.parentNode.remove()});H.push(im.getAttribute("data-ph"));try{localStorage.setItem("bmHidPh",JSON.stringify(H.slice(-300)))}catch(e){}})}).catch(function(e){x.disabled=false;alert("Silinemedi: "+e.message)})};w.appendChild(x)})}).catch(function(){})})()</script>
 <script>(function(){function o(){var h=location.hash.slice(1),e=h&&document.getElementById(h);if(e&&e.tagName==="DETAILS"){for(var p=e;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;e.scrollIntoView()}}addEventListener("hashchange",o);o();if(matchMedia("(min-width:900px)").matches)document.querySelectorAll("details.sec:not(.raw)").forEach(function(d){d.open=true})})()</script>
 ${kaynakca(it)}
-<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}${it.aiAt ? " · Başlıklar ve özet yapay zekâ ile düzenlendi (" + esc(String(it.aiAt).slice(0, 10)) + "); kaynaklara göre doğrula." : ""}</p>`, NEWS ? newsHead(it, ph) + NEWS_CSS : "");
+<p class="mu">Son güncelleme: ${esc(String(it.updatedAt || "").slice(0, 10))}${it.aiAt && !HUB ? " · Başlıklar ve özet yapay zekâ ile düzenlendi (" + esc(String(it.aiAt).slice(0, 10)) + "); kaynaklara göre doğrula." : ""}</p>`, NEWS ? newsHead(it, ph) + NEWS_CSS : HUB ? NEWS_CSS : "");
     }
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");

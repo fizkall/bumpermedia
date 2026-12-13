@@ -36,6 +36,12 @@
 // Ham kaynaklar (salt okunur, onbellekli):
 //   GET /api/v1/tba/{TBA v3 yolu}               orn. /api/v1/tba/event/2026tuis/matches
 //   GET /api/v1/statbotics/{Statbotics v3 yolu} orn. /api/v1/statbotics/team_year/254/2026
+//
+// Wiki Hub (anahtarsiz okuma; yazma yalnizca yonetici anahtariyla) - ayrinti: api/_hub.js, SETUP.md
+//   GET  /api/v1/wiki/fetch/{slug}              wiki sayfasi (Markdown dahil) + bagli komutlarin canli sonucu
+//   GET  /api/v1/commands | /commands/{ad}?...  kayitli komutlar | komutu calistir (MCP: bumper_exec_{ad})
+//   POST /api/v1/ingest                         ham veri -> wiki sayfasi (+ tablo veride otomatik komut)
+//   POST /api/v1/commands/register | unregister komut ekle / sil
 "use strict";
 
 const O = require("./_osint");
@@ -190,6 +196,25 @@ module.exports = async function handler(req, res) {
       } catch (e) { return err(res, e.code || 500, String(e.message || e).slice(0, 200)); }
     }
   }
+  // Wiki Hub yazma uclari (yalnizca yonetici hesabinin bm_ anahtari):
+  //   POST /api/v1/ingest  ;  POST /api/v1/commands/register  ;  POST /api/v1/commands/unregister {name}
+  {
+    const pp = String((req.query || {}).p || "").split("/").filter(Boolean);
+    const isIngest = pp[0] === "ingest" && !pp[1], isReg = pp[0] === "commands" && (pp[1] === "register" || pp[1] === "unregister") && !pp[2];
+    if (isIngest || isReg) {
+      if (req.method !== "POST") return err(res, 405, "Sadece POST");
+      const h = req.headers || {}, m = /(bm_[A-Za-z0-9_-]{43})/.exec(String(h["x-bm-auth-key"] || h.authorization || ""));
+      const v = m ? await require("./_apikeys").verifyKey(m[1]).catch(() => null) : null;
+      if (!v || v.uid !== require("./_admin").SUPER_ADMIN) return err(res, 403, "Yalnızca yönetici anahtarı");
+      let body = req.body; if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { return err(res, 400, "Geçersiz JSON"); } }
+      const HUB = require("./_hub");
+      try {
+        if (isIngest) return send(res, 200, await HUB.ingest(body, "apikey:" + v.id), "no-store");
+        if (pp[1] === "unregister") return send(res, 200, await HUB.unregisterCommand(String((body && body.name) || "")), "no-store");
+        return send(res, 200, await HUB.registerCommand(body, "apikey:" + v.id), "no-store");
+      } catch (e) { return err(res, e.code || 500, String(e.message || e).slice(0, 300)); }
+    }
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return err(res, 405, "Sadece GET");
 
   const q = req.query || {};
@@ -214,6 +239,20 @@ module.exports = async function handler(req, res) {
       try { const e = await O.getDoc("dailyAtt/" + parts[1], ["data", "type"]); if (e && IMG.test(e.type || "")) src = e.data; } catch (e) {}
       return sendImage(res, src, "Görsel bulunamadı");
     }
+    // ----- Wiki Hub okuma (anahtarsiz; MCP araclariyla ayni veri) -----
+    //   GET /api/v1/wiki/fetch/{slug}   sayfa + bagli komutlarin canli sonucu (slug: id ya da kategori/id)
+    //   GET /api/v1/commands            kayitli komutlar (+ MCP arac tanimlari)
+    //   GET /api/v1/commands/{ad}?...   komutu calistir
+    if ((parts[0] === "wiki" && parts[1] === "fetch" && parts[2]) || parts[0] === "commands") {
+      if (limited("hub:" + ip, 120)) return err(res, 429, "Çok fazla istek");
+      const HUB = require("./_hub");
+      try {
+        if (parts[0] === "wiki") return send(res, 200, await HUB.fetchWiki(all.slice(2, 4).join("/"), { limit: q.limit }), "public, max-age=60");
+        if (!parts[1]) return send(res, 200, await HUB.listCommands(), "public, max-age=30");
+        if (parts[2]) return err(res, 404, "Bilinmeyen yol");
+        return send(res, 200, await HUB.execCommand(parts[1], q), "public, max-age=30");
+      } catch (e) { return err(res, e.code || 500, String(e.message || e).slice(0, 300)); }
+    }
     if (!parts.length || parts[0] === "status") {
       if (limited("ip:" + ip, 60)) return err(res, 429, "Çok fazla istek");
       const d = await O.data();
@@ -231,6 +270,7 @@ module.exports = async function handler(req, res) {
           "/api/v1/world/team/{numara}", "/api/v1/world/team/{numara}/site", "/api/v1/world/team/{numara}/detail?include=coverage,site,wiki,wayback,tba", "/api/v1/world/team/{numara}/wiki", "/api/v1/world/team/{numara}/wayback", "/api/v1/world/stats?group_by=country|state|city|rookie_year|decade|source|level|score&top=&level=&(teams filtreleri)", "/api/v1/world/export?view=simple|full",
           "/api/v1/world/team/{numara}/photos", "/api/v1/world/active?country=&state=&city=&group_by=&list=active|passive&limit=&offset=&closures=1", "/api/v1/world/kb?q=", "/api/v1/world/kb/search?q=&category=&season=&vendor=&tag=&team=", "/api/v1/world/kb/{kategori}/{id}", "/api/v1/world/kb/season/{yil}", "/api/v1/world/kb/news?q=&team=&city=&type=&exclude=", "/api/v1/world/kb/news-stats?exclude=", "/api/v1/world/kb/hardware", "/api/v1/world/kb/game-archive/{yil}", "/api/v1/world/kb/event/{event_key}",
           "/api/v1/tba/{TBA v3 yolu}", "/api/v1/statbotics/{Statbotics v3 yolu}",
+          "/api/v1/wiki/fetch/{slug}", "/api/v1/commands", "/api/v1/commands/{ad}?...", "POST /api/v1/ingest (yönetici)", "POST /api/v1/commands/register (yönetici)",
         ],
         query: {
           fields: "Sadece istenen alanlar: ?fields=number,name,website",
