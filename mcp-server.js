@@ -26,7 +26,7 @@ const WRITE_TOOLS = [
   {
     name: "bumper_ingest_and_compile",
     description: "Compile raw data (Markdown/plain text in content, or any JSON in data) into a published Bumper Media Wiki page. An array of objects is also stored as a dataset and auto-registered as command bumper_exec_<slug>. Needs BUMPER_MEDIA_API_KEY (admin).",
-    inputSchema: { type: "object", properties: { title: { type: "string" }, slug: { type: "string" }, summary: { type: "string" }, content: { type: "string" }, data: {}, tags: { type: "array", items: { type: "string" } }, source: { type: "string" }, command: {}, commands: { type: "array", items: { type: "object" } } } },
+    inputSchema: { type: "object", properties: { title: { type: "string" }, slug: { type: "string" }, summary: { type: "string" }, content: { type: "string" }, data: {}, tags: { type: "array", items: { type: "string" } }, source: { type: "string" }, command: {}, commands: { type: "array", items: { type: "object" } }, attach: {}, attach_note: { type: "string" }, year: { type: "integer" } } },
     rest: "/api/v1/ingest",
   },
   {

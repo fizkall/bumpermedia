@@ -56,6 +56,20 @@ Bu çağrı `bumper_exec_hub_deneme_tablo` aracını ve `GET /api/v1/commands/hu
 curl -sS -X POST https://bumpermedia.online/api/v1/ingest -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: application/json" -d '{"title":"Hub Deneme Tablo","summary":"Deneme veri kümesi.","data":[{"team":254,"country":"USA"},{"team":6232,"country":"Türkiye"}]}'
 ```
 
+### 2.2b Veriyi takımlara bağla
+Takım numarasıyla. `team` sütunu kendiliğinden bağlanır:
+```bash
+curl -sS -X POST https://bumpermedia.online/api/v1/ingest -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: application/json" -d '{"title":"Hub Deneme Robotlar","data":[{"team":6232,"robot":"Deneme","agirlik_kg":52}]}'
+```
+Konumla, örneğin bölge suç oranı. Takımın şehri, yoksa eyaleti/ili eşleşir:
+```bash
+curl -sS -X POST https://bumpermedia.online/api/v1/ingest -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: application/json" -d '{"title":"Hub Deneme Bolge","source":"https://ornek.kaynak/veri","year":2024,"attach":{"by":"place","note":"100 bin kişi başına; bölgeyi anlatır, takımı değil"},"data":[{"country":"USA","state":"CA","city":"San Jose","crime_rate":2400},{"country":"Türkiye","state":"İstanbul","city":"","crime_rate":900}]}'
+```
+Takımın bağlı verilerini oku. Aynı veri takım sayfasında "Bağlı veriler" bölümünde de görünür:
+```bash
+curl -sS https://bumpermedia.online/api/world/team/6232/data
+```
+
 ### 2.3 Yeni komutu elle kaydet (route: takımın okul verisi)
 ```bash
 curl -sS -X POST https://bumpermedia.online/api/v1/commands/register -H "X-BM-Auth-Key: $BUMPER_MEDIA_API_KEY" -H "Content-Type: application/json" -d '{"name":"takim_okulu","kind":"route","route":"team/{team}/school","title":"Team school","description":"School and indicators of an FRC team (USA graduation rate, Turkey LGS).","params":[{"name":"team","type":"integer","required":true,"description":"FRC team number"}]}'

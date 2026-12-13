@@ -14,6 +14,7 @@ const S = require("./_store");
 
 const K_REG = "hub/registry.json";
 const K_DATA = (slug) => "hub/data/" + slug + ".json";
+const K_ATTACH = "hub/attach.json"; // takima baglanan veri kumeleri: { datasets: { slug: { by, columns, title, note, ... } } }
 const MAX_COMMANDS = 200, MAX_ROWS = 20000, MAX_PARAMS = 12;
 const NAME_RE = /^[a-z][a-z0-9_]{1,40}$/;
 const PARAM_RE = /^[a-z][a-z0-9_]{0,30}$/;
@@ -202,7 +203,7 @@ function describe(c) {
 async function listCommands() {
   const r = await registry();
   const cmds = Object.values(r.commands).sort((a, b) => a.name.localeCompare(b.name)).map(describe);
-  return { version: r.version || 0, updatedAt: r.updatedAt || null, count: cmds.length, commands: cmds, mcp_tools: cmds.map((c) => mcpToolDef(c)) };
+  return { version: r.version || 0, updatedAt: r.updatedAt || null, count: cmds.length, commands: cmds, mcp_tools: cmds.map((c) => mcpToolDef(c)), team_datasets: await attachList().catch(() => []) };
 }
 
 // ---------- Calistirma ----------
@@ -292,6 +293,7 @@ async function ingest(input, who) {
   if (!S.enabled()) throw err("Depo yapılandırılmamış", 500);
   const KB = require("./_kb");
   const { item, slug, table } = compile(input);
+  const attachCfg = table ? attachConfig(table, input) : input.attach === false ? null : undefined; // hatali baglama hicbir sey yazilmadan reddedilir
   let key = "wiki/" + slug;
   if (await KB.get("wiki", slug)) {
     // Ayni sayfa yeniden gonderildi: icerigi birlestirmeden degistir (eski satirlar birikmesin)
@@ -314,11 +316,102 @@ async function ingest(input, who) {
       title: cdef.title || item.title, description: cdef.description || "Query the '" + item.title + "' dataset from Bumper Media Wiki (" + table.rows.length + " rows; columns: " + table.cols.slice(0, 15).join(", ") + "). Filters match case-insensitively; q searches all columns." }, who);
     out.commands.push(res.command);
   }
+  // Takima baglama: takim numarasiyla ya da konumla (sehir/eyalet/ulke) eslesir; takim sayfasinda, API'de ve MCP'de gorunur
+  if (table || input.attach === false) out.attach = await setAttach(out.slug, item.title, attachCfg, input);
   // Ek komut tanimlari (route/wiki/dataset) ayni istekte kaydedilebilir
   for (const c of (Array.isArray(input.commands) ? input.commands : []).slice(0, 10)) out.commands.push((await registerCommand(Object.assign({ page: out.slug }, c), who)).command);
   try { out.indexnow = await require("./_indexnow").submit([out.page]); } catch (e) {}
   return out;
 }
+
+// ---------- Takima baglanan veri ----------
+const TEAM_COLS = ["team", "team_number", "teamnumber", "takim", "takim_no", "takım", "takım_no", "frc", "frc_team", "team_no"];
+const PLACE_COLS = { city: ["city", "sehir", "şehir", "ilce", "ilçe", "county_city", "town"], state: ["state", "province", "il", "eyalet", "state_name", "region"], country: ["country", "ulke", "ülke", "country_name"] };
+const findCol = (cols, names) => cols.find((c) => names.includes(fold(c).replace(/[\s-]+/g, "_"))) || null;
+function attachConfig(table, input) {
+  const a = input.attach, cols = table.cols;
+  if (a === false) return null;
+  const pick = (v) => (v && cols.includes(v) ? v : null);
+  const meta = { note: str(input.attach_note || (a && a.note), 400) || undefined, label: str(a && a.label, 80) || undefined, year: parseInt(input.year || (a && a.year), 10) || undefined,
+    fields: Array.isArray(a && a.fields) ? a.fields.filter((f) => cols.includes(f)).slice(0, 20) : undefined };
+  const by = a === "team" || a === "place" ? a : a && (a.by === "team" || a.by === "place") ? a.by : null;
+  if (by === "team" || (!by && a === undefined && findCol(cols, TEAM_COLS))) {
+    const column = pick(a && a.column) || findCol(cols, TEAM_COLS);
+    if (!column) throw err("attach: takım numarası sütunu bulunamadı (attach.column ver)");
+    if (!table.rows.some((r) => Number.isInteger(Number(r[column])) && Number(r[column]) > 0)) throw err("attach: '" + column + "' sütununda takım numarası yok");
+    return Object.assign({ by: "team", columns: { team: column } }, meta);
+  }
+  if (by === "place") {
+    const c = { city: pick(a.city) || findCol(cols, PLACE_COLS.city), state: pick(a.state) || findCol(cols, PLACE_COLS.state), country: pick(a.country) || findCol(cols, PLACE_COLS.country) };
+    if (!c.city && !c.state) throw err("attach: konum için şehir ya da eyalet/il sütunu gerekli (attach.city / attach.state)");
+    for (const k of Object.keys(c)) if (!c[k]) delete c[k];
+    return Object.assign({ by: "place", columns: c }, meta);
+  }
+  return undefined; // baglanmaz
+}
+async function readAttach(fresh) { return (await S.getJson(K_ATTACH, { fresh: !!fresh }).catch(() => null)) || { datasets: {} }; }
+async function setAttach(slug, title, cfg, input) {
+  const cur = await readAttach(true); cur.datasets = cur.datasets || {};
+  if (cfg === undefined) cfg = cur.datasets[slug] && input.attach !== false ? cur.datasets[slug] : null; // eski baglanti korunur
+  if (!cfg) { if (!cur.datasets[slug]) return null; delete cur.datasets[slug]; }
+  else cur.datasets[slug] = Object.assign({}, cfg, { title, source: input.source ? str(typeof input.source === "string" ? input.source : input.source.url, 500) : cfg.source, updatedAt: new Date().toISOString() });
+  for (const k of Object.keys(cur.datasets[slug] || {})) if (cur.datasets[slug][k] === undefined) delete cur.datasets[slug][k];
+  await S.putJson(K_ATTACH, cur); ATT = null;
+  return cfg ? Object.assign({ slug }, cur.datasets[slug]) : { slug, removed: true };
+}
+let ATT = null, ATT_AT = 0; const IDX = new Map();
+const W = () => require("./_world");
+const placeKey = (country, state, city) => {
+  const cn = country ? String(W().countryCanon ? W().countryCanon(country) : fold(country)) : "";
+  const st = state ? fold(require("./_states").stateName(cn === "usa" || cn === "canada" || cn === "australia" ? cn : null, state) || state) : "";
+  return [cn, st, city ? fold(city).replace(/\s+/g, " ").trim() : ""];
+};
+async function index(slug, cfg) {
+  const c = IDX.get(slug);
+  if (c && c.at === cfg.updatedAt && Date.now() - c.t < 600000) return c.map;
+  const ds = await S.getJson(K_DATA(slug)).catch(() => null);
+  const map = new Map();
+  for (const r of (ds && ds.rows) || []) {
+    let k;
+    if (cfg.by === "team") { const n = parseInt(r[cfg.columns.team], 10); if (!(n > 0)) continue; k = String(n); }
+    else { const [cn, st, ci] = placeKey(cfg.columns.country && r[cfg.columns.country], cfg.columns.state && r[cfg.columns.state], cfg.columns.city && r[cfg.columns.city]); k = [cn, st, ci].join("|"); }
+    if (!map.has(k)) map.set(k, r);
+  }
+  IDX.set(slug, { at: cfg.updatedAt, t: Date.now(), map });
+  return map;
+}
+// Bir takima bagli tum veri kumesi satirlari (takim numarasi ya da konum eslesmesi)
+async function teamData(t) {
+  if (!t || !S.enabled()) return [];
+  if (!ATT || Date.now() - ATT_AT > 60000) { ATT = await readAttach(); ATT_AT = Date.now(); }
+  const out = [];
+  for (const [slug, cfg] of Object.entries(ATT.datasets || {}).slice(0, 40)) {
+    let map; try { map = await index(slug, cfg); } catch (e) { continue; }
+    let row = null, scope = null;
+    if (cfg.by === "team") { row = map.get(String(t.number)); scope = "team"; }
+    else {
+      const [cn, st, ci] = placeKey(cfg.columns.country ? t.country : null, cfg.columns.state ? t.state : null, cfg.columns.city ? t.city : null);
+      // en ozelden genele: sehir+eyalet, sonra yalnizca eyalet (veri kumesinde sehir sutunu bossa)
+      if (cfg.columns.city && ci) { row = map.get([cn, st, ci].join("|")) || null; scope = "city"; }
+      if (!row && cfg.columns.state && st) { row = map.get([cn, st, ""].join("|")) || null; scope = "state"; }
+      if (!row && !cfg.columns.city && !cfg.columns.state) row = null;
+    }
+    if (!row) continue;
+    const hide = new Set(Object.values(cfg.columns));
+    const keys = (cfg.fields && cfg.fields.length ? cfg.fields : Object.keys(row).filter((k) => !hide.has(k))).slice(0, 20);
+    const values = keys.filter((k) => row[k] != null && row[k] !== "").map((k) => ({ key: k, label: human(k), value: row[k] }));
+    out.push({ dataset: slug, title: cfg.label || cfg.title, scope, scope_label: scope === "team" ? "Takıma özel" : scope === "city" ? "Şehir verisi: " + (t.city || "") : "Eyalet/il verisi: " + (t.state || ""),
+      note: cfg.note || null, year: cfg.year || null, source: cfg.source || null, page: SITE + "/kaynaklar/wiki/" + slug, values });
+  }
+  return out;
+}
+async function teamDataByNumber(n) {
+  const d = await W().data(); const t = d.byNumber.get(Number(n));
+  if (!t) throw err("Takım bulunamadı", 404);
+  return { number: t.number, name: t.name, city: t.city || null, state: t.state || null, country: t.country || null, data: await teamData(t),
+    note: "Konum verileri takımı ya da okulu değil, bulunduğu bölgeyi anlatır." };
+}
+async function attachList() { const a = await readAttach(); return Object.entries(a.datasets || {}).map(([slug, c]) => Object.assign({ slug }, c)); }
 
 // ---------- MCP ----------
 function mcpToolDef(c) {
@@ -350,4 +443,4 @@ function claudeBlock(list) {
   return L.join("\n");
 }
 
-module.exports = { compile, compileText, compileData, ingest, registerCommand, unregisterCommand, listCommands, execCommand, fetchWiki, mcpTools, mcpToolDef, toolName, claudeBlock, toMarkdown, _reset: () => { REG = null; } };
+module.exports = { teamData, teamDataByNumber, attachList, setAttach, compile, compileText, compileData, ingest, registerCommand, unregisterCommand, listCommands, execCommand, fetchWiki, mcpTools, mcpToolDef, toolName, claudeBlock, toMarkdown, _reset: () => { REG = null; } };

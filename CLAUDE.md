@@ -35,6 +35,12 @@ Kod: `api/_hub.js` · Testler: `tests/hub.test.mjs` · Kurulum: `SETUP.md`
   - JSON kuralları: düz alanlar bilgi kutusuna, iç içe yapılar bölümlere gider.
   - Nesne dizisi (tablo veri) ayrıca veri kümesi olarak saklanır ve **otomatik komut** olur: `bumper_exec_{slug}`.
   - Aynı slug yeniden gönderilirse sayfa değişir.
+  - **Takıma bağlama** (`attach`): tablo satırları takımlara bağlanır; takım sayfasında "Bağlı veriler", `GET /api/world/team/{n}/data`,
+    `get_world_team_detail include=data` ve `get_team_full_profile.linked_data` içinde görünür.
+    - `team`: takım numarası sütunu (`team`, `team_number`, `takim`... adlı sütun kendiliğinden bağlanır).
+    - `{by:"place", city?, state?, country?, note?, fields?, label?}`: takımın konumuyla eşleşir (şehir, yoksa eyalet/il; `CA` = California, Turkey = Türkiye).
+      Suç oranı gibi bölge verileri böyle bağlanır; sayfada "bölgeyi anlatır, takımı değil" notu çıkar.
+    - `attach:false` bağlantıyı kaldırır; `attach_note`, `year` gösterilir.
 - `POST /api/v1/commands/register {name, kind, ...}`, `POST /api/v1/commands/unregister {name}`.
   - `kind: dataset`: veri kümesinde süzme (`source` = slug).
   - `kind: wiki`: sayfayı döndürür.

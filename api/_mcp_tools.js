@@ -84,6 +84,7 @@ async function getTeamFullProfile(args) {
     settle(B.dailyFor(n, 3)),
   ]);
   const school = await require("./_school").getSchool(n).catch(() => null);
+  const linkedData = await require("./_hub").teamDataByNumber(n).then((x) => x.data).catch(() => []);
   const tbaTeam = T.team(val(tTeam));
   const osint = val(bOs);
   if (!tbaTeam && !osint) {
@@ -102,6 +103,7 @@ async function getTeamFullProfile(args) {
     season: year,
     source_status: status,
     school,
+    linked_data: linkedData,
     identity: {
       nickname: (tbaTeam && tbaTeam.nickname) || (osint && osint.name) || null,
       full_name: tbaTeam ? tbaTeam.full_name : osint && osint.organization,
@@ -813,7 +815,7 @@ const TOOLS = [
       type: "object",
       properties: {
         team_number: { type: "integer", minimum: 1, maximum: 99999 },
-        include: { type: "array", maxItems: 7, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba", "geo", "school"] }, description: "Parts to include (default coverage, wiki). geo: location (lat/lon, precision) with Google/Apple/OSM map and directions links. school: the team's school with indicators (USA: graduation rate, free/reduced lunch; Turkey: LGS base score); indicators are only comparable within the same scope (USA: state, Turkey: country)" },
+        include: { type: "array", maxItems: 8, items: { type: "string", enum: ["coverage", "site", "wiki", "wayback", "tba", "geo", "school", "data"] }, description: "Parts to include (default coverage, wiki). geo: location (lat/lon, precision) with Google/Apple/OSM map and directions links. data: datasets linked to the team in Bumper Media Wiki Hub (by team number, or by city/state for area statistics such as crime rates; area data describes the location, not the team). school: the team's school with indicators (USA: graduation rate, free/reduced lunch; Turkey: LGS base score); indicators are only comparable within the same scope (USA: state, Turkey: country)" },
       },
       required: ["team_number"],
       additionalProperties: false,

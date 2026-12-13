@@ -490,4 +490,4 @@ async function sync(opts) {
   return { ok: true, teams: teams.length, social, ms: Date.now() - t0, log: logs };
 }
 
-module.exports = { sponsorStats, sponsorsOf, closures, allSeasons, coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };
+module.exports = { countryCanon: (v) => canon(v), sponsorStats, sponsorsOf, closures, allSeasons, coordsOf, km, FACETS, ACTIVE_YEARS, statusOf, seasonLists, data, query, team, countries, status, sync, merge, fold, HAS, _reset, readBlob, writeBlob, BLOB_TEAMS, BLOB_SOCIAL, BLOB_ARCHIVE, BLOB_ACTIVE };

@@ -18,6 +18,7 @@
 //   GET /api/world/team/{n}/geo          takimin konumu (okul koordinati ya da OpenStreetMap ile sehir/okul) + harita/yol tarifi linkleri
 //   GET /api/world/team/{n}/detail?include=coverage,site,wiki,wayback,tba,school   tek istekte secmeli ayrinti
 //   GET /api/world/team/{n}/school              okul + gostergeler (ABD: mezuniyet, TR: LGS taban)
+//   GET /api/world/team/{n}/data                takima baglanan Wiki Hub verileri (takim numarasi ya da sehir/eyalet eslesmesi)
 //   GET /api/world/schools?country=&state=      okul ozeti ; teams?include=school&has_school_data=1&sort=grad_rate|lgs_max
 //   GET /api/world/team/{n}/events          takimin yarisma gecmisi (yil, etkinlik, oduller; TBA)
 //   GET /api/world/kb/event/{event_key}     etkinlik: bilgi, logo/foto, katilan takimlar (logolariyla)
@@ -135,6 +136,7 @@ async function route(parts, q, opts) {
       const g = await GEO.locate(t);
       return [200, Object.assign({ number: n, name: t.name, found: !!g }, g || {}, { links: GEO.links(g, t) }), g ? "public, max-age=86400, s-maxage=604800" : "public, max-age=600"];
     }
+    if (c === "data") { const x = await require("./_hub").teamDataByNumber(n).catch((e) => ({ error: e.message, code: e.code })); return x.error ? [x.code || 500, { error: x.error }] : [200, x, "public, max-age=300"]; }
     if (c === "school") { const s = await require("./_school").getSchool(n); return s ? [200, Object.assign({ number: n, scope_note: "Göstergeler yalnızca aynı scope içinde karşılaştırılabilir (ABD: eyalet, Türkiye: ülke)." }, s), "public, max-age=600, s-maxage=3600"] : [404, { error: "Takım bulunamadı", number: n }]; }
     if (c === "detail") {
       const x = await Q.detail(d, n, q.include);

@@ -110,6 +110,26 @@ ok(JSON.parse(qd.result.content[0].text).count === 2, "bumper_query_data liste",
 const bad = await MCP.handle({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "bumper_query_data", arguments: { command: "yok_boyle" } } }, "1.1.1.5", {});
 ok(bad.result.isError && /Komut yok/.test(bad.result.content[0].text), "olmayan komut isError döner", bad.result);
 
+// --- takima baglanan veri ---
+const ta = await H.ingest({ title: "Takım Robot Bilgisi", data: [{ team: 6232, robot: "Bora", agirlik_kg: 52 }, { team: 254, robot: "Poof", agirlik_kg: 54 }] }, "test");
+ok(ta.attach && ta.attach.by === "team" && ta.attach.columns.team === "team", "takım sütunu otomatik bağlanır", ta.attach);
+const pl = await H.ingest({ title: "Bölge Suç Oranı", source: "https://example.org/suc", year: 2024, attach: { by: "place", note: "100 bin kişi başına; bölgeyi anlatır" },
+  data: [{ country: "USA", state: "CA", city: "San Jose", crime_rate: 2400 }, { country: "USA", state: "CA", city: "", crime_rate: 2900 }, { country: "Türkiye", state: "İstanbul", city: "Kadıköy", crime_rate: 900 }] }, "test");
+ok(pl.attach && pl.attach.by === "place" && pl.attach.columns.city === "city" && pl.attach.columns.state === "state" && pl.attach.columns.country === "country", "konum bağlama sütunları", pl.attach);
+let td = await H.teamData({ number: 254, city: "San Jose", state: "California", country: "USA" });
+const rob = td.find((x) => x.dataset === "takim-robot-bilgisi"), cr = td.find((x) => x.dataset === "bolge-suc-orani");
+ok(rob && rob.scope === "team" && rob.values.map((v) => v.key).join(",") === "robot,agirlik_kg", "takım numarasıyla eşleşme", td);
+ok(cr && cr.scope === "city" && cr.values[0].value === 2400 && cr.note === "100 bin kişi başına; bölgeyi anlatır" && cr.year === 2024 && cr.source === "https://example.org/suc", "şehir eşleşmesi (CA = California)", cr);
+td = await H.teamData({ number: 999, city: "Fresno", state: "California", country: "USA" });
+ok(td.length === 1 && td[0].scope === "state" && td[0].values[0].value === 2900, "şehir yoksa eyalet satırı", td);
+td = await H.teamData({ number: 6232, city: "Kadıköy", state: "İstanbul", country: "Turkey" });
+ok(td.some((x) => x.scope === "city" && x.values[0].value === 900) && td.some((x) => x.scope === "team"), "Türkiye: Turkey = Türkiye, Türkçe harfler", td);
+ok((await H.teamData({ number: 5, city: "Paris", state: "", country: "France" })).length === 0, "eşleşme yoksa boş");
+await throwsAsync(() => H.ingest({ title: "Kotu Bag", attach: { by: "place" }, data: [{ a: 1 }] }, "t"), /şehir ya da eyalet/, "konum sütunu yoksa hata");
+const un = await H.ingest({ title: "Takım Robot Bilgisi", attach: false, data: [{ team: 6232, robot: "Bora" }] }, "test");
+ok(un.attach && un.attach.removed && !(await H.teamData({ number: 6232, city: "x", state: "y", country: "z" })).some((x) => x.dataset === "takim-robot-bilgisi"), "attach:false bağlantıyı kaldırır", un.attach);
+{ const lc = await H.listCommands(); ok(lc.team_datasets.length === 2 && lc.team_datasets.some((x) => x.slug === "ornek-takimlar"), "komut listesinde bağlı veri kümeleri (ilk tablo da team sütunuyla bağlandı)", lc.team_datasets); }
+
 // --- REST: api/v1.js ---
 const V1 = require("../api/v1.js");
 const call1 = async (method, p, query, body, headers) => {
@@ -118,7 +138,7 @@ const call1 = async (method, p, query, body, headers) => {
   return { code: res.code, json: res.body ? JSON.parse(res.body) : null };
 };
 let v = await call1("GET", "commands");
-ok(v.code === 200 && v.json.count === 2, "GET /api/v1/commands", v);
+ok(v.code === 200 && v.json.count === 4, "GET /api/v1/commands", v);
 v = await call1("GET", "commands/ornek_takimlar", { country: "usa" });
 ok(v.code === 200 && v.json.total === 1, "GET /api/v1/commands/{ad}", v);
 v = await call1("GET", "commands/yok_boyle");

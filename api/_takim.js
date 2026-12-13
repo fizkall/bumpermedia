@@ -88,6 +88,11 @@ function page(t, w, kb) {
   ach.length && sec.push(["Başarılar", "<ul>" + ach.map((x) => "<li>" + esc(x).replace(/\n/g, "<br>") + "</li>").join("") + "</ul>"]);
   photos.length && sec.push(["Fotoğraflar" + (tp.length ? " (" + tp.length + " tanesi The Blue Alliance'tan)" : ""), '<div class="ph">' + photos.slice(0, 30).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img data-ph="' + esc(u) + '" src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.remove()"></a>').join("") + "</div>"]);
   sponsors.length && sec.push(["Sponsorlar (" + sponsors.length + ")", '<ul class="cols">' + sponsors.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>"]);
+  const LD = (kb && kb.linked) || [];
+  LD.length && sec.push(["Bağlı veriler (" + LD.length + ")", LD.map((x) => '<h3><a href="' + esc(x.page) + '">' + esc(x.title) + '</a> <span class="mu">· ' + esc(x.scope_label) + (x.year ? " · " + esc(x.year) : "") + "</span></h3>"
+    + '<table class="ct"><tbody>' + x.values.map((v) => "<tr><th>" + esc(v.label) + "</th><td>" + esc(typeof v.value === "boolean" ? (v.value ? "evet" : "hayır") : v.value) + "</td></tr>").join("") + "</tbody></table>"
+    + (x.note || x.scope !== "team" ? '<p class="mu">' + esc(x.note || "Bu veri takımı ya da okulu değil, bulunduğu bölgeyi anlatır.") + "</p>" : "")
+    + (x.source ? '<p class="mu">Kaynak: ' + (safe(x.source) ? lk(x.source) : esc(x.source)) + "</p>" : "")).join("")]);
   Y.length && sec.push(["Sezonlar", "<p>" + Y.slice().sort((a, b) => a - b).join(", ") + "</p>"]);
   const contact = ai ? w.contact : t.contactText;
   contact && sec.push(["İletişim", para(contact)]);
@@ -199,7 +204,8 @@ module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", w && w.ai && !w.stale ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=120");
     const KB = require("./_kb");
     const [L, hist, tbaPhotos, rm, school] = await Promise.all([KB.linker().catch(() => null), KB.teamHistory(n).catch(() => null), tbaPhotosFor(t).catch(() => []), KB.teamPhotosRemoved().catch(() => ({})), require("./_school").getSchool(n).catch(() => null)]);
-    return res.status(200).send(page(t, w, { L, hist, tbaPhotos, hidden: rm[n] || [], school }));
+    const linked = await require("./_hub").teamData(t).catch(() => []);
+    return res.status(200).send(page(t, w, { L, hist, tbaPhotos, hidden: rm[n] || [], school, linked }));
   } catch (e) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(500).send("<!doctype html><meta charset=utf-8><title>Hata</title><p>Sayfa oluşturulamadı. <a href=\"/\">Bumper Media</a></p>");
