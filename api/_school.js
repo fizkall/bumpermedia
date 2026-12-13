@@ -150,6 +150,12 @@ async function runUS(o) {
   o = o || {};
   const end = Date.now() + (o.budgetMs || 50000);
   const state = (await readJ(K_STATE, true)) || { states: {} }; state.states = state.states || {};
+  // Ayni anda iki calisma ayni dosyayi ezmesin: baska bir calisma 70 sn icinde basladiysa atla
+  if (state.lockAt && Date.now() - state.lockAt < 70000) return { ok: true, skipped: "başka bir çalışma sürüyor", processed: [], remaining: null };
+  state.lockAt = Date.now(); await S.putJson(K_STATE, state);
+  try { return await runUSInner(o, end, state); } finally { state.lockAt = 0; await S.putJson(K_STATE, state).catch(() => {}); }
+}
+async function runUSInner(o, end, state) {
   const ovr = (await readJ(K_OVR, true)) || {};
   const d = await W().data();
   const v = await teamsData(true);
