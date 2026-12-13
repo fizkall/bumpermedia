@@ -12,8 +12,8 @@
 //   GET /api/v1/team/{n}/logo                   (anahtarsiz) logo gorseli
 //   GET /api/v1/team/{n}/photo                  (anahtarsiz) takim fotografi
 //   GET /api/v1/media/{id}                      (anahtarsiz) gunluk giris gorseli
-//   GET /api/v1/provinces                       iller ve takim sayilari
-//   GET /api/v1/province/{il}/teams             bir ildeki takimlar (plaka kodu, orn. 34)
+//   GET /api/v1/provinces                       iller ve takim sayilari (?country=USA|Canada: eyaletler/province'ler)
+//   GET /api/v1/province/{il}/teams             bir ildeki takimlar (plaka kodu, orn. 34; ya da CA, California, ON, Ontario)
 //   GET /api/v1/awards?year=2026&q=             tum odul kayitlari
 //   GET /api/v1/rookies/{yil}                   o yil kurulan takimlar
 //   GET /api/v1/teams?fields=a,b&has=website,instagram,email&sort=number|name|rookie&order=desc&limit<=1000
@@ -302,6 +302,17 @@ module.exports = async function handler(req, res) {
       return err(res, 404, "Bilinmeyen konu", { topics: TOPICS.concat(["simple", "photos", "photo", "logo"]) });
     }
 
+    // Turkiye disi: ?country=USA|Canada|... -> eyalet/province listesi dunya arsivinden (kisaltmalar tam ada birlesik)
+    const isTR = (v) => /^(t[uü]rk(iye|ey)?|tr)$/i.test(String(v || "").trim());
+    if (a === "provinces" && !b && q.country && !isTR(q.country)) {
+      const r = await require("./_extra").activeStats({ country: q.country, group_by: "state" });
+      return send(res, 200, { country: q.country, total_teams: r.teams, provinces: (r.groups || []).map((g) => ({ code: null, name: g.key, teamCount: g.teams, active: g.active, passive: g.passive })), attribution: r.attribution });
+    }
+    if (a === "province" && b && !/^\d{1,2}$/.test(b) && c === "teams" && !parts[3]) {
+      const W = require("./_world"), d = await W.data();
+      const r = W.query(d, { country: q.country || "", state: decodeURIComponent(b), limit: 1000, maxLimit: 1000, view: "simple" });
+      return send(res, 200, r.teams.map((t) => ({ number: t.number, name: t.name, city: t.city || null, state: t.state || null, country: t.country || null, rookieYear: t.rookieYear || null })));
+    }
     if (a === "provinces" && !b) {
       const m = new Map();
       for (const t of T) { const k = t.provinceCode || "?"; const e = m.get(k) || { code: t.provinceCode, name: t.province, teamCount: 0 }; e.teamCount++; m.set(k, e); }

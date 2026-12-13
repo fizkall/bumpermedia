@@ -32,6 +32,7 @@ async function readBlob(name, fetchImpl, fresh) {
 async function writeBlob(name, obj) { await S.putJson(name, obj); }
 
 // ---------- Birlesik veri (sunucu ornegi basina 10 dk onbellek) ----------
+const { stateName } = require("./_states");
 const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
 let CACHE = null;
 function merge(tbaTeams, tbaSocial, archive, activeBlob) {
@@ -98,6 +99,8 @@ function merge(tbaTeams, tbaSocial, archive, activeBlob) {
     t.activeYears = ys; t.status = ys.length ? "aktif" : "pasif";
   }
   for (const t of by.values()) { const c = COUNTRY[String(t.country || "").toLowerCase()]; if (c) t.country = c; }
+  // "CA" ve "California" ayni eyalet: kisaltmayi tam ada cevir (ABD, Kanada, Avustralya)
+  for (const t of by.values()) if (t.state && /^(usa|canada|australia)$/i.test(t.country || "")) { const n = stateName(t.country, t.state); if (n !== t.state) { t.stateCode = t.state; t.state = n; } }
   const teams = [...by.values()].sort((a, b) => a.number - b.number);
   for (const t of teams) t._h = fold([t.number, t.name, t.fullName, t.school, t.city, t.state, t.country].join(" "));
   return {
@@ -202,7 +205,8 @@ function query(d, q) {
   if (words.length) list = list.filter((t) => words.every((w) => t._h.includes(w)));
   // country=Turkey,Azerbaijan : virgulle birden cok deger
   for (const [k, f] of [["country", "country"], ["state", "state"], ["city", "city"]]) {
-    const vs = multi(q[k]); if (vs.length) list = list.filter((t) => vs.includes(k === "country" ? canon(t[f]) : fold(t[f])));
+    const vs = k === "state" ? String(q[k] || "").split(/[,|]/).map((x) => fold(stateName(q.country && !/[,|]/.test(q.country) ? canon(q.country) : "", x))).filter(Boolean) : multi(q[k]);
+    if (vs.length) list = list.filter((t) => vs.includes(k === "country" ? canon(t[f]) : fold(t[f])));
   }
   if (q.rookie) { const y = parseInt(q.rookie, 10); list = list.filter((t) => t.rookieYear === y); }
   if (q.since) { const y = parseInt(q.since, 10); list = list.filter((t) => (t.rookieYear || 0) >= y); }

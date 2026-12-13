@@ -148,6 +148,16 @@ const v1 = require("../api/v1.js");
   const R3 = { from: 1, to: 3 };
   ok(W.query(d8, { ...R3, status: "pasif" }).total === 1 && W.query(d8, { ...R3, has: "active" }).total === 2 && W.query(d8, { ...R3, has: "!active" }).total === 1, "durum filtresi");
   ok(W.status(d8).activeTeams === 2 && W.status(d8).passiveTeams === d8.teams.length - 2, "durum sayilari");
+  // Asama 0: ABD eyaleti / Kanada province kisaltmalari tam ada birlesir; filtre ikisini de kabul eder
+  { const dS = W.merge({ teams: [{ n: 99911, nk: "A", s: "CA", co: "USA" }, { n: 99912, nk: "B", s: "California", co: "USA" }, { n: 99913, nk: "C", s: "ON", co: "Canada" }, { n: 99914, nk: "D", s: "Ontario", co: "Canada" }, { n: 99915, nk: "E", s: "QC", co: "Canada" }, { n: 99916, nk: "F", s: "WA", co: "Australia" }, { n: 99917, nk: "G", s: "WA", co: "USA" }] }, null, null);
+    const st = (n) => dS.byNumber.get(n).state;
+    ok(st(99911) === "California" && st(99912) === "California" && dS.byNumber.get(99911).stateCode === "CA", "ABD kisaltma -> tam ad");
+    ok(st(99913) === "Ontario" && st(99915) === "Quebec", "Kanada kisaltma -> tam ad");
+    ok(st(99916) === "Western Australia" && st(99917) === "Washington", "ulkeye gore dogru eyalet (WA)");
+    const Q = { limit: 100, maxLimit: 100, view: "simple", numbers: "99911,99912,99913,99914,99915,99916,99917" };
+    ok(W.query(dS, { ...Q, state: "CA" }).total === 2 && W.query(dS, { ...Q, state: "california" }).total === 2, "state=CA ve state=California ayni sonuc");
+    ok(W.query(dS, { ...Q, country: "Canada", state: "ON" }).total === 2 && W.query(dS, { ...Q, country: "USA", state: "WA" }).total === 1, "ulke + kisaltma filtresi");
+  }
   const d9 = W.merge({ teams: [{ n: 1, nk: "A" }] }, null, null);
   ok(d9.byNumber.get(1).status === undefined && W.status(d9).activeTeams === null, "liste yoksa durum bilinmez");
   ok(W.statusOf([2019, 2025]) === "pasif" && W.statusOf([2027]) === "aktif", "statusOf"); }
