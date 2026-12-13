@@ -170,13 +170,17 @@ async function runUS(o) {
   const state = (await readJ(K_STATE, true)) || { states: {} }; state.states = state.states || {};
   // Ayni anda iki calisma ayni dosyayi ezmesin: baska bir calisma 70 sn icinde basladiysa atla
   if (state.lockAt && Date.now() - state.lockAt < 70000) return { ok: true, skipped: "başka bir çalışma sürüyor", processed: [], remaining: null };
-  state.lockAt = Date.now(); await S.putJson(K_STATE, state);
-  try { return await runUSInner(o, end, state); } finally { state.lockAt = 0; await S.putJson(K_STATE, state).catch(() => {}); }
+  state.lockAt = Date.now(); state.lastStart = { at: new Date().toISOString(), by: o.by || "admin" }; await S.putJson(K_STATE, state);
+  try { return await runUSInner(o, end, state); }
+  catch (e) { state.lastRun = { at: new Date().toISOString(), ok: 0, error: String((e && e.message) || e).slice(0, 200), results: [] }; console.error("okul isi hata:", state.lastRun.error); return { ok: false, error: state.lastRun.error, processed: [], remaining: null }; }
+  finally { state.lockAt = 0; await S.putJson(K_STATE, state).catch(() => {}); }
 }
 async function runUSInner(o, end, state) {
   const ovr = (await readJ(K_OVR, true)) || {};
-  const d = await W().data();
+  const t0 = Date.now();
+  const d = await Promise.race([W().data(), new Promise((_, rj) => setTimeout(() => rj(new Error("takım verisi 25 sn içinde yüklenemedi")), 25000))]);
   const v = await teamsData(true);
+  state.lastStart.loadMs = Date.now() - t0;
   const want = o.states && o.states.length ? o.states.map((s) => require("./_states").stateName("usa", s)).filter((s) => FIPS[s]) : Object.keys(FIPS);
   const todo = want.filter((s) => o.force || !(state.states[FIPS[s]] && Date.now() - Date.parse(state.states[FIPS[s]].at || 0) < WEEK && !state.states[FIPS[s]].error))
     .sort((a, b) => Date.parse((state.states[FIPS[a]] || {}).at || 0) - Date.parse((state.states[FIPS[b]] || {}).at || 0));
@@ -293,7 +297,7 @@ async function summary(q) {
     scope_note: "Göstergeler yalnızca aynı scope içinde karşılaştırılabilir (ABD: eyalet, Türkiye: ülke).",
     processed: fips ? st.states[fips] || null : undefined, lgs: st.lgs || null, attribution: [ATTR_US, ATTR_LGS] };
 }
-async function status() { const st = (await readJ(K_STATE, true)) || { states: {} }; return { statesDone: Object.values(st.states).filter((x) => !x.error).length, statesTotal: Object.keys(FIPS).length, lastRun: st.lastRun || null, running: !!(st.lockAt && Date.now() - st.lockAt < 70000), states: st.states, lgs: st.lgs || null }; }
+async function status() { const st = (await readJ(K_STATE, true)) || { states: {} }; return { statesDone: Object.values(st.states).filter((x) => !x.error).length, statesTotal: Object.keys(FIPS).length, lastStart: st.lastStart || null, lastRun: st.lastRun || null, running: !!(st.lockAt && Date.now() - st.lockAt < 70000), states: st.states, lgs: st.lgs || null }; }
 
 // ---------- yonetici ----------
 async function review(q) {
