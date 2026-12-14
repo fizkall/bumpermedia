@@ -66,8 +66,9 @@ Kod: `api/_hub.js` · Testler: `tests/hub.test.mjs` · Kurulum: `SETUP.md`
 
 <!-- HUB:START (scripts/hub-sync.mjs tarafindan uretilir; elle duzenleme) -->
 
-### Kayıtlı Wiki Hub komutları (0)
+### Kayıtlı Wiki Hub komutları (1)
 
-_Henüz komut yok._
+- `bumper_exec_bolge_osb_ve_sanayi_kayitlari` · `GET /api/v1/commands/bolge_osb_ve_sanayi_kayitlari` · parametreler: team:integer, country:string, state:string, city:string, osb_sayisi:integer, sanayi_sayisi:integer, osb_adlari:string, sanayi_adlari:string — dataset ← bolge-osb-ve-sanayi-kayitlari
+  Query the 'Bölge OSB ve Sanayi Kayıtları' dataset from Bumper Media Wiki (553 rows; columns: team, country, state, city, osb_sayisi, sanayi_sayisi, osb_adlari, sanayi_adlari, sorgu, kaynak). Filters match case-insensitively; q searches all columns.
 
 <!-- HUB:END -->

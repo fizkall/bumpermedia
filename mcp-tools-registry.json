@@ -1,15 +1,162 @@
 {
   "$comment": "scripts/hub-sync.mjs tarafindan uretilir. Canli kaynak: https://bumpermedia.online/api/v1/commands (R2: hub/registry.json). Elle duzenleme; komut eklemek icin POST /api/v1/commands/register.",
   "source": "https://bumpermedia.online/api/v1/commands",
-  "version": 0,
-  "updatedAt": null,
-  "count": 0,
+  "version": 15,
+  "updatedAt": "2026-12-13T14:29:52.282Z",
+  "count": 1,
   "base_tools": [
     "bumper_read_wiki",
     "bumper_query_data",
     "bumper_ingest_and_compile",
     "bumper_register_command"
   ],
-  "commands": [],
-  "mcp_tools": []
+  "commands": [
+    {
+      "name": "bolge_osb_ve_sanayi_kayitlari",
+      "kind": "dataset",
+      "title": "Bölge OSB ve Sanayi Kayıtları",
+      "description": "Query the 'Bölge OSB ve Sanayi Kayıtları' dataset from Bumper Media Wiki (553 rows; columns: team, country, state, city, osb_sayisi, sanayi_sayisi, osb_adlari, sanayi_adlari, sorgu, kaynak). Filters match case-insensitively; q searches all columns.",
+      "params": [
+        {
+          "name": "team",
+          "type": "integer",
+          "required": false,
+          "description": "Filter by team",
+          "column": "team"
+        },
+        {
+          "name": "country",
+          "type": "string",
+          "required": false,
+          "description": "Filter by country",
+          "column": "country"
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "required": false,
+          "description": "Filter by state",
+          "column": "state"
+        },
+        {
+          "name": "city",
+          "type": "string",
+          "required": false,
+          "description": "Filter by city",
+          "column": "city"
+        },
+        {
+          "name": "osb_sayisi",
+          "type": "integer",
+          "required": false,
+          "description": "Filter by osb_sayisi",
+          "column": "osb_sayisi"
+        },
+        {
+          "name": "sanayi_sayisi",
+          "type": "integer",
+          "required": false,
+          "description": "Filter by sanayi_sayisi",
+          "column": "sanayi_sayisi"
+        },
+        {
+          "name": "osb_adlari",
+          "type": "string",
+          "required": false,
+          "description": "Filter by osb_adlari",
+          "column": "osb_adlari"
+        },
+        {
+          "name": "sanayi_adlari",
+          "type": "string",
+          "required": false,
+          "description": "Filter by sanayi_adlari",
+          "column": "sanayi_adlari"
+        }
+      ],
+      "source": "bolge-osb-ve-sanayi-kayitlari",
+      "page": "bolge-osb-ve-sanayi-kayitlari",
+      "api": "/api/v1/commands/bolge_osb_ve_sanayi_kayitlari",
+      "mcp_tool": "bumper_exec_bolge_osb_ve_sanayi_kayitlari",
+      "createdAt": "2026-12-13T14:21:43.375Z",
+      "updatedAt": "2026-12-13T14:29:52.282Z"
+    }
+  ],
+  "mcp_tools": [
+    {
+      "name": "bumper_exec_bolge_osb_ve_sanayi_kayitlari",
+      "title": "Bölge OSB ve Sanayi Kayıtları",
+      "description": "Query the 'Bölge OSB ve Sanayi Kayıtları' dataset from Bumper Media Wiki (553 rows; columns: team, country, state, city, osb_sayisi, sanayi_sayisi, osb_adlari, sanayi_adlari, sorgu, kaynak). Filters match case-insensitively; q searches all columns. (Dynamic Bumper Media Wiki Hub command; REST: GET /api/v1/commands/bolge_osb_ve_sanayi_kayitlari)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "type": "integer",
+            "description": "Filter by team"
+          },
+          "country": {
+            "type": "string",
+            "description": "Filter by country"
+          },
+          "state": {
+            "type": "string",
+            "description": "Filter by state"
+          },
+          "city": {
+            "type": "string",
+            "description": "Filter by city"
+          },
+          "osb_sayisi": {
+            "type": "integer",
+            "description": "Filter by osb_sayisi"
+          },
+          "sanayi_sayisi": {
+            "type": "integer",
+            "description": "Filter by sanayi_sayisi"
+          },
+          "osb_adlari": {
+            "type": "string",
+            "description": "Filter by osb_adlari"
+          },
+          "sanayi_adlari": {
+            "type": "string",
+            "description": "Filter by sanayi_adlari"
+          },
+          "q": {
+            "type": "string",
+            "description": "Free-text search across all columns"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort by a column or a score name (score values are added to each row)"
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "desc",
+              "asc"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "Bölge OSB ve Sanayi Kayıtları",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
 }
