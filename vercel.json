@@ -251,6 +251,10 @@
   ],
   "rewrites": [
     {
+      "source": "/okul-aile",
+      "destination": "/okul-aile.html"
+    },
+    {
       "source": "/analiz",
       "destination": "/analiz.html"
     },

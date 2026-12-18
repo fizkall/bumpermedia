@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Okul verisi – Bumper Media</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Türkiye'deki FRC takımlarının okulları için açık veri: okul sitesi, kurum kodu ve okul aile birliğinin yayımladığı gelir-gider tabloları.">
+<style>
+:root{--bg:#0e1116;--card:#161b22;--card2:#1c222b;--line:#2a313c;--tx:#e6edf3;--mut:#8b949e;--acc:#f2b705;--ok:#3fb950;--bad:#f85149;--blue:#58a6ff}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f6f9;--card:#fff;--card2:#eef2f6;--line:#d9e1ec;--tx:#18202c;--mut:#5a6778;--acc:#b98a00;--ok:#1a7f37;--bad:#c0392b;--blue:#0f5fbf}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px}
+header h1{font-size:17px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{background:none;border:0;color:var(--tx);font-size:20px;padding:4px 8px;border-radius:8px}
+main{padding:12px 12px 90px;max-width:760px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{min-width:0}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font:inherit}
+textarea{min-height:70px}
+label{display:block;font-size:12.5px;color:var(--mut);margin:8px 0 3px}
+.btn{padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#111}.btn.sm{padding:5px 9px;font-size:13px}
+.btn:disabled{opacity:.5}
+.mu{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.tn{color:var(--acc);font-weight:700}
+.bd{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin:2px 4px 0 0}
+.bd.ok{border-color:var(--ok);color:var(--ok)}.bd.acc{border-color:var(--acc);color:var(--acc)}
+.team{display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer}
+.team:active{background:var(--card2)}
+.link{display:block;padding:8px 0;border-top:1px solid var(--line);word-break:break-all;font-size:13.5px}
+.link b{display:block;word-break:normal}
+a{color:var(--blue)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.hit{background:var(--card2);border-radius:8px;padding:8px;margin:6px 0;font-size:13px;white-space:pre-wrap;max-height:180px;overflow:auto}
+.log{font-size:12.5px;color:var(--mut);max-height:130px;overflow:auto;white-space:pre-wrap}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:16px 4px 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}
+.warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--card2);border-radius:6px;font-size:13px}
+</style>
+</head>
+<body>
+<header><button class="ib" id="back" hidden>←</button><h1 id="title">Okul verisi</h1><span class="mu" id="netState"></span></header>
+<main id="app"></main>
+<script>
+"use strict";
+/* Bumper Okul Verisi: Turkiye'deki FRC takimlarinin okul sitelerini bulur, okul aile birliginin
+   yayimladigi gelir-gider tablolarini tarar, kullanici onaylayinca Wiki Hub'a veri kumesi olarak yollar.
+   Yalnizca kurumsal toplamlar toplanir; kisi adi, TC no, telefon gibi kisisel veri toplanmaz. */
+const SLUG = "okul-aile-birligi-gelir-gider", CMD = SLUG.replace(/-/g, "_");
+const NATIVE = !!(window.BMNative && window.BMNative.fetch);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fold = (s) => String(s || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const toast = (m) => { try { if (window.BMNative && window.BMNative.done) window.BMNative.done(m); } catch (e) {} };
+
+/* ---- Ag: uygulamada yerel kopru (CORS yok), tarayicida yalnizca bumpermedia.online ---- */
+const pend = new Map(); let seq = 0;
+window.__bmNative = (id, status, text, url) => { const p = pend.get(id); if (p) { pend.delete(id); p({ status, text, url }); } };
+function http(url, o = {}) {
+  if (url.startsWith("/") || !NATIVE) {
+    if (!url.startsWith("/") && !NATIVE) return Promise.reject(new Error("Dış sitelere yalnızca uygulamadan bağlanılabilir"));
+    return fetch(url, { method: o.method || "GET", headers: o.headers, body: o.body }).then(async (r) => ({ status: r.status, text: await r.text(), url: r.url }));
+  }
+  return new Promise((res, rej) => {
+    const id = "r" + (++seq); const t = setTimeout(() => { pend.delete(id); rej(new Error("zaman aşımı")); }, 45000);
+    pend.set(id, (x) => { clearTimeout(t); x.status ? res(x) : rej(new Error(x.text || "bağlantı hatası")); });
+    if (o.b64) window.BMNative.fetchB64(id, url); else window.BMNative.fetch(id, url, o.method || "GET", JSON.stringify(o.headers || {}), o.body || "");
+  });
+}
+
+/* ---- Durum ---- */
+const S = { teams: [], hub: [], q: "", local: ls.get("oabRows", {}) };
+function key() { return ls.get("bmKey", ""); }
+function log(m) { const l = $("log"); if (l) { l.textContent += m + "\n"; l.scrollTop = 1e9; } }
+
+async function loadTeams() {
+  const c = ls.get("trTeams", null);
+  if (c && Date.now() - c.t < 864e5) S.teams = c.v;
+  else {
+    const r = await http("/api/world/teams?country=Turkey&limit=1000&fields=number,name,school,city,state");
+    const j = JSON.parse(r.text); S.teams = (j.teams || []).map((t) => ({ n: t.number, name: t.name, school: t.school || "", city: t.city || "", state: t.state || "" }));
+    S.teams.sort((a, b) => a.n - b.n); ls.set("trTeams", { t: Date.now(), v: S.teams });
+  }
+  try { const r = await http("/api/v1/commands/" + CMD + "?limit=1000"); if (r.status === 200) S.hub = JSON.parse(r.text).rows || []; } catch (e) {}
+}
+const hubRows = (n) => S.hub.filter((r) => Number(r.team) === Number(n));
+const localRows = (n) => S.local[n] || [];
+
+/* ---- Liste ---- */
+function viewList() {
+  $("title").textContent = "Okul verisi"; $("back").hidden = true; location.hash = "";
+  const sent = new Set(S.hub.map((r) => Number(r.team))), done = S.teams.filter((t) => sent.has(t.n)).length;
+  const pending = Object.keys(S.local).filter((k) => S.local[k].length).length;
+  $("app").innerHTML = `
+  <div class="card"><b>Türk FRC takımlarının okulları</b>
+    <div class="mu">Okul sitesini bulur, okul aile birliğinin yayımladığı gelir-gider tablolarını tarar. Bulunan toplamları sen onaylarsın, sonra Wiki Hub'a gider. Yalnızca kurumsal toplamlar alınır; kişi adı, telefon, TC no yazma.</div>
+    <div class="row" style="margin-top:8px"><span class="bd ok">${done} takım Wiki'de</span><span class="bd acc">${pending} takım gönderilmeyi bekliyor</span><span class="bd">${S.teams.length} takım</span></div>
+    ${NATIVE ? "" : '<div class="warn" style="margin-top:8px">Tarayıcıda okul sitelerine bağlanılamaz (CORS). Taramak için Bumper Okul Verisi uygulamasını kullan; burada yalnızca elle giriş ve gönderme çalışır.</div>'}
+  </div>
+  <div class="row"><input id="q" placeholder="Takım no, ad, okul ya da şehir" value="${esc(S.q)}" style="flex:1"><select id="flt" style="flex:0 0 130px"><option value="all">Tümü</option><option value="miss">Verisi yok</option></select></div>
+  <div class="row" style="margin:8px 0"><button class="btn pri" id="send" ${pending ? "" : "disabled"}>Wiki'ye gönder (${pending})</button><button class="btn" id="md">Markdown paylaş</button><button class="btn" id="set">Anahtar</button></div>
+  <div id="list"></div>`;
+  $("flt").value = ls.get("flt", "all") === "miss" ? "miss" : "all";
+  const draw = () => {
+    const q = fold($("q").value), f = $("flt").value; S.q = $("q").value; ls.set("flt", f);
+    const L = S.teams.filter((t) => (f !== "miss" || (!sent.has(t.n) && !localRows(t.n).length)) && (!q || fold([t.n, t.name, t.school, t.city, t.state].join(" ")).includes(q)));
+    $("list").innerHTML = L.slice(0, 300).map((t) => {
+      const h = hubRows(t.n).length, l = localRows(t.n).length;
+      return `<div class="card team" data-n="${t.n}"><div style="min-width:0"><span class="tn">#${t.n}</span> ${esc(t.name)}<div class="mu">${esc(t.school || "okul bilgisi yok")} · ${esc(t.city || t.state)}</div></div><div>${h ? '<span class="bd ok">Wiki ' + h + "</span>" : ""}${l ? '<span class="bd acc">yeni ' + l + "</span>" : ""}</div></div>`;
+    }).join("") || '<div class="mu">Sonuç yok.</div>';
+    document.querySelectorAll(".team").forEach((d) => d.onclick = () => { location.hash = "#t" + d.dataset.n; });
+  };
+  $("q").oninput = draw; $("flt").onchange = draw; draw();
+  $("send").onclick = send; $("md").onclick = shareMd; $("set").onclick = viewKey;
+}
+
+/* ---- Anahtar ---- */
+function viewKey() {
+  $("title").textContent = "Anahtar"; $("back").hidden = false;
+  $("app").innerHTML = `<div class="card"><b>Yönetici API anahtarı</b><div class="mu">Wiki Hub'a yazmak için Bumper Media yönetici hesabının <b>bm_</b> anahtarı gerekir. Yalnızca bu cihazda saklanır, kimseye gönderilmez; sohbet ya da mesajla paylaşma.</div>
+  <input type="password" id="k" placeholder="bm_..." autocomplete="off" style="margin-top:8px"><div class="row" style="margin-top:8px"><button class="btn pri" id="ks">Kaydet</button><button class="btn" id="kd">Sil</button></div><div class="mu" id="kst">${key() ? "Anahtar kayıtlı." : "Anahtar yok."}</div></div>`;
+  $("ks").onclick = () => { const v = $("k").value.trim(); if (!/^bm_/.test(v)) { $("kst").textContent = "bm_ ile başlamalı."; return; } ls.set("bmKey", v); $("k").value = ""; $("kst").textContent = "Kaydedildi."; };
+  $("kd").onclick = () => { ls.set("bmKey", ""); $("kst").textContent = "Silindi."; };
+}
+
+/* ---- Takim ---- */
+const KW = /aile\s*birli|\boab\b|gelir|gider|bilan[cç]o|mali\s*tablo|harcama|faaliyet\s*rapor|hesap\s*d[oö]k|okul-aile|aile-birligi/i;
+function teamOf(n) { return S.teams.find((t) => t.n === Number(n)) || { n: Number(n), name: "", school: "", city: "", state: "" }; }
+function viewTeam(n) {
+  const t = teamOf(n), st = ls.get("site_" + n, ""), rows = localRows(n), hr = hubRows(n);
+  $("title").textContent = "#" + n + " " + (t.name || ""); $("back").hidden = false;
+  $("app").innerHTML = `
+  <div class="card"><b>${esc(t.school || "Okul adı bilinmiyor")}</b><div class="mu">${esc([t.city, t.state].filter(Boolean).join(" · "))} · <a href="/takim/${n}">takım sayfası</a></div>
+    <label for="school">Okul adı (aramada kullanılır)</label><input id="school" value="${esc(ls.get("school_" + n, t.school))}">
+    <label for="site">Okul sitesi</label><div class="row"><input id="site" value="${esc(st)}" placeholder="https://....meb.k12.tr" style="flex:1"><button class="btn" id="find" style="flex:0 0 auto">Bul</button></div>
+    <div id="sites"></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="scan">Aile birliği belgelerini tara</button><button class="btn" id="web">Tarayıcıda ara</button></div>
+    <div class="log" id="log"></div>
+  </div>
+  <h2>Bulunan belgeler</h2><div id="docs" class="card mu">Henüz tarama yapılmadı.</div>
+  <h2>Gelir-gider kaydı</h2>
+  <div class="card">
+    <div class="g2">
+      <div><label for="donem">Dönem</label><input id="donem" placeholder="2024-2025 ya da 2025"></div>
+      <div><label for="kurum">Kurum kodu</label><input id="kurum" inputmode="numeric" value="${esc(ls.get("kurum_" + n, ""))}"></div>
+      <div><label for="gelir">Toplam gelir (TL)</label><input id="gelir" inputmode="decimal"></div>
+      <div><label for="gider">Toplam gider (TL)</label><input id="gider" inputmode="decimal"></div>
+      <div><label for="devir">Önceki dönemden devir (TL)</label><input id="devir" inputmode="decimal"></div>
+      <div><label for="ogr">Öğrenci sayısı</label><input id="ogr" inputmode="numeric" value="${esc(ls.get("ogr_" + n, ""))}"></div>
+    </div>
+    <label for="kaynak">Kaynak belge adresi</label><input id="kaynak" placeholder="https://...">
+    <label for="not">Not (kişi adı yazma)</label><input id="not" placeholder="örn. kantin kira geliri dahil">
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="save">Kaydı ekle</button><span class="mu" id="saveSt"></span></div>
+  </div>
+  <div class="card" id="recs"><b>Bu takımın kayıtları</b>${tbl(rows, true)}${hr.length ? '<div class="mu" style="margin-top:8px">Wiki Hub\'da:</div>' + tbl(hr, false) : ""}</div>`;
+  const keepSchool = () => ls.set("school_" + n, $("school").value.trim());
+  $("school").onchange = keepSchool;
+  $("site").onchange = () => ls.set("site_" + n, normSite($("site").value));
+  $("find").onclick = () => { keepSchool(); findSite(n); };
+  $("scan").onclick = () => { keepSchool(); scan(n); };
+  $("web").onclick = () => { location.href = "https://www.google.com/search?q=" + encodeURIComponent('"' + $("school").value + '" okul aile birliği gelir gider'); };
+  $("save").onclick = () => saveRow(n);
+  drawRecs(n);
+}
+function drawRecs(n) {
+  const hr = hubRows(n);
+  $("recs").innerHTML = "<b>Bu takımın kayıtları</b>" + tbl(localRows(n), true) + (hr.length ? '<div class="mu" style="margin-top:8px">Wiki Hub\'da:</div>' + tbl(hr, false) : "");
+  $("recs").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { S.local[n].splice(Number(b.dataset.del), 1); ls.set("oabRows", S.local); drawRecs(n); });
+}
+function tbl(rows, del) {
+  if (!rows.length) return '<div class="mu">Kayıt yok.</div>';
+  return "<table><tr><th>Dönem</th><th>Gelir</th><th>Gider</th><th></th></tr>" + rows.map((r, i) => `<tr><td>${esc(r.donem)}</td><td>${tl(r.gelir)}</td><td>${tl(r.gider)}</td><td>${r.kaynak ? '<a href="' + esc(r.kaynak) + '">belge</a>' : ""} ${del ? '<button class="btn sm" data-del="' + i + '">Sil</button>' : ""}</td></tr>`).join("") + "</table>";
+}
+const tl = (v) => v == null || v === "" ? "—" : Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+function normSite(u) { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//.test(u)) u = "https://" + u; try { const x = new URL(u); return x.protocol + "//" + x.host; } catch (e) { return ""; } }
+function money(s) {
+  s = String(s || "").replace(/[₺\s]|TL/gi, ""); if (!s) return null;
+  if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ""); else s = s.replace(/,/g, "");
+  const v = Number(s); return isFinite(v) && v >= 0 && v < 1e10 ? Math.round(v * 100) / 100 : null;
+}
+
+/* ---- Arama: DuckDuckGo HTML sonuclari (cihazdan, kullanici dokununca bir istek) ---- */
+async function ddg(q) {
+  const r = await http("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q), { headers: { "Accept-Language": "tr-TR,tr;q=0.9" } });
+  const d = new DOMParser().parseFromString(r.text, "text/html"), out = [];
+  d.querySelectorAll("a.result__a").forEach((a) => {
+    let h = a.getAttribute("href") || ""; const m = /[?&]uddg=([^&]+)/.exec(h); if (m) h = decodeURIComponent(m[1]);
+    if (/^https?:\/\//.test(h)) out.push({ url: h, title: a.textContent.trim() });
+  });
+  return out;
+}
+async function findSite(n) {
+  const t = teamOf(n), school = $("school").value || t.school; $("sites").innerHTML = '<div class="mu">Aranıyor…</div>';
+  try {
+    const R = await ddg(school + " " + (t.city || "") + " site:meb.k12.tr");
+    const hosts = []; R.forEach((x) => { const h = normSite(x.url); if (h && !hosts.some((y) => y.h === h)) hosts.push({ h, title: x.title }); });
+    if (!hosts.length) { $("sites").innerHTML = '<div class="mu">meb.k12.tr sitesi bulunamadı. Okulun adını düzelt ya da siteyi elle yaz (özel okulların sitesi farklı olabilir).</div>'; return; }
+    $("sites").innerHTML = hosts.slice(0, 6).map((x) => `<div class="link"><b>${esc(x.title)}</b>${esc(x.h)} <button class="btn sm" data-h="${esc(x.h)}">Bu</button></div>`).join("");
+    document.querySelectorAll("[data-h]").forEach((b) => b.onclick = () => { $("site").value = b.dataset.h; ls.set("site_" + n, b.dataset.h); $("sites").innerHTML = ""; });
+  } catch (e) { $("sites").innerHTML = '<div class="bad">' + esc(e.message) + "</div>"; }
+}
+
+/* ---- Tarama ---- */
+async function scan(n) {
+  const site = normSite($("site").value); if (!site) { log("Önce okul sitesini bul ya da yaz."); return; }
+  ls.set("site_" + n, site); $("log").textContent = ""; $("docs").innerHTML = '<div class="mu">Taranıyor…</div>';
+  const found = new Map();
+  const add = (url, title, from) => { try { const u = new URL(url, site).href.split("#")[0]; if (!found.has(u)) found.set(u, { url: u, title: (title || "").replace(/\s+/g, " ").trim().slice(0, 140), from }); } catch (e) {} };
+  // 1) ana sayfa ve aile birligi menusu
+  const pages = [site + "/"]; const seen = new Set();
+  for (let i = 0; i < pages.length && i < 6; i++) {
+    const p = pages[i]; if (seen.has(p)) continue; seen.add(p);
+    try {
+      log("Sayfa: " + p); const r = await http(p); const d = new DOMParser().parseFromString(r.text, "text/html");
+      if (i === 0) meta(n, r.text, d);
+      d.querySelectorAll("a[href]").forEach((a) => {
+        const h = a.getAttribute("href"), tx = a.textContent || "";
+        if (!h || /^(mailto|tel|javascript):/i.test(h)) return;
+        if (KW.test(tx) || KW.test(h)) {
+          const abs = new URL(h, p).href;
+          if (/\.(pdf|docx?|xlsx?|jpe?g|png)(\?|$)/i.test(abs)) add(abs, tx, "site");
+          else if (new URL(abs).host === new URL(site).host && pages.length < 8) { pages.push(abs.split("#")[0]); add(abs, tx, "site"); }
+        }
+      });
+    } catch (e) { log("  açılamadı: " + e.message); }
+  }
+  // 2) arama motoru: site icinde aile birligi gelir gider
+  try { log("Arama: aile birliği gelir gider"); (await ddg("site:" + new URL(site).host + " aile birliği gelir gider")).forEach((x) => add(x.url, x.title, "arama")); } catch (e) { log("  arama yapılamadı: " + e.message); }
+  const L = [...found.values()].filter((x) => KW.test(x.title + " " + x.url) || /\.pdf/i.test(x.url));
+  if (!L.length) { $("docs").innerHTML = '<div class="mu">Belge bulunamadı. "Tarayıcıda ara" ile bakıp kaynak adresini aşağıya elle yazabilirsin.</div>'; return; }
+  $("docs").innerHTML = L.slice(0, 25).map((x, i) => `<div class="link"><b>${esc(x.title || "(başlıksız)")}</b>${esc(x.url)}<div class="row" style="margin-top:4px"><button class="btn sm" data-read="${i}">Oku ve doldur</button><a class="btn sm" href="${esc(x.url)}">Aç</a><span class="bd">${x.from}</span></div><div id="hit${i}"></div></div>`).join("");
+  document.querySelectorAll("[data-read]").forEach((b) => b.onclick = () => readDoc(L[Number(b.dataset.read)], "hit" + b.dataset.read));
+  log(L.length + " olası belge.");
+}
+function meta(n, html, d) {
+  const k = /meb_iys_dosyalar\/\d{2}\/\d{2}\/(\d{6})\//.exec(html) || /kurum\s*kodu\s*:?\s*(\d{6})/i.exec(d.body ? d.body.textContent : "");
+  if (k && !$("kurum").value) { $("kurum").value = k[1]; ls.set("kurum_" + n, k[1]); log("Kurum kodu: " + k[1]); }
+  const o = /(?:öğrenci|ogrenci)\s*sayısı\s*:?\s*(\d{1,3}(?:[.\s]\d{3})*|\d+)/i.exec(d.body ? d.body.textContent : "");
+  if (o && !$("ogr").value) { const v = o[1].replace(/\D/g, ""); $("ogr").value = v; ls.set("ogr_" + n, v); log("Öğrenci sayısı: " + v); }
+}
+let pdfLib = null;
+function loadPdf() {
+  if (pdfLib) return pdfLib;
+  pdfLib = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; res(window.pdfjsLib); }; s.onerror = () => { pdfLib = null; rej(new Error("PDF okuyucu yüklenemedi")); }; document.head.appendChild(s); });
+  return pdfLib;
+}
+async function docText(url) {
+  if (/\.pdf(\?|$)/i.test(url)) {
+    if (!NATIVE || !window.BMNative.fetchB64) throw new Error("PDF yalnızca uygulamada okunur");
+    const r = await http(url, { b64: true }); if (r.status >= 400) throw new Error("HTTP " + r.status);
+    const bin = atob(r.text), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const lib = await loadPdf(), pdf = await lib.getDocument({ data: u8 }).promise; let out = "";
+    for (let p = 1; p <= Math.min(pdf.numPages, 8); p++) { const pg = await pdf.getPage(p), c = await pg.getTextContent(); let y = null; c.items.forEach((it) => { const yy = Math.round(it.transform[5]); out += (y !== null && Math.abs(yy - y) > 3 ? "\n" : " ") + it.str; y = yy; }); out += "\n"; }
+    if (out.replace(/\s/g, "").length < 40) throw new Error("PDF taranmış resim; metin yok. Aç'a basıp tabloyu okuyup elle yaz.");
+    return out;
+  }
+  if (/\.(jpe?g|png)(\?|$)/i.test(url)) throw new Error("Belge resim; Aç'a basıp tabloyu okuyup elle yaz.");
+  if (/\.(docx?|xlsx?)(\?|$)/i.test(url)) throw new Error("Office dosyası; Aç'a basıp elle yaz.");
+  const r = await http(url), d = new DOMParser().parseFromString(r.text, "text/html");
+  d.querySelectorAll("script,style,nav,header,footer").forEach((x) => x.remove());
+  d.querySelectorAll("tr").forEach((tr) => tr.insertAdjacentText("beforeend", "\n")); d.querySelectorAll("td,th").forEach((x) => x.insertAdjacentText("beforeend", " \t "));
+  d.querySelectorAll("p,div,li,br,h1,h2,h3,h4").forEach((x) => x.insertAdjacentText("beforeend", "\n"));
+  const inner = [...d.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).filter((h) => /\.pdf(\?|$)/i.test(h || ""));
+  return { text: (d.body ? d.body.textContent : "").replace(/[ \t]+/g, " "), pdfs: inner.map((h) => new URL(h, url).href) };
+}
+const AMT = /(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}|\d{4,9}(?:,\d{1,2})?)\s*(?:TL|₺)?/;
+function guess(text) {
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean), g = {};
+  const pick = (re) => { for (const l of lines) { if (!re.test(fold(l))) continue; const all = [...l.matchAll(new RegExp(AMT.source, "g"))].map((m) => money(m[1])).filter((v) => v != null && v >= 1); if (all.length) return { v: all[all.length - 1], l }; } return null; };
+  g.gelir = pick(/(toplam\s*gelir|gelir(ler)?\s*toplami|genel\s*toplam.*gelir|gelirler\s*\(?toplam)/);
+  g.gider = pick(/(toplam\s*gider|gider(ler)?\s*toplami|harcama(lar)?\s*toplami|genel\s*toplam.*gider|giderler\s*\(?toplam)/);
+  g.devir = pick(/(onceki\s*(yil|donem).*devir|devreden|gecen\s*yildan\s*devir|devir)/);
+  const y = /(20\d{2})\s*[-–/]\s*(20\d{2})/.exec(text) || /(20\d{2})\s*(?:yılı|mali yılı|yili)/i.exec(text);
+  g.donem = y ? (y[2] ? y[1] + "-" + y[2] : y[1]) : "";
+  return { g, lines };
+}
+async function readDoc(x, box) {
+  const el = $(box); el.innerHTML = '<div class="mu">Okunuyor…</div>';
+  try {
+    let t = await docText(x.url), extra = "";
+    if (typeof t === "object") { if (t.pdfs.length) extra = '<div class="mu">Sayfada PDF var:</div>' + t.pdfs.slice(0, 5).map((u) => `<div><a href="${esc(u)}">${esc(u.split("/").pop())}</a> <button class="btn sm" data-sub="${esc(u)}">Oku</button></div>`).join(""); t = t.text; }
+    const { g, lines } = guess(t), rel = lines.filter((l) => /gelir|gider|toplam|devir|bakiye/i.test(l) && AMT.test(l)).slice(0, 14);
+    el.innerHTML = `<div class="hit">${esc(rel.join("\n") || "Tutar satırı bulunamadı.")}</div>
+      <div class="mu">Tahmin: dönem ${esc(g.donem || "?")} · gelir ${g.gelir ? tl(g.gelir.v) : "?"} · gider ${g.gider ? tl(g.gider.v) : "?"}${g.devir ? " · devir " + tl(g.devir.v) : ""}</div>
+      <button class="btn sm" data-fill>Forma aktar</button>${extra}`;
+    el.querySelector("[data-fill]").onclick = () => {
+      if (g.donem) $("donem").value = g.donem; if (g.gelir) $("gelir").value = g.gelir.v; if (g.gider) $("gider").value = g.gider.v; if (g.devir) $("devir").value = g.devir.v;
+      $("kaynak").value = x.url; $("donem").scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    el.querySelectorAll("[data-sub]").forEach((b) => b.onclick = () => readDoc({ url: b.dataset.sub }, box));
+  } catch (e) { el.innerHTML = '<div class="bad">' + esc(e.message) + "</div>"; }
+}
+
+/* ---- Kayit ve gonderme ---- */
+function saveRow(n) {
+  const t = teamOf(n), gelir = money($("gelir").value), gider = money($("gider").value), devir = money($("devir").value);
+  const not = $("not").value.trim();
+  if (!$("donem").value.trim() || (gelir == null && gider == null)) { $("saveSt").textContent = "Dönem ve en az gelir ya da gider gerekli."; return; }
+  if (/\b\d{11}\b|(\+?90|0)\s*5\d{2}/.test(not)) { $("saveSt").textContent = "Notta kişisel veri (TC no, telefon) olmamalı."; return; }
+  const row = { team: n, takim_adi: t.name, okul: $("school").value.trim() || t.school, il: t.state || t.city, sehir: t.city, donem: $("donem").value.trim(),
+    gelir, gider, fark: gelir != null && gider != null ? Math.round((gelir - gider) * 100) / 100 : null, devir,
+    kurum_kodu: $("kurum").value.trim() || null, ogrenci_sayisi: Number($("ogr").value) || null, okul_sitesi: normSite($("site").value) || null,
+    kaynak: $("kaynak").value.trim() || null, not: not || null, eklenme: new Date().toISOString().slice(0, 10) };
+  ls.set("kurum_" + n, row.kurum_kodu || ""); ls.set("ogr_" + n, row.ogrenci_sayisi || "");
+  (S.local[n] = S.local[n] || []).push(row); ls.set("oabRows", S.local);
+  ["donem", "gelir", "gider", "devir", "kaynak", "not"].forEach((i) => { $(i).value = ""; });
+  $("saveSt").textContent = "Eklendi. Göndermek için listeye dön."; drawRecs(n);
+}
+function merged() {
+  const all = S.hub.map((r) => Object.assign({}, r));
+  Object.keys(S.local).forEach((n) => S.local[n].forEach((r) => {
+    const i = all.findIndex((x) => Number(x.team) === Number(r.team) && String(x.donem) === String(r.donem)); if (i >= 0) all[i] = r; else all.push(r);
+  }));
+  const COLS = ["team", "takim_adi", "okul", "il", "sehir", "donem", "gelir", "gider", "fark", "devir", "kurum_kodu", "ogrenci_sayisi", "okul_sitesi", "kaynak", "not", "eklenme"];
+  return all.map((r) => { const o = {}; COLS.forEach((c) => { o[c] = r[c] == null ? null : r[c]; }); return o; }).sort((a, b) => a.team - b.team || String(b.donem).localeCompare(String(a.donem)));
+}
+const META = { title: "Okul aile birliği gelir-gider (Türk FRC okulları)", slug: SLUG,
+  summary: "Türkiye'deki FRC takımlarının okullarında okul aile birliğinin yayımladığı gelir-gider toplamları. Okulun aile birliğine aittir, takımın bütçesi değildir. Kaynak sütunundaki belgeden alınmıştır.",
+  tags: ["okul", "aile birliği", "gelir", "gider", "Türkiye"], source: "Okul siteleri (meb.k12.tr) · Bumper Okul Verisi uygulaması", attach_note: "Okulun aile birliği bütçesi; takımın kendi bütçesi değildir." };
+async function send() {
+  if (!key()) { viewKey(); return; }
+  const rows = merged(); if (!rows.length) return; $("send").disabled = true; $("send").textContent = "Gönderiliyor…";
+  try {
+    const r = await http("/api/v1/ingest", { method: "POST", headers: { "Content-Type": "application/json", "X-BM-Auth-Key": key() }, body: JSON.stringify(Object.assign({}, META, { data: rows })) });
+    const j = JSON.parse(r.text || "{}"); if (r.status >= 400) throw new Error(j.error || "HTTP " + r.status);
+    S.local = {}; ls.set("oabRows", S.local); S.hub = rows; toast(rows.length + " kayıt Wiki Hub'da"); viewList();
+  } catch (e) { $("send").disabled = false; $("send").textContent = "Wiki'ye gönder"; alert("Gönderilemedi: " + e.message); }
+}
+function shareMd() {
+  const rows = merged(), cols = rows.length ? Object.keys(rows[0]) : [];
+  const md = "---\ntitle: " + META.title + "\nslug: " + SLUG + "\nattach_note: " + META.attach_note + "\n---\n\n# " + META.title + "\n\n" + META.summary + "\n\n| " + cols.join(" | ") + " |\n|" + cols.map(() => "---").join("|") + "|\n" + rows.map((r) => "| " + cols.map((c) => String(r[c] == null ? "" : r[c]).replace(/\|/g, "/")).join(" | ") + " |").join("\n") + "\n";
+  if (window.BMNative && window.BMNative.share) window.BMNative.share(SLUG + ".md", md);
+  else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" })); a.download = SLUG + ".md"; a.click(); }
+}
+
+/* ---- Yonlendirme ---- */
+function route() { const m = /^#t(\d{1,5})$/.exec(location.hash); if (m) viewTeam(m[1]); else viewList(); window.scrollTo(0, 0); }
+$("back").onclick = () => { if (location.hash) location.hash = ""; else route(); };
+window.addEventListener("hashchange", route);
+$("netState").textContent = NATIVE ? "uygulama" : "tarayıcı";
+$("app").innerHTML = '<div class="mu">Takımlar yükleniyor…</div>';
+loadTeams().then(route).catch((e) => { $("app").innerHTML = '<div class="card bad">Takım listesi alınamadı: ' + esc(e.message) + "</div>"; });
+</script>
+</body>
+</html>
