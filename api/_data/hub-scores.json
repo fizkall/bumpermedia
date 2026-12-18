@@ -1,6 +1,26 @@
 {
-  "_note": "Varsayilan puan ayarlari. Veri kumesinde kayitli puan yoksa okuma aninda uygulanir. POST /api/v1/score ile kaydedilen puan ya da {remove:true} bunun yerine gecer.",
-  "bolge-osb-ve-sanayi-kayitlari": [
-    { "label": "Sanayi puanı", "formula": "osb_sayisi*2 + sanayi_sayisi", "scale": "minmax", "description": "Bölgedeki OSB kayıtları iki, sanayi sitesi kayıtları bir kat ağırlıklı. En yüksek bölge 100, kaydı olmayan bölge 0. OSM kayıtlarına dayanır; bölgeyi anlatır, takımı değil." }
-  ]
+  "_note": "Veri kumesi basina okuma aninda uygulanan ayarlar (depoya yazilmaz). derive: temizlenmis/turetilmis sutunlar (desenler kucuk harf ve aksansiz metne uygulanir), labels: gorunen adlar, place_fallback: listede olmayan takima ayni sehir/il satiri (yalnizca bolge verisi icin), fields: takim sayfasinda gosterilen alanlar ve sirasi, hide: gizlenen sutunlar, scores: varsayilan puanlar (POST /api/v1/score ile kaydedilen puan ya da {remove:true} bunun yerine gecer).",
+  "bolge-osb-ve-sanayi-kayitlari": {
+    "place_fallback": true,
+    "derive": [
+      { "as": "osb_listesi", "from": "osb_adlari", "include": "organize sanayi|osb\\b|o\\. ?s\\. ?b|serbest bolge|endustri bolgesi", "exclude": "cami|cad\\b|cad\\.|caddesi|cd\\.|sokak|yolu|yollari|yan yol|bulvar|blv|kavsa|durak|metro|tramvay|hatti|itfaiye|hastane|okul|lise|mudurlu|sinir|atiksu|aritma|sube|insaat|kompleks|carsi|yonetim|idari|ticari alan|karakol|spor|salon|mahalle|eczane|otopark|sitesi|-\\s*\\d+$|^organize sanayi$" },
+      { "as": "sanayi_listesi", "from": "sanayi_adlari", "include": "sanayi sitesi|kucuk sanayi|sanayi carsisi|sanayi kooperatifi", "exclude": "cami|caddesi|cd\\.|sokak|yolu|durak|metro|mahalle|okul|lise|mudurlu" },
+      { "as": "osb_tahmini", "formula": "osb_sayisi * count(osb_listesi) / max(count(osb_adlari), 1)" },
+      { "as": "sanayi_tahmini", "formula": "sanayi_sayisi * count(sanayi_listesi) / max(count(sanayi_adlari), 1)" }
+    ],
+    "labels": {
+      "osb_tahmini": "Tahmini OSB sayısı",
+      "sanayi_tahmini": "Tahmini sanayi sitesi sayısı",
+      "osb_listesi": "Organize sanayi bölgeleri (örnekler)",
+      "sanayi_listesi": "Sanayi siteleri (örnekler)",
+      "osb_sayisi": "OSM'deki ham OSB kaydı",
+      "sanayi_sayisi": "OSM'deki ham sanayi kaydı",
+      "kaynak": "Kaynak"
+    },
+    "fields": ["osb_tahmini", "sanayi_tahmini", "osb_listesi", "sanayi_listesi", "osb_sayisi", "sanayi_sayisi", "kaynak"],
+    "hide": ["osb_adlari", "sanayi_adlari", "sorgu"],
+    "scores": [
+      { "label": "Sanayi puanı", "name": "sanayi_puani", "formula": "log(1 + osb_tahmini*2 + sanayi_tahmini)", "scale": "minmax", "description": "OSM'de bölgedeki organize sanayi bölgesi (iki kat ağırlık) ve sanayi sitesi sayısına göre. Yol, cami, durak, okul gibi OSB adı taşıyan kayıtlar ve aynı OSB'nin alt birimleri ayıklanır; ham sayı, örnek listedeki gerçek oranla düzeltilir. Logaritmik ölçek: tek bir büyük il herkesi ezmesin. En sanayili bölge 100, kaydı olmayan 0. Bölgeyi anlatır, takımı değil." }
+    ]
+  }
 }

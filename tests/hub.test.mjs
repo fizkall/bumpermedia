@@ -227,8 +227,13 @@ await H.ingest({ title: "Bölge OSB ve Sanayi Kayıtları", data: osb }, "t");
 ok(STORE["hub/data/bolge-osb-ve-sanayi-kayitlari.json"].scores === undefined, "varsayılan puan depoya yazılmaz");
 tdo = (await H.teamData({ number: 6014 })).find((x) => x.dataset === "bolge-osb-ve-sanayi-kayitlari");
 ok(tdo && tdo.scores[0].label === "Sanayi puanı" && tdo.scores[0].value === 100, "varsayılan puan okuma anında uygulanır", tdo && tdo.scores);
+ok(tdo.values[0].label === "Tahmini OSB sayısı" && !tdo.values.some((x) => x.key === "osb_adlari" || x.key === "city"), "repodaki ad ve alan ayarı", tdo.values);
+await H.ingest({ title: "Bölge OSB ve Sanayi Kayıtları", data: [{ team: 1, country: "Türkiye", state: "Ankara", city: "Ankara", osb_sayisi: 10, sanayi_sayisi: 0, osb_adlari: "Ostim OSB; Ostim OSB Camii; OSB Cad.; İvedik Organize Sanayi Bölgesi; OSB Metro Durağı", sanayi_adlari: "" }] }, "t");
+tdo = (await H.teamData({ number: 77777, city: "Ankara", state: "Ankara", country: "Turkey" })).find((x) => x.dataset === "bolge-osb-ve-sanayi-kayitlari");
+ok(tdo && tdo.scope === "city" && tdo.values.find((x) => x.key === "osb_tahmini").value === 4 && tdo.values.find((x) => x.key === "osb_listesi").value === "Ostim OSB; İvedik Organize Sanayi Bölgesi", "çöp kayıt ayıklama, tahmin ve şehir yedeği", tdo);
+ok(!(await H.teamData({ number: 77777, city: "Ankara", state: "Ankara", country: "Turkey" })).some((x) => x.dataset === "ornek-takimlar"), "takıma özel veride şehir yedeği yok");
 await H.setScore("bolge-osb-ve-sanayi-kayitlari", null, "t");
-tdo = (await H.teamData({ number: 6014 })).find((x) => x.dataset === "bolge-osb-ve-sanayi-kayitlari");
+tdo = (await H.teamData({ number: 1 })).find((x) => x.dataset === "bolge-osb-ve-sanayi-kayitlari");
 ok(tdo && !tdo.scores.length, "kaldırılan puan varsayılanla geri gelmez", tdo && tdo.scores);
 
 console.log(`hub: ${pass} geçti, ${fail} kaldı`);

@@ -321,16 +321,54 @@ function computeScores(rows, cfgs) {
     return Object.assign({}, c, { stats: { n, min: rnd(min, 4), max: rnd(max, 4), mean: rnd(mean, 4), median: rnd(median, 4) }, values });
   });
 }
-// Repodaki varsayilan puanlar (api/_data/hub-scores.json): veri kumesinde puan alani hic yoksa okuma aninda hesaplanir
+// Repodaki veri ayarlari (api/_data/hub-scores.json), veri kumesi basina:
+//   derive: okuma aninda turetilen sutunlar (depoya yazilmaz)
+//     { as, from, include?, exclude?, dedupe? }  ";" listesini temizler (regex repodan gelir, kullanici girdisi degildir)
+//     { as, formula, decimals? }                 guvenli formulle sayi sutunu
+//   labels: { sutun: "Gorunen ad" }   hide: [gizlenecek sutunlar]   scores: varsayilan puanlar
+//   (veri kumesinde puan alani hic yoksa uygulanir; POST /api/v1/score ya da {remove:true} bunun yerine gecer)
 let SEED = null;
-function seedScores(slug) { if (!SEED) { try { SEED = require("./_data/hub-scores.json"); } catch (e) { SEED = {}; } } return Array.isArray(SEED[slug]) ? SEED[slug] : null; }
+function seedCfg(slug) {
+  if (!SEED) { try { SEED = require("./_data/hub-scores.json"); } catch (e) { SEED = {}; } }
+  const c = SEED[slug];
+  return Array.isArray(c) ? { scores: c } : c && typeof c === "object" ? c : null;
+}
+const seedScores = (slug) => { const c = seedCfg(slug); return c && Array.isArray(c.scores) ? c.scores : null; };
+const foldName = (x) => fold(x).replace(/\(.*?\)/g, " ").replace(/\b(o\.?\s?s\.?\s?b\.?|osb)\b/g, "organize sanayi bolgesi")
+  .replace(/\s+-\s+.*$/, "").replace(/\s+\d+\.?\s*(kisim|etap|bolum).*$/, "").replace(/\s+/g, " ").trim();
+function deriveRows(rows, cols, steps) {
+  for (const d of steps || []) {
+    if (!d || !d.as) continue;
+    if (d.from) {
+      const inc = d.include ? new RegExp(d.include, "i") : null, exc = d.exclude ? new RegExp(d.exclude, "i") : null;
+      for (const r of rows) {
+        const seen = new Map();
+        for (let x of String(r[d.from] == null ? "" : r[d.from]).split(/\s*;\s*/)) {
+          x = x.trim(); const fx0 = fold(x); // desenler katlanmis (kucuk harf, aksansiz) metne uygulanir
+          if (!x || (exc && exc.test(fx0)) || (inc && !inc.test(fx0))) continue;
+          const k = d.dedupe === false ? x : foldName(x); if (!seen.has(k)) seen.set(k, x);
+        }
+        r[d.as] = [...seen.values()].join("; ");
+      }
+    } else if (d.formula) {
+      const fx = F().compile(d.formula), dec = Number.isFinite(d.decimals) ? d.decimals : 0;
+      for (const r of rows) r[d.as] = rnd(fx.run(r), dec);
+    }
+    if (!cols.includes(d.as)) cols.push(d.as);
+  }
+}
 const SEEDED = new Map();
 function withSeed(ds) {
-  if (!ds || ds.scores !== undefined || !ds.slug) return ds;
-  const cfg = seedScores(ds.slug); if (!cfg) return ds;
-  const key = ds.slug + "|" + ds.updatedAt, c = SEEDED.get(key);
-  if (c) { ds.scores = c; return ds; }
-  try { ds.scores = computeScores(ds.rows || [], scoreConfigs(cfg, ds.columns || [])); ds.seeded = true; SEEDED.set(key, ds.scores); } catch (e) { ds.scores = []; }
+  if (!ds || !ds.slug) return ds;
+  const cfg = seedCfg(ds.slug); if (!cfg) return ds;
+  const key = ds.slug + "|" + ds.updatedAt + "|" + (ds.scoredAt || ""), c = SEEDED.get(key);
+  if (c) { ds.rows = c.rows; ds.columns = c.columns; if (ds.scores === undefined) { ds.scores = c.scores; ds.seeded = true; } ds.labels = cfg.labels; ds.hide = cfg.hide; ds.fields = cfg.fields; return ds; }
+  ds.columns = (ds.columns || []).slice(); ds.rows = ds.rows || [];
+  try { deriveRows(ds.rows, ds.columns, cfg.derive); } catch (e) {}
+  let scores = ds.scores;
+  if (scores === undefined && Array.isArray(cfg.scores)) { try { scores = computeScores(ds.rows, scoreConfigs(cfg.scores, ds.columns)); } catch (e) { scores = []; } ds.scores = scores; ds.seeded = true; }
+  ds.labels = cfg.labels; ds.hide = cfg.hide; ds.fields = cfg.fields;
+  SEEDED.set(key, { rows: ds.rows, columns: ds.columns, scores: ds.seeded ? scores : undefined });
   return ds;
 }
 const getDs = async (slug, o) => withSeed(await S.getJson(K_DATA(slug), o).catch(() => null));
@@ -354,7 +392,10 @@ async function setScore(slug, score, who, opts) {
   const scores = computeScores(ds.rows || [], cfgs);
   const preview = scores.map((sc) => Object.assign(scoreMeta(sc), { top: topRows(ds, sc, 10) }));
   if (opts.dry) return Object.assign({ ok: true, dry_run: true, slug, scores: preview }, help);
-  delete ds.seeded; ds.scores = scores; ds.scoredAt = new Date().toISOString(); ds.scoredBy = str(who, 80) || undefined;
+  delete ds.seeded; delete ds.labels; delete ds.hide; delete ds.fields;
+  const derived = new Set(((seedCfg(slug) || {}).derive || []).map((d) => d.as));
+  if (derived.size) { ds.columns = ds.columns.filter((c) => !derived.has(c)); ds.rows = ds.rows.map((r) => { const o = Object.assign({}, r); for (const k of derived) delete o[k]; return o; }); }
+  ds.scores = scores; ds.scoredAt = new Date().toISOString(); ds.scoredBy = str(who, 80) || undefined;
   await S.putJson(K_DATA(slug), ds);
   IDX.delete(slug);
   const att = await readAttach(true);
@@ -563,7 +604,24 @@ async function index(slug, cfg) {
     else { const [cn, st, ci] = placeKey(cfg.columns.country && r[cfg.columns.country], cfg.columns.state && r[cfg.columns.state], cfg.columns.city && r[cfg.columns.city]); k = [cn, st, ci].join("|"); }
     if (!map.has(k)) map.set(k, { r, i });
   }
+  // Takim numarasiyla baglanan bolge verisi: listede olmayan takim icin ayni sehir/il satiri yedek olarak kullanilir
+  if (cfg.by === "team" && (cfg.place_fallback || (seedCfg(slug) || {}).place_fallback)) {
+    const cols = (ds && ds.columns) || [];
+    const pc = { country: findCol(cols, PLACE_COLS.country), state: findCol(cols, PLACE_COLS.state), city: findCol(cols, PLACE_COLS.city) };
+    if (pc.state || pc.city) {
+      map.place = new Map(); map.placeCols = pc;
+      for (let i = 0; i < rowsArr.length; i++) {
+        const r = rowsArr[i];
+        const [cn, st, ci] = placeKey(pc.country && r[pc.country], pc.state && r[pc.state], pc.city && r[pc.city]);
+        const kc = [cn, st, ci].join("|"), ks = [cn, st, ""].join("|");
+        if (ci && !map.place.has(kc)) map.place.set(kc, { r, i });
+        // il satiri: il merkezi (sehir adi = il adi) tercih edilir
+        if (st && (!map.place.has(ks) || (ci && ci === st && !map.place.get(ks).center))) map.place.set(ks, { r, i, center: ci === st });
+      }
+    }
+  }
   map.scores = (ds && ds.scores) || [];
+  map.labels = (ds && ds.labels) || {}; map.hideCols = (ds && ds.hide) || []; map.fields = (ds && ds.fields) || null;
   IDX.set(slug, { at: cfg.updatedAt, t: Date.now(), map });
   return map;
 }
@@ -575,7 +633,15 @@ async function teamData(t) {
   for (const [slug, cfg] of Object.entries(ATT.datasets || {}).slice(0, 40)) {
     let map; try { map = await index(slug, cfg); } catch (e) { continue; }
     let hit = null, scope = null;
-    if (cfg.by === "team") { hit = map.get(String(t.number)) || null; scope = "team"; }
+    if (cfg.by === "team") {
+      hit = map.get(String(t.number)) || null; scope = "team";
+      if (!hit && map.place) {
+        const pc = map.placeCols;
+        const [cn, st, ci] = placeKey(pc.country ? t.country : null, t.state, t.city);
+        if (ci) { hit = map.place.get([cn, st, ci].join("|")) || null; scope = "city"; }
+        if (!hit && st) { hit = map.place.get([cn, st, ""].join("|")) || null; scope = "state"; }
+      }
+    }
     else {
       const [cn, st, ci] = placeKey(cfg.columns.country ? t.country : null, cfg.columns.state ? t.state : null, cfg.columns.city ? t.city : null);
       // en ozelden genele: sehir+eyalet, sonra yalnizca eyalet (veri kumesinde sehir sutunu bossa)
@@ -586,9 +652,9 @@ async function teamData(t) {
     const row = hit.r;
     const scores = (map.scores || []).filter((sc) => sc.values && sc.values[hit.i]).map((sc) => { const v = sc.values[hit.i];
       return { name: sc.name, label: sc.label, value: v[1], raw: v[0], percentile: v[2], rank: v[3], n: sc.stats.n, unit: sc.unit, scale: sc.scale, higher_is: sc.higher_is, formula: sc.formula, description: sc.description || null }; });
-    const hide = new Set(Object.values(cfg.columns));
-    const keys = (cfg.fields && cfg.fields.length ? cfg.fields : Object.keys(row).filter((k) => !hide.has(k))).slice(0, 20);
-    const values = keys.filter((k) => row[k] != null && row[k] !== "").map((k) => ({ key: k, label: human(k), value: row[k] }));
+    const hide = new Set(Object.values(cfg.columns).concat(map.hideCols || [], map.placeCols ? Object.values(map.placeCols).filter(Boolean) : []));
+    const keys = (cfg.fields && cfg.fields.length ? cfg.fields : map.fields && map.fields.length ? map.fields : Object.keys(row).filter((k) => !hide.has(k))).slice(0, 20);
+    const values = keys.filter((k) => row[k] != null && row[k] !== "").map((k) => ({ key: k, label: (map.labels || {})[k] || human(k), value: row[k] }));
     out.push({ dataset: slug, title: cfg.label || cfg.title, scope, scope_label: scope === "team" ? "Takıma özel" : scope === "city" ? "Şehir verisi: " + (t.city || "") : "Eyalet/il verisi: " + (t.state || ""),
       note: cfg.note || null, year: cfg.year || null, source: cfg.source || null, page: SITE + "/kaynaklar/wiki/" + slug, scores, values });
   }
