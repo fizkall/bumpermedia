@@ -33,7 +33,8 @@ async function teamCard(n, opts) {
   const hist = (await settle(KB.teamHistory(n), 7000)) || [];
 
   // Kartin sezonu: refYear'da mac varsa o, yoksa refYear'dan onceki en son resmi sezon
-  const yearsWithEvents = [...new Set(hist.filter((e) => !OFF(e.type)).map((e) => e.year))].sort((a, b) => b - a);
+  const today = new Date().toISOString().slice(0, 10);
+  const yearsWithEvents = [...new Set(hist.filter((e) => !OFF(e.type) && (!e.date || String(e.date).slice(0, 10) <= today)).map((e) => e.year))].sort((a, b) => b - a);
   const season = yearsWithEvents.find((y) => y <= refYear) || refYear;
   const years = [season, season - 1, season - 2];
 
