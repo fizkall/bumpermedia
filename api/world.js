@@ -72,6 +72,16 @@ async function route(parts, q, opts) {
   }
   if (a === "countries" && !b) return [200, W.countries(d)];
   // Okul ozeti: /api/world/schools?country=USA&state=MI ; /api/world/schools/status
+  // Analiz sayfasi: etkinlik listesi ve bir regional'in takim basina verisi (?formula= guvenli formul)
+  if (a === "analysis") {
+    const H = require("./_hub");
+    try {
+      if (b === "events" && !c) return [200, await H.eventList(q), "public, max-age=600, s-maxage=3600"];
+      if (b === "event" && c) return [200, await H.eventData(c, { formula: q.formula }), q.formula ? "public, max-age=60" : "public, max-age=120, s-maxage=300"];
+      if (b === "team" && /^\d{1,5}$/.test(c || "")) return [200, await require("./_analysis").teamCard(c, { year: q.year }), "public, max-age=300, s-maxage=1800"];
+    } catch (e) { return [e.code || 500, { error: String(e.message || e).slice(0, 300) }]; }
+    return [404, { error: "Bilinmeyen yol: /api/world/analysis/events | /api/world/analysis/event/{key} | /api/world/analysis/team/{n}?year=" }];
+  }
   if (a === "schools" && !b) return [200, await require("./_school").summary(q), "public, max-age=600, s-maxage=3600"];
   if (a === "schools" && b === "status") return [200, await require("./_school").status(), "public, max-age=120"];
   // Harita: konumu bilinen tum takimlar [no, enlem, boylam, "s"=okul|"c"=sehir, ad, sehir, ulke, durum]

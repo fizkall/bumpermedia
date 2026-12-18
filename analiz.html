@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veri analizi – Bumper Media</title>
+<meta name="description" content="FRC takımları için veri analizi: Bumper Media veri kümelerini süz, sırala, kendi formülünle puan hesapla, takımının yerini gör, grafik çiz ve CSV indir.">
+<link rel="canonical" href="https://bumpermedia.online/analiz">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--text:#18202c;--muted:#526071;--accent:#0f4c81;--accent-soft:#e8f1f8;--border:#d9e1ec;--hi:#fff4c2;--bar:#145da0;--bar2:#9fc2e3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11161d;--card:#1a212b;--text:#e6ebf2;--muted:#9aa7b6;--accent:#7db7ea;--accent-soft:#1f3346;--border:#2c3745;--hi:#4a4120;--bar:#5fa3e0;--bar2:#2f4e6d}}
+:root[data-theme="dark"]{--bg:#11161d;--card:#1a212b;--text:#e6ebf2;--muted:#9aa7b6;--accent:#7db7ea;--accent-soft:#1f3346;--border:#2c3745;--hi:#4a4120;--bar:#5fa3e0;--bar2:#2f4e6d}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{background:linear-gradient(135deg,#0c2d48,#145da0);color:#fff;padding:1.6rem 1rem}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header h1{margin:0 0 .3rem;font-size:1.6rem}header p{margin:0;opacity:.92;max-width:760px}
+header a{color:#fff}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin:14px 0}
+.card h2{font-size:1.05rem;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>*{min-width:0}
+label{font-size:.85rem;color:var(--muted);display:block;margin-bottom:3px}
+select,input,button,textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:7px 10px;max-width:100%}
+textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem;min-height:44px}
+button{cursor:pointer}button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.pri{color:#0b1520}}
+.mu{color:var(--muted);font-size:.88rem}
+.chip{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:2px 9px;font-size:.82rem;margin:2px;cursor:pointer;background:var(--card)}
+.chip.on{background:var(--accent-soft);border-color:var(--accent)}
+.err{color:#c0392b;font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.stat{border:1px solid var(--border);border-radius:10px;padding:8px 10px}.stat b{display:block;font-size:1.15rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+svg text{fill:var(--muted);font-size:11px}
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:6px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;white-space:nowrap}
+td.long{white-space:normal;min-width:180px;max-width:340px}
+th{position:sticky;top:0;background:var(--accent-soft);cursor:pointer;user-select:none}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--card)}
+th:first-child{background:var(--accent-soft);z-index:2}
+tr.me td{background:var(--hi)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.me-box{border-left:4px solid var(--accent);padding:6px 10px;background:var(--accent-soft);border-radius:6px;margin-top:8px}
+details summary{cursor:pointer}
+code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;font-size:.88em}
+.pager{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin:14px 0 0}.tabs button{border-radius:999px}.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 14px}
+.tcell{display:flex;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid var(--border);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;border-radius:0;text-align:left;width:100%}
+.tcell:hover,.tcell.on{background:var(--accent-soft)}
+.tcell img,.lg{width:38px;height:38px;border-radius:50%;object-fit:cover;background:var(--border);flex:none}
+.tcell b{display:block;font-size:1.05rem;line-height:1.1}.tcell span{font-size:.78rem;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.pc{background:#0d0f13;color:#e9edf3;border-radius:14px;padding:22px 20px;margin:14px 0;font-size:.92rem}
+.pc a{color:#cfe3ff}.pc .k{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:#9aa4b2}
+.pc .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.pc .num{font-size:clamp(3rem,13vw,5.2rem);font-weight:900;line-height:1;letter-spacing:-.02em;margin:10px 0 4px}
+.pc .nm{font-size:1.6rem;font-weight:800;margin:0}.pc .sch{color:#9aa4b2;font-size:.85rem}
+.pc .logo{width:88px;height:88px;border-radius:50%;object-fit:cover;background:#fff;flex:none}
+.pc .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+@media (max-width:700px){.pc .cols{grid-template-columns:1fr}}
+.pc .blk{border-top:1px solid #2a2f38;padding-top:8px;margin-top:10px}
+.pc .big{font-size:2.2rem;font-weight:800;line-height:1.05}.pc .sm{font-size:.75rem;color:#9aa4b2}
+.pc .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.pc .yr{display:flex;gap:12px;border-bottom:1px solid #2a2f38;padding:6px 0}.pc .yr b{min-width:42px}
+.pc .bar{height:7px;background:#2a2f38;border-radius:4px;margin:6px 0;overflow:hidden}.pc .bar i{display:block;height:100%;background:#fff}
+.pc .photo{width:100%;border-radius:10px;margin-top:10px;max-height:260px;object-fit:cover}
+.pc .foot{border-top:1px solid #2a2f38;margin-top:16px;padding-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Veri analizi</h1>
+  <p>Bir regional seç: takımlar, sıralama, OPR/DPR/CCWM, EPA ve her takımın profil kartı gelsin. Ya da Bumper Media veri kümelerini süz, sırala, kendi formülünle puan hesapla, takımının nerede durduğunu gör, grafik çiz ve CSV indir. Hesaplamalar sunucuda güvenli formül motoruyla yapılır; kod çalıştırılmaz. <a href="/">Ana sayfa</a> · <a href="/kaynaklar/wiki">Wiki</a></p>
+</div></header>
+
+<main class="wrap">
+  <div class="tabs" role="tablist"><button id="tab-ev" class="on" role="tab">Regional</button><button id="tab-ds" role="tab">Veri kümeleri</button></div>
+  <section class="card">
+    <h2 id="s1title">1. Regional seç</h2>
+    <div class="row" id="evrow">
+      <div style="flex:1 1 280px"><label for="ev">Yarışma</label><select id="ev" style="width:100%"><option>Yükleniyor…</option></select></div>
+      <div style="flex:0 1 110px"><label for="evyear">Yıl (tüm dünya)</label><input id="evyear" type="number" min="1992" max="2100" placeholder="Türkiye" style="width:100%"></div>
+    </div>
+    <div class="row" id="dsrow" hidden style="display:none">
+      <div style="flex:1 1 280px"><label for="ds">Veri kümesi</label><select id="ds" style="width:100%"><option>Yükleniyor…</option></select></div>
+      <div style="flex:0 1 160px"><label for="me">Takımım</label><input id="me" type="number" min="1" max="99999" placeholder="örn. 6014" style="width:100%"></div>
+    </div>
+    <p class="mu" id="dsinfo"></p>
+  </section>
+
+  <section class="card" id="teamsCard" hidden>
+    <h2 id="teamsTitle">Takımlar</h2>
+    <p class="mu">Bir takıma dokun, profil kartı açılsın.</p>
+    <div class="tgrid" id="tgrid"></div>
+  </section>
+  <div id="pcard"></div>
+
+  <section class="card">
+    <h2>2. Formül (isteğe bağlı)</h2>
+    <div class="row" style="margin-bottom:6px"><select id="preset" aria-label="Hazır formüller"><option value="">Hazır formüller…</option></select></div>
+    <textarea id="formula" placeholder="örn. osb_tahmini*2 + sanayi_tahmini   ya da   ratio(a, b) * 100"></textarea>
+    <div class="row" style="margin-top:8px"><button class="pri" id="run">Hesapla</button><button id="clearf">Formülü temizle</button><span class="err" id="ferr"></span></div>
+    <details style="margin-top:8px"><summary class="mu">Sütunlar ve fonksiyonlar</summary>
+      <p class="mu">Sütuna dokun, formüle eklensin. Boşluklu sütun adları <code>`sütun adı`</code> ile yazılır.</p>
+      <div id="colchips"></div>
+      <p class="mu">İşlemler: <code>+ - * / % ^</code>, <code>&lt; &lt;= &gt; &gt;= == !=</code>, <code>&amp;&amp; || !</code>, <code>koşul ? a : b</code>.
+      Fonksiyonlar: <span id="fnlist"></span>. <code>count(sütun)</code> ";" ile ayrılmış listedeki farklı öğe sayısı; <code>ratio(a,b)</code> oran. Eksik değer 0 sayılır, sıfıra bölme 0 verir.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>3. Süz</h2>
+    <div class="row">
+      <div style="flex:1 1 200px"><label for="q">Ara (tüm sütunlarda)</label><input id="q" style="width:100%" placeholder="örn. İstanbul"></div>
+      <div><label for="fcol">Sütun</label><select id="fcol"></select></div>
+      <div><label for="fop">Koşul</label><select id="fop"><option value="has">içerir</option><option value="eq">=</option><option value="gt">&gt;</option><option value="gte">≥</option><option value="lt">&lt;</option><option value="lte">≤</option><option value="ne">≠</option></select></div>
+      <div style="flex:1 1 140px"><label for="fval">Değer</label><input id="fval" style="width:100%"></div>
+      <div><label>&nbsp;</label><button id="fclear">Süzgeci sıfırla</button></div>
+    </div>
+  </section>
+
+  <section class="card" id="anal" hidden>
+    <h2>4. Analiz</h2>
+    <div class="row"><div><label for="metric">Ölçü</label><select id="metric"></select></div><div><label for="group">Grupla</label><select id="group"></select></div></div>
+    <div class="stats" id="stats" style="margin-top:10px"></div>
+    <div id="mebox"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div><p class="mu" style="margin:0 0 4px">Dağılım</p><div id="hist"></div></div>
+      <div><p class="mu" style="margin:0 0 4px" id="grouptitle">Gruplara göre ortalama</p><div id="groups"></div></div>
+    </div>
+  </section>
+
+  <section class="card" id="tblcard" hidden>
+    <h2>5. Kayıtlar <span class="mu" id="count"></span></h2>
+    <details><summary class="mu">Gösterilecek sütunlar</summary><div id="colpick" style="margin-top:6px"></div></details>
+    <div class="tw" style="margin-top:8px"><table id="tbl"></table></div>
+    <div class="pager"><button id="prev">‹ Önceki</button><span class="mu" id="pinfo"></span><button id="next">Sonraki ›</button><span style="flex:1"></span><button id="csv">CSV indir</button><button id="share">Bağlantıyı kopyala</button></div>
+  </section>
+  <p class="mu">Veriler: Bumper Media Wiki Hub (<a href="/api/v1/commands">/api/v1/commands</a>). Bölge verileri takımı değil, bulunduğu bölgeyi anlatır. MCP'de aynı komutlar <code>bumper_exec_*</code> araçlarıyla, <code>formula</code> ve <code>sort=formul</code> desteğiyle çalışır.</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var FNS = ["min", "max", "sum", "avg", "abs", "sqrt", "log", "ln", "log10", "log2", "exp", "round", "floor", "ceil", "clamp", "if", "count", "len", "has", "num", "pow", "ratio"];
+  var TEAMC = ["team", "team_number", "teamnumber", "takim", "takim_no", "frc", "frc_team", "team_no"];
+  var PLACEC = ["country", "state", "city", "ulke", "il", "sehir", "eyalet", "ilce", "province", "region"];
+  var MAXROWS = 3000, PAGE = 50;
+  var S = { mode: "ev", evs: [], ev: null, cmds: [], cmd: null, rows: [], cols: [], labels: {}, scores: [], fstats: null, formula: "", sort: null, order: "desc", page: 0, show: null, filtered: [] };
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; }
+  function fold(s) { return String(s == null ? "" : s).toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i"); }
+  function human(k) { if (S.labels[k]) return S.labels[k]; if (k === "formul") return "Formül"; var sc = S.scores.filter(function (x) { return x.name === k; })[0]; if (sc) return sc.label; var x = String(k).replace(/[_-]+/g, " ").trim(); return x.charAt(0).toLocaleUpperCase("tr") + x.slice(1); }
+  function api(path) {
+    return fetch(path, { headers: { Accept: "application/json" } }).then(function (r) { return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = { error: t.slice(0, 200) }; } if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; }); });
+  }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function fmt(v) { if (!isNum(v)) return v == null ? "—" : String(v); return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("tr-TR") : (Math.round(v * 100) / 100).toLocaleString("tr-TR"); }
+  function listOf(v) { if (typeof v !== "string" || v.indexOf(";") < 0) return null; return v.split(/\s*;\s*/).filter(Boolean); }
+  function teamCol() { return S.cols.filter(function (c) { return TEAMC.indexOf(fold(c)) >= 0; })[0] || null; }
+  function allCols() { var c = S.cols.slice(); S.scores.forEach(function (s) { if (c.indexOf(s.name) < 0) c.push(s.name); }); if (S.formula && c.indexOf("formul") < 0) c.unshift("formul"); return c; }
+  function numCols() { return allCols().filter(function (c) { var n = 0, m = 0; for (var i = 0; i < Math.min(S.rows.length, 200); i++) { var v = S.rows[i][c]; if (v == null || v === "") continue; m++; if (isNum(v)) n++; } return m && n / m > 0.9; }); }
+
+  // ---- URL durumu (paylasilabilir baglanti) ----
+  function readHash() { var o = {}; location.hash.replace(/^#/, "").split("&").forEach(function (p) { var i = p.indexOf("="); if (i > 0) o[decodeURIComponent(p.slice(0, i))] = decodeURIComponent(p.slice(i + 1)); }); return o; }
+  function writeHash() {
+    var o = { mode: S.mode, e: S.mode === "ev" && S.ev ? S.ev.key : "", y: $("evyear").value, t: S.card || "", d: S.mode === "ds" && S.cmd ? S.cmd.name : "", f: S.formula, q: $("q").value, fc: $("fcol").value, fo: $("fop").value, fv: $("fval").value, me: $("me").value, m: $("metric").value, g: $("group").value, s: S.sort, o: S.order };
+    var h = Object.keys(o).filter(function (k) { return o[k]; }).map(function (k) { return k + "=" + encodeURIComponent(o[k]); }).join("&");
+    history.replaceState(null, "", "#" + h);
+  }
+
+  // ---- Yukleme ----
+  function loadCommands() {
+    return api("/api/v1/commands").then(function (j) {
+      S.cmds = (j.commands || []).filter(function (c) { return c.kind === "dataset"; });
+      var sel = $("ds"); sel.textContent = "";
+      if (!S.cmds.length) { sel.appendChild(el("option", null, "Henüz veri kümesi yok")); return; }
+      S.cmds.forEach(function (c) { var o = el("option", null, c.title || c.name); o.value = c.name; sel.appendChild(o); });
+    });
+  }
+  function loadEvents() {
+    var y = $("evyear").value.trim();
+    $("ev").textContent = ""; $("ev").appendChild(el("option", null, "Yükleniyor…"));
+    return api("/api/world/analysis/events" + (y ? "?year=" + encodeURIComponent(y) : "")).then(function (j) {
+      S.evs = (j.events || []).filter(function (e) { return e.key; });
+      var sel = $("ev"); sel.textContent = "";
+      if (!S.evs.length) { sel.appendChild(el("option", null, "Etkinlik yok")); return; }
+      var groups = {}; S.evs.forEach(function (e) { (groups[e.year] = groups[e.year] || []).push(e); });
+      Object.keys(groups).sort(function (a, b) { return b - a; }).forEach(function (yy) {
+        var g = el("optgroup"); g.label = yy + (j.scope === "Türkiye" ? " · Türkiye" : "");
+        groups[yy].forEach(function (e) { var o = el("option", null, e.name + (e.offseason ? " (off-season)" : "") + (e.city ? " · " + e.city : "")); o.value = e.key; g.appendChild(o); });
+        sel.appendChild(g);
+      });
+    });
+  }
+  function renderGrid() {
+    var g = $("tgrid"); g.textContent = "";
+    var tc = teamCol(); if (S.mode !== "ev" || !tc) { $("teamsCard").hidden = true; return; }
+    $("teamsCard").hidden = false; $("teamsTitle").textContent = S.rows.length + " takım";
+    S.rows.slice().sort(function (a, b) { return a[tc] - b[tc]; }).forEach(function (r) {
+      var b = el("button", "tcell" + (String(S.card) === String(r[tc]) ? " on" : "")); b.type = "button"; b.dataset.n = r[tc];
+      var im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = "/api/v1/team/" + r[tc] + "/logo"; im.onerror = function () { im.style.visibility = "hidden"; };
+      var t = el("div"); t.appendChild(el("b", null, r[tc])); t.appendChild(el("span", null, r.takim_adi || ""));
+      b.appendChild(im); b.appendChild(t); b.onclick = function () { openCard(r[tc]); };
+      g.appendChild(b);
+    });
+  }
+  function loadData() {
+    if (S.mode === "ev") return loadEventData();
+    var c = S.cmd; if (!c) return Promise.resolve();
+    $("ferr").textContent = ""; $("dsinfo").textContent = "Yükleniyor…";
+    var rows = [], first = null;
+    function page(off) {
+      var qs = "?limit=200&offset=" + off + (S.formula ? "&formula=" + encodeURIComponent(S.formula) : "");
+      return api("/api/v1/commands/" + encodeURIComponent(c.name) + qs).then(function (j) {
+        if (!first) first = j;
+        rows = rows.concat(j.rows || []);
+        if (rows.length < Math.min(j.total, MAXROWS) && (j.rows || []).length) return page(off + 200);
+      });
+    }
+    return page(0).then(function () {
+      S.rows = rows; S.cols = first.columns || Object.keys(rows[0] || {}); S.labels = first.labels || {}; S.scores = first.scores || []; S.fstats = first.formula_stats || null;
+      var hidden = ["sorgu"]; S.cols = S.cols.filter(function (x) { return hidden.indexOf(x) < 0 || false; });
+      $("dsinfo").textContent = "";
+      $("dsinfo").appendChild(document.createTextNode(first.total + " kayıt" + (first.total > rows.length ? " (ilk " + rows.length + " yüklendi)" : "") + " · " + S.cols.length + " sütun · "));
+      var a = el("a", null, "Wiki sayfası"); a.href = first.page.replace(/^https:\/\/bumpermedia\.online/, ""); $("dsinfo").appendChild(a);
+      $("dsinfo").appendChild(document.createTextNode(" · "));
+      var m = el("a", null, "Markdown (.md)"); m.href = "/api/v1/wiki/fetch/" + encodeURIComponent(c.source) + "?format=md"; $("dsinfo").appendChild(m);
+      setupControls();
+      render();
+    }).catch(function (e) {
+      if (S.formula) { $("ferr").textContent = e.message; S.formula = ""; return loadData(); }
+      $("dsinfo").textContent = "Veri alınamadı: " + e.message;
+    });
+  }
+
+  function loadEventData() {
+    var e = S.ev; if (!e) return Promise.resolve();
+    $("ferr").textContent = ""; $("dsinfo").textContent = "Yükleniyor… (TBA ve Statbotics)";
+    return api("/api/world/analysis/event/" + encodeURIComponent(e.key) + (S.formula ? "?formula=" + encodeURIComponent(S.formula) : "")).then(function (j) {
+      S.rows = j.rows || []; S.cols = j.columns || []; S.labels = j.labels || {}; S.scores = []; S.fstats = j.formula_stats || null; S.evInfo = j.event;
+      var d = $("dsinfo"); d.textContent = "";
+      d.appendChild(document.createTextNode([j.event.name, j.event.start_date, [j.event.city, j.event.country].filter(Boolean).join(", "), j.total + " takım"].filter(Boolean).join(" · ") + " · "));
+      var a = el("a", null, "Etkinlik sayfası"); a.href = j.event.page.replace(/^https:\/\/bumpermedia\.online/, ""); d.appendChild(a);
+      if (j.sources && (j.sources.rankings !== "ok" || j.sources.opr !== "ok")) d.appendChild(document.createTextNode(" · Sıralama/OPR henüz yok (yarışma oynanmadıysa normal)."));
+      setupControls(); renderGrid(); render();
+      if (S.card) openCard(S.card, true);
+    }).catch(function (err) {
+      if (S.formula) { $("ferr").textContent = err.message; S.formula = ""; return loadEventData(); }
+      $("dsinfo").textContent = "Veri alınamadı: " + err.message;
+    });
+  }
+
+  // ---- Takim profil karti ----
+  function nf(v, d) { return typeof v === "number" && isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: d == null ? 1 : d, maximumFractionDigits: d == null ? 1 : d }) : "—"; }
+  function kv(big, small) { var d = el("div"); d.appendChild(el("div", "big", big)); d.appendChild(el("div", "sm", small)); return d; }
+  function blk(left, right) { var b = el("div", "blk"), h = el("div"); h.style.display = "flex"; h.style.justifyContent = "space-between"; h.appendChild(el("span", "k", left)); if (right) h.appendChild(el("span", "k", right)); b.appendChild(h); return b; }
+  function bar(p) { var b = el("div", "bar"), i = el("i"); i.style.width = Math.max(0, Math.min(100, p)) + "%"; b.appendChild(i); return b; }
+  function openCard(n, quiet) {
+    S.card = n; writeHash();
+    Array.prototype.forEach.call(document.querySelectorAll(".tcell"), function (c) { c.classList.toggle("on", c.dataset.n === String(n)); });
+    var box = $("pcard"); box.textContent = ""; var ld = el("div", "pc", "#" + n + " yükleniyor…"); box.appendChild(ld);
+    if (!quiet) box.scrollIntoView({ behavior: "smooth", block: "start" });
+    var y = S.evInfo && S.evInfo.year;
+    api("/api/world/analysis/team/" + n + (y ? "?year=" + y : "")).then(function (c) { box.textContent = ""; box.appendChild(card(c)); })
+      .catch(function (e) { ld.textContent = "Kart alınamadı: " + e.message; });
+  }
+  function card(c) {
+    var pc = el("article", "pc"), s0 = c.season || {}, rec = s0.record, fe = s0.first_event || {};
+    var top = el("div", "top"), hl = el("div");
+    var brand = el("div"); brand.appendChild(el("b", null, "Bumper Media")); brand.appendChild(el("div", "sm", (S.evInfo && S.evInfo.name ? S.evInfo.name + " " + (S.evInfo.year || "") : "Takım profili")));
+    hl.appendChild(brand);
+    hl.appendChild(el("div", "k", ["Takım profili", c.city, c.rookie_year ? "İlk yıl " + c.rookie_year : ""].filter(Boolean).join(" · "))).style.marginTop = "14px";
+    hl.appendChild(el("div", "num", c.number)); hl.appendChild(el("p", "nm", c.name || "")); if (c.school) hl.appendChild(el("div", "sch", c.school));
+    var lg = el("img", "logo"); lg.alt = ""; lg.src = "/api/v1/team/" + c.number + "/logo"; lg.onerror = function () { lg.remove(); };
+    top.appendChild(hl); top.appendChild(lg); pc.appendChild(top);
+    var cols = el("div", "cols"), L = el("div"), R = el("div");
+    // sol: sezon
+    var b1 = blk(s0.year + " sezonu", "G-M-B · OPR · CCWM · Sıra"), g = el("div", "g2");
+    g.appendChild(kv(rec && (rec.wins + rec.losses + rec.ties) ? rec.wins + "-" + rec.losses + (rec.ties ? "-" + rec.ties : "") : "—", "galibiyet-mağlubiyet"));
+    g.appendChild(kv(s0.best_opr ? nf(s0.best_opr.value) : "—", "en iyi OPR"));
+    g.appendChild(kv(s0.best_ccwm ? nf(s0.best_ccwm.value) : "—", "en iyi CCWM"));
+    g.appendChild(kv(fe.rank && fe.of ? fe.rank + "/" + fe.of : "—", "ilk etkinlik sırası"));
+    b1.appendChild(g); L.appendChild(b1);
+    var b2 = blk("Hakkında"); b2.appendChild(el("p", null, c.about)); L.appendChild(b2);
+    var ph = el("img", "photo"); ph.alt = c.name + " takım fotoğrafı"; ph.loading = "lazy"; ph.src = "/api/v1/team/" + c.number + "/photo"; ph.onerror = function () { ph.remove(); }; L.appendChild(ph);
+    // sag: son 3 sezon
+    var b3 = blk("Son 3 sezon", "Ödüller");
+    (c.seasons || []).forEach(function (x) {
+      var r = el("div", "yr"); r.appendChild(el("b", null, x.year)); var t = el("div"); t.appendChild(el("div", null, x.title));
+      var f = x.first_event; if (f && (f.rank || f.ranking_score != null)) t.appendChild(el("div", "sm", [f.rank && f.of ? "sıra " + f.rank + "/" + f.of : "", f.ranking_score != null ? "puan " + nf(f.ranking_score, 2) + (f.record ? " (" + f.record.filter(function (v, i) { return i < 2 || v; }).join("-") + ")" : "") : "", f.playoff || ""].filter(Boolean).join(" · ")));
+      r.appendChild(t); b3.appendChild(r);
+    });
+    R.appendChild(b3);
+    var b4 = blk("Olası teknik sorunlar", "Veriden tahmin"); b4.appendChild(el("p", null, (c.technical_hints || []).join(" "))); R.appendChild(b4);
+    var g2 = el("div", "g2"), si = blk("Sanayi puanı", "/100"), ind = c.industry || {};
+    if (ind.value != null) { si.appendChild(el("div", "big", nf(ind.value))); si.appendChild(bar(ind.value)); si.appendChild(el("div", "sm", ind.note + (ind.rank ? " · " + ind.n + " kayıt içinde " + ind.rank + "." : ""))); }
+    else si.appendChild(el("p", null, ind.note || "Veri yok"));
+    var ag = blk("Takımın yaşı", c.age ? c.age.as_of + " itibarıyla" : "");
+    if (c.age) { ag.appendChild(el("div", "big", c.age.years + ". yıl")); ag.appendChild(bar(Math.min(100, c.age.years / 20 * 100))); ag.appendChild(el("div", "sm", "İlk sezon " + c.age.rookie_year + (c.school ? " · " + c.school : ""))); }
+    g2.appendChild(si); g2.appendChild(ag); R.appendChild(g2);
+    var ar = c.archive || {}, b5 = blk("Bumper Media arşivi");
+    b5.appendChild(el("p", null, [ar.since ? ar.since + " yılından beri" : "", ar.seasons + " sezon kaydı", "arşivde " + ar.awards + " ödül kaydı", ar.last_award ? ar.last_award.year + ": " + ar.last_award.names.join(", ") : ""].filter(Boolean).join(" · ")));
+    R.appendChild(b5);
+    cols.appendChild(L); cols.appendChild(R); pc.appendChild(cols);
+    var ft = el("div", "foot sm"); ft.appendChild(el("span", null, "@bumpermedia_tr · bumpermedia.online"));
+    var a = el("a", null, "Takım sayfası →"); a.href = "/takim/" + c.number; ft.appendChild(a); pc.appendChild(ft);
+    pc.appendChild(el("p", "sm", c.note + " Kaynak: " + c.sources + ". Powered by The Blue Alliance."));
+    return pc;
+  }
+
+  // ---- Kontroller ----
+  function fillSelect(sel, items, keep, empty) {
+    var cur = keep != null ? keep : sel.value; sel.textContent = "";
+    if (empty) { var o0 = el("option", null, empty); o0.value = ""; sel.appendChild(o0); }
+    items.forEach(function (c) { var o = el("option", null, human(c)); o.value = c; sel.appendChild(o); });
+    if (cur && items.indexOf(cur) >= 0) sel.value = cur;
+  }
+  function setupControls() {
+    var H = setupControls.hash || {}; setupControls.hash = null;
+    var nums = numCols();
+    fillSelect($("fcol"), allCols(), H.fc, "Sütun seç");
+    var tcN = teamCol(), nn = nums.filter(function (c) { return c !== tcN; });
+    var defM = S.formula ? "formul" : (S.scores[0] && S.scores[0].name) || (S.mode === "ev" && nn.indexOf("opr") >= 0 ? "opr" : nn[0] || nums[0]);
+    fillSelect($("metric"), nums, H.m || (nums.indexOf($("metric").value) >= 0 && !S.formula ? $("metric").value : defM));
+    var groupable = S.cols.filter(function (c) { if (nums.indexOf(c) >= 0) return false; var set = {}, n = 0; for (var i = 0; i < S.rows.length; i++) { var v = S.rows[i][c]; if (v == null || v === "" || listOf(v)) continue; var k = fold(v); if (!set[k]) { set[k] = 1; n++; } if (n > 200) return false; } return n > 1; });
+    var defG = groupable.filter(function (c) { return PLACEC.indexOf(fold(c)) >= 0 && fold(c) !== "country"; })[0] || "";
+    fillSelect($("group"), groupable, H.g != null ? H.g : (groupable.indexOf($("group").value) >= 0 ? $("group").value : defG), "Gruplama yok");
+    if (H.fo) $("fop").value = H.fo; if (H.fv) $("fval").value = H.fv; if (H.q) $("q").value = H.q; if (H.me) $("me").value = H.me;
+    if (H.s) { S.sort = H.s; S.order = H.o === "asc" ? "asc" : "desc"; }
+    if (!S.sort || allCols().indexOf(S.sort) < 0) { S.sort = $("metric").value || null; S.order = "desc"; }
+    // sutun cipleri (formule ekle) ve gosterilecek sutunlar
+    var cc = $("colchips"); cc.textContent = "";
+    S.cols.concat(S.scores.map(function (s) { return s.name; })).forEach(function (c) {
+      var b = el("span", "chip", c); b.title = human(c);
+      b.onclick = function () { var t = $("formula"); var ins = /^[A-Za-z_][A-Za-z0-9_]*$/.test(c) ? c : "`" + c + "`"; var p = t.selectionStart || t.value.length; t.value = t.value.slice(0, p) + ins + t.value.slice(p); t.focus(); };
+      cc.appendChild(b);
+    });
+    var pre = $("preset"); pre.textContent = ""; var p0 = el("option", null, "Hazır formüller…"); p0.value = ""; pre.appendChild(p0);
+    S.scores.forEach(function (s) { var o = el("option", null, s.label + ": " + s.formula); o.value = s.formula; pre.appendChild(o); });
+    if (nums.length >= 2) { var a = nums.filter(function (x) { return x !== "formul" && !S.scores.some(function (s) { return s.name === x; }) && TEAMC.indexOf(fold(x)) < 0; }); if (a.length >= 2) { var o2 = el("option", null, "Oran: " + a[0] + " / " + a[1]); o2.value = "ratio(" + a[0] + ", " + a[1] + ")"; pre.appendChild(o2); var o3 = el("option", null, "Ağırlıklı toplam: " + a[0] + "*2 + " + a[1]); o3.value = a[0] + "*2 + " + a[1]; pre.appendChild(o3); } }
+    S.cols.filter(function (c) { return S.rows.some(function (r) { return listOf(r[c]); }); }).slice(0, 1).forEach(function (c) { var o = el("option", null, "Liste uzunluğu: count(" + c + ")"); o.value = "count(" + c + ")"; pre.appendChild(o); });
+    if (!S.show || !S.show.every(function (c) { return allCols().indexOf(c) >= 0; })) {
+      var tc = teamCol(); var base = [];
+      if (tc) base.push(tc);
+      if (S.formula) base.push("formul");
+      S.scores.forEach(function (s) { base.push(s.name); });
+      allCols().forEach(function (c) { if (base.length < 7 && base.indexOf(c) < 0 && !S.rows.slice(0, 50).some(function (r) { return listOf(r[c]); }) && fold(c) !== "country") base.push(c); });
+      S.show = base;
+    } else if (S.formula && S.show.indexOf("formul") < 0) S.show.splice(1, 0, "formul");
+    var cp = $("colpick"); cp.textContent = "";
+    allCols().forEach(function (c) { var b = el("span", "chip" + (S.show.indexOf(c) >= 0 ? " on" : ""), human(c)); b.onclick = function () { var i = S.show.indexOf(c); if (i >= 0) S.show.splice(i, 1); else S.show.push(c); b.classList.toggle("on"); renderTable(); }; cp.appendChild(b); });
+    $("anal").hidden = false; $("tblcard").hidden = false;
+  }
+
+  // ---- Suzme ----
+  function applyFilter() {
+    var q = fold($("q").value).split(/\s+/).filter(Boolean), fc = $("fcol").value, fo = $("fop").value, fv = $("fval").value.trim();
+    var fvn = Number(fv.replace(",", "."));
+    S.filtered = S.rows.filter(function (r) {
+      if (q.length) { var h = fold(Object.keys(r).map(function (k) { return r[k]; }).join(" ")); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
+      if (fc && fv !== "") {
+        var v = r[fc];
+        if (fo === "has") return fold(v).indexOf(fold(fv)) >= 0;
+        if (fo === "eq") return isNum(v) && isFinite(fvn) ? v === fvn : fold(v) === fold(fv);
+        if (fo === "ne") return isNum(v) && isFinite(fvn) ? v !== fvn : fold(v) !== fold(fv);
+        var x = isNum(v) ? v : Number(v); if (!isFinite(x) || !isFinite(fvn)) return false;
+        return fo === "gt" ? x > fvn : fo === "gte" ? x >= fvn : fo === "lt" ? x < fvn : x <= fvn;
+      }
+      return true;
+    });
+    if (S.sort) {
+      var k = S.sort, d = S.order === "asc" ? 1 : -1;
+      S.filtered.sort(function (a, b) { var p = a[k], q2 = b[k]; if (isNum(p) && isNum(q2)) return d * (p - q2); if (p == null || p === "") return 1; if (q2 == null || q2 === "") return -1; return d * String(p).localeCompare(String(q2), "tr"); });
+    }
+  }
+
+  // ---- Analiz ----
+  function vals(rows, c) { return rows.map(function (r) { return r[c]; }).filter(isNum); }
+  function stat(v) { if (!v.length) return null; var s = v.slice().sort(function (a, b) { return a - b; }), n = s.length, sum = 0; s.forEach(function (x) { sum += x; }); var mean = sum / n, sd = 0; s.forEach(function (x) { sd += (x - mean) * (x - mean); }); return { n: n, min: s[0], max: s[n - 1], mean: mean, median: n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2, sd: Math.sqrt(sd / n), sorted: s }; }
+  function renderStats() {
+    var m = $("metric").value, st = stat(vals(S.filtered, m)), box = $("stats"); box.textContent = "";
+    var items = st ? [["Kayıt", st.n], ["En düşük", st.min], ["En yüksek", st.max], ["Ortalama", st.mean], ["Medyan", st.median], ["Std. sapma", st.sd]] : [["Kayıt", 0]];
+    items.forEach(function (x) { var d = el("div", "stat"); d.appendChild(el("span", "mu", x[0])); d.appendChild(el("b", null, fmt(x[1]))); box.appendChild(d); });
+    // takimim
+    var mb = $("mebox"); mb.textContent = "";
+    var me = parseInt($("me").value, 10), tc = teamCol();
+    if (me && tc) {
+      var row = S.rows.filter(function (r) { return Number(r[tc]) === me; })[0];
+      var d = el("div", "me-box");
+      if (!row) d.textContent = "#" + me + " bu veri kümesinde yok." + (S.cmd ? " Takım sayfasında şehir/il verisi görünebilir: " : "");
+      if (!row) { var a = el("a", null, "/takim/" + me); a.href = "/takim/" + me; d.appendChild(a); }
+      else {
+        var v = row[m];
+        var all = vals(S.filtered, m), better = all.filter(function (x) { return x > v; }).length, below = all.filter(function (x) { return x < v; }).length;
+        d.appendChild(el("b", null, "#" + me + ": " + human(m) + " = " + fmt(v)));
+        if (isNum(v) && all.length) d.appendChild(document.createTextNode(" · " + all.length + " kayıt içinde " + (better + 1) + ". · kayıtların %" + Math.round(below / Math.max(1, all.length - 1) * 100) + "'inden yüksek" + (st ? " · ortalamanın " + (v >= st.mean ? "üstünde" : "altında") : "")));
+        var tl = el("a", null, " Takım sayfası →"); tl.href = "/takim/" + me; d.appendChild(document.createTextNode(" ")); d.appendChild(tl);
+      }
+      mb.appendChild(d);
+    }
+    renderHist(st, m, me && tc ? S.rows.filter(function (r) { return Number(r[tc]) === me; })[0] : null);
+    renderGroups(m);
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function renderHist(st, m, meRow) {
+    var box = $("hist"); box.textContent = "";
+    if (!st) { box.appendChild(el("p", "mu", "Sayısal değer yok.")); return; }
+    var B = Math.min(12, Math.max(4, Math.round(Math.sqrt(st.n)))), lo = st.min, hi = st.max, w = (hi - lo) / B || 1, cnt = [];
+    for (var i = 0; i < B; i++) cnt.push(0);
+    st.sorted.forEach(function (x) { var k = Math.min(B - 1, Math.floor((x - lo) / w)); cnt[k]++; });
+    var W = 360, Hh = 170, pad = 22, mx = Math.max.apply(null, cnt) || 1, bw = (W - pad) / B;
+    var s = svgEl("svg", { viewBox: "0 0 " + W + " " + (Hh + 30), width: "100%", role: "img", "aria-label": human(m) + " dağılımı" });
+    var meK = meRow && isNum(meRow[m]) ? Math.min(B - 1, Math.floor((meRow[m] - lo) / w)) : -1;
+    cnt.forEach(function (c, i) {
+      var h = c / mx * Hh, r = svgEl("rect", { x: pad + i * bw + 1, y: Hh - h + 4, width: Math.max(1, bw - 2), height: h, rx: 2, fill: i === meK ? "var(--accent)" : "var(--bar2)" });
+      var t = svgEl("title", {}); t.textContent = fmt(lo + i * w) + " – " + fmt(lo + (i + 1) * w) + ": " + c + " kayıt"; r.appendChild(t); s.appendChild(r);
+    });
+    var t1 = svgEl("text", { x: pad, y: Hh + 20 }); t1.textContent = fmt(lo); s.appendChild(t1);
+    var t2 = svgEl("text", { x: W, y: Hh + 20, "text-anchor": "end" }); t2.textContent = fmt(hi); s.appendChild(t2);
+    var t3 = svgEl("text", { x: 0, y: 12 }); t3.textContent = mx; s.appendChild(t3);
+    box.appendChild(s);
+    if (meK >= 0) box.appendChild(el("p", "mu", "Koyu çubuk: takımının bulunduğu aralık."));
+  }
+  function renderGroups(m) {
+    var g = $("group").value, box = $("groups"); box.textContent = "";
+    $("grouptitle").textContent = g ? human(g) + " grubuna göre " + human(m) + " ortalaması" : "Gruplara göre ortalama";
+    if (!g) { box.appendChild(el("p", "mu", "Gruplamak için bir sütun seç (örn. il).")); return; }
+    var map = {};
+    S.filtered.forEach(function (r) { var k = r[g]; if (k == null || k === "" || !isNum(r[m])) return; var f = fold(k); if (!map[f]) map[f] = { name: String(k), sum: 0, n: 0 }; map[f].sum += r[m]; map[f].n++; });
+    var arr = Object.keys(map).map(function (k) { var x = map[k]; x.avg = x.sum / x.n; return x; }).sort(function (a, b) { return b.avg - a.avg; }).slice(0, 15);
+    if (!arr.length) { box.appendChild(el("p", "mu", "Gösterilecek grup yok.")); return; }
+    var mx = Math.max.apply(null, arr.map(function (x) { return Math.abs(x.avg); })) || 1, W = 360, rh = 20, lw = 120;
+    var s = svgEl("svg", { viewBox: "0 0 " + W + " " + (arr.length * rh + 4), width: "100%", role: "img", "aria-label": "Grup ortalamaları" });
+    arr.forEach(function (x, i) {
+      var y = i * rh + 2, t = svgEl("text", { x: lw - 6, y: y + 13, "text-anchor": "end" }); t.textContent = x.name.length > 18 ? x.name.slice(0, 17) + "…" : x.name; s.appendChild(t);
+      var bw = Math.max(1, Math.abs(x.avg) / mx * (W - lw - 60)), r = svgEl("rect", { x: lw, y: y + 3, width: bw, height: rh - 6, rx: 3, fill: "var(--bar)" });
+      var ti = svgEl("title", {}); ti.textContent = x.name + ": ortalama " + fmt(x.avg) + " (" + x.n + " kayıt)"; r.appendChild(ti); s.appendChild(r);
+      var v = svgEl("text", { x: lw + bw + 4, y: y + 13 }); v.textContent = fmt(x.avg) + " (" + x.n + ")"; s.appendChild(v);
+    });
+    box.appendChild(s);
+  }
+
+  // ---- Tablo ----
+  function renderTable() {
+    var t = $("tbl"); t.textContent = "";
+    var cols = S.show.filter(function (c) { return allCols().indexOf(c) >= 0; });
+    var tc = teamCol(), me = parseInt($("me").value, 10);
+    var hr = el("tr");
+    cols.forEach(function (c) { var th = el("th", null, human(c) + (S.sort === c ? (S.order === "asc" ? " ▲" : " ▼") : "")); th.title = c + " – sıralamak için dokun"; th.onclick = function () { if (S.sort === c) S.order = S.order === "asc" ? "desc" : "asc"; else { S.sort = c; S.order = "desc"; } S.page = 0; render(); }; hr.appendChild(th); });
+    var th0 = el("thead"); th0.appendChild(hr); t.appendChild(th0);
+    var tb = el("tbody"), n = S.filtered.length, pages = Math.max(1, Math.ceil(n / PAGE)); if (S.page >= pages) S.page = pages - 1;
+    S.filtered.slice(S.page * PAGE, S.page * PAGE + PAGE).forEach(function (r) {
+      var tr = el("tr"); if (me && tc && Number(r[tc]) === me) tr.className = "me";
+      cols.forEach(function (c) {
+        var v = r[c], td = el("td");
+        if (c === tc && v != null) { var a = el("a", null, "#" + v); a.href = "/takim/" + encodeURIComponent(v); if (S.mode === "ev") a.onclick = (function (nn) { return function (ev2) { ev2.preventDefault(); openCard(nn); }; })(v); td.appendChild(a); }
+        else if (isNum(v)) { td.className = "num"; td.textContent = fmt(v); }
+        else { var L = listOf(v); if (L && L.length > 1) { var d = el("details"); d.appendChild(el("summary", null, L.length + " öğe")); d.appendChild(el("div", null, L.join("; "))); td.className = "long"; td.appendChild(d); } else { td.textContent = v == null ? "—" : String(v); if (String(v || "").length > 40) td.className = "long"; } }
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    $("count").textContent = "(" + n + (n !== S.rows.length ? " / " + S.rows.length : "") + ")";
+    $("pinfo").textContent = (S.page + 1) + " / " + pages; $("prev").disabled = S.page === 0; $("next").disabled = S.page >= pages - 1;
+  }
+  function render() { applyFilter(); renderStats(); renderTable(); writeHash(); }
+
+  function csv() {
+    var cols = allCols(), esc = function (v) { v = v == null ? "" : String(v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [cols.map(esc).join(",")].concat(S.filtered.map(function (r) { return cols.map(function (c) { return esc(r[c]); }).join(","); }));
+    var b = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" }), a = el("a"); a.href = URL.createObjectURL(b); a.download = ((S.cmd && S.cmd.name) || "veri") + ".csv"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ---- Olaylar ----
+  var deb; function later(f) { clearTimeout(deb); deb = setTimeout(f, 200); }
+  $("ds").onchange = function () { S.cmd = S.cmds.filter(function (c) { return c.name === $("ds").value; })[0]; resetView(); loadData(); };
+  $("run").onclick = function () { S.formula = $("formula").value.trim(); S.sort = S.formula ? "formul" : S.sort; S.order = "desc"; S.page = 0; loadData(); };
+  $("clearf").onclick = function () { $("formula").value = ""; S.formula = ""; S.sort = null; if (S.show) S.show = S.show.filter(function (c) { return c !== "formul"; }); loadData(); };
+  $("preset").onchange = function () { if ($("preset").value) { $("formula").value = $("preset").value; $("run").onclick(); } };
+  $("formula").onkeydown = function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey || !e.shiftKey)) { e.preventDefault(); $("run").onclick(); } };
+  ["q", "fval", "me"].forEach(function (id) { $(id).oninput = function () { S.page = 0; later(render); }; });
+  ["fcol", "fop", "metric", "group"].forEach(function (id) { $(id).onchange = function () { if (id === "metric") { S.sort = $("metric").value; S.order = "desc"; } S.page = 0; render(); }; });
+  $("fclear").onclick = function () { $("q").value = ""; $("fval").value = ""; $("fcol").value = ""; render(); };
+  $("prev").onclick = function () { S.page--; renderTable(); }; $("next").onclick = function () { S.page++; renderTable(); };
+  $("csv").onclick = csv;
+  $("share").onclick = function () { writeHash(); var u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { $("share").textContent = "Kopyalandı ✓"; setTimeout(function () { $("share").textContent = "Bağlantıyı kopyala"; }, 1500); }, function () { prompt("Bağlantı:", u); }); };
+  $("fnlist").textContent = FNS.join(", ");
+  function resetView() { S.formula = ""; $("formula").value = ""; S.show = null; S.sort = null; S.page = 0; S.card = null; $("pcard").textContent = ""; }
+  function setMode(m) {
+    S.mode = m; $("tab-ev").classList.toggle("on", m === "ev"); $("tab-ds").classList.toggle("on", m === "ds");
+    $("evrow").style.display = m === "ev" ? "" : "none"; $("dsrow").style.display = m === "ds" ? "" : "none"; $("s1title").textContent = m === "ev" ? "1. Regional seç" : "1. Veri kümesi seç";
+    if (m !== "ev") { $("teamsCard").hidden = true; $("pcard").textContent = ""; }
+  }
+  $("tab-ev").onclick = function () { if (S.mode === "ev") return; setMode("ev"); resetView(); (S.evs.length ? Promise.resolve() : loadEvents()).then(function () { S.ev = S.ev || S.evs[0]; if (S.ev) { $("ev").value = S.ev.key; return loadData(); } }); };
+  $("tab-ds").onclick = function () { if (S.mode === "ds") return; setMode("ds"); resetView(); (S.cmds.length ? Promise.resolve() : loadCommands()).then(function () { S.cmd = S.cmd || S.cmds[0]; if (S.cmd) { $("ds").value = S.cmd.name; return loadData(); } }); };
+  $("ev").onchange = function () { S.ev = S.evs.filter(function (e) { return e.key === $("ev").value; })[0]; resetView(); loadData(); };
+  $("evyear").onchange = function () { loadEvents().then(function () { S.ev = S.evs[0]; if (S.ev) { $("ev").value = S.ev.key; resetView(); loadData(); } }); };
+
+  var H = readHash();
+  if (H.f) { S.formula = H.f; $("formula").value = H.f; }
+  if (H.t) S.card = H.t;
+  setupControls.hash = H;
+  if (H.mode === "ds" || (H.d && !H.e)) {
+    setMode("ds");
+    loadCommands().then(function () {
+      if (!S.cmds.length) return;
+      var pick = H.d && S.cmds.filter(function (c) { return c.name === H.d; })[0];
+      S.cmd = pick || S.cmds[0]; $("ds").value = S.cmd.name;
+      return loadData();
+    }).catch(function (e) { $("dsinfo").textContent = "Liste alınamadı: " + e.message; });
+  } else {
+    if (H.y) $("evyear").value = H.y;
+    loadEvents().then(function () {
+      var pick = H.e && S.evs.filter(function (e) { return e.key === H.e; })[0];
+      if (!pick && H.e) { pick = { key: H.e, name: H.e }; }
+      // varsayilan: en yakin resmi regional (gelecek ya da gecmis)
+      S.ev = pick || S.evs.filter(function (e) { return !e.offseason; })[0] || S.evs[0];
+      if (!S.ev) return;
+      if ($("ev").querySelector('option[value="' + S.ev.key + '"]')) $("ev").value = S.ev.key;
+      return loadData();
+    }).catch(function (e) { $("dsinfo").textContent = "Liste alınamadı: " + e.message; });
+  }
+})();
+</script>
+</body>

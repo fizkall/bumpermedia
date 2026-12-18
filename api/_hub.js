@@ -21,7 +21,7 @@ const PARAM_RE = /^[a-z][a-z0-9_]{0,30}$/;
 const TYPES = new Set(["string", "integer", "number", "boolean"]);
 const KINDS = new Set(["dataset", "wiki", "route"]);
 const RESERVED = new Set(["register", "unregister", "list"]);
-const RESERVED_ARGS = new Set(["limit", "offset", "q", "sort", "order", "format"]);
+const RESERVED_ARGS = new Set(["limit", "offset", "q", "sort", "order", "format", "formula", "formul"]);
 const SITE = "https://bumpermedia.online";
 
 const err = (msg, code) => Object.assign(new Error(msg), { code: code || 400 });
@@ -270,6 +270,7 @@ function readArgs(c, args) {
   out.q = str(args.q, 200) || undefined;
   out.limit = Math.min(200, Math.max(1, parseInt(args.limit, 10) || 50));
   out.offset = Math.max(0, parseInt(args.offset, 10) || 0);
+  if (args.formula) out.formula = str(args.formula, 400);
   if (args.sort) { out.sort = str(args.sort, 80); out.order = String(args.order || "").toLowerCase() === "asc" ? "asc" : "desc"; }
   return out;
 }
@@ -421,15 +422,21 @@ async function execCommand(name, rawArgs) {
     }
     if (a.q) { const w = fold(a.q).split(/\s+/).filter(Boolean); rows = rows.filter(({ r: row }) => { const h = fold(Object.values(row).join(" ")); return w.every((x) => h.includes(x)); }); }
     // Puan sutunlari satira eklenir (ad: puanin adi); sort=puan ya da herhangi bir sutun
-    const withScores = ({ r, i }) => { if (!SC.length) return r; const o = Object.assign({}, r); for (const sc of SC) { const v = sc.values && sc.values[i]; if (v) o[sc.name] = v[1]; } return o; };
+    // formula: ziyaretcinin kendi formulu (guvenli, kod calistirmaz) her satira "formul" sutunu olarak eklenir; sort=formul
+    let FX = null;
+    if (a.formula) { FX = F().compile(a.formula); const cols0 = ds.columns || []; const unk = FX.columns.filter((x) => !cols0.includes(x)); if (unk.length) throw err("Formülde bilinmeyen sütun: " + unk.join(", ") + " (sütunlar: " + cols0.join(", ") + ")"); for (const x of rows) x.f = rnd(FX.run(x.r), 4); }
+    const withScores = ({ r, i, f }) => { if (!SC.length && !FX) return r; const o = Object.assign({}, r); for (const sc of SC) { const v = sc.values && sc.values[i]; if (v) o[sc.name] = v[1]; } if (FX) o.formul = f; return o; };
     if (a.sort) {
       const sc = SC.find((x) => x.name === a.sort), cols = ds.columns || [];
-      if (!sc && !cols.includes(a.sort)) throw err("sort: sütun ya da puan adı olmalı (" + cols.concat(SC.map((x) => x.name)).join(", ") + ")");
-      const key = sc ? ({ i }) => (sc.values[i] ? sc.values[i][1] : -Infinity) : ({ r }) => r[a.sort];
+      const byF = a.sort === "formul" && FX;
+      if (!sc && !byF && !cols.includes(a.sort)) throw err("sort: sütun ya da puan adı olmalı (" + cols.concat(SC.map((x) => x.name)).join(", ") + ")");
+      const key = byF ? ({ f }) => f : sc ? ({ i }) => (sc.values[i] ? sc.values[i][1] : -Infinity) : ({ r }) => r[a.sort];
       const dir = a.order === "asc" ? 1 : -1;
       rows.sort((x, y) => { const p = key(x), q = key(y); const pn = typeof p === "number", qn = typeof q === "number"; return dir * (pn && qn ? p - q : String(p == null ? "" : p).localeCompare(String(q == null ? "" : q), "tr")); });
     }
-    return Object.assign(base, { source: c.source, updatedAt: ds.updatedAt, total: rows.length, offset: a.offset, limit: a.limit,
+    let fstats;
+    if (FX && rows.length) { const v = rows.map((x) => x.f).sort((p, q) => p - q), n = v.length; fstats = { n, min: v[0], max: v[n - 1], mean: rnd(v.reduce((s0, x) => s0 + x, 0) / n, 4), median: n % 2 ? v[(n - 1) / 2] : rnd((v[n / 2 - 1] + v[n / 2]) / 2, 4) }; }
+    return Object.assign(base, { source: c.source, updatedAt: ds.updatedAt, columns: ds.columns || [], labels: ds.labels || undefined, formula_stats: fstats, total: rows.length, offset: a.offset, limit: a.limit,
       scores: SC.length ? SC.map(scoreMeta) : undefined, rows: rows.slice(a.offset, a.offset + a.limit).map(withScores), page: SITE + "/kaynaklar/wiki/" + c.source });
   }
   if (c.kind === "wiki") { const w = await fetchWiki(c.source, { live: false }); return Object.assign(base, w); }
@@ -668,12 +675,71 @@ async function teamDataByNumber(n) {
 }
 async function attachList() { const a = await readAttach(); return Object.entries(a.datasets || {}).map(([slug, c]) => Object.assign({ slug }, c)); }
 
+// ---------- Regional (etkinlik) verisi: analiz sayfasi icin takim basina tek tablo ----------
+// TBA: takimlar, siralama, OPR/DPR/CCWM · Statbotics: EPA · Wiki Hub: takima bagli puanlar (sanayi puani vb.)
+const EV_LABELS = { team: "Takım", takim_adi: "Takım adı", sehir: "Şehir", il: "İl / eyalet", ulke: "Ülke", sira: "Sıra", galibiyet: "Galibiyet", maglubiyet: "Mağlubiyet",
+  beraberlik: "Beraberlik", mac: "Maç", siralama_puani: "Sıralama puanı", opr: "OPR", dpr: "DPR", ccwm: "CCWM", epa: "EPA (Statbotics)" };
+async function eventData(key, opts) {
+  opts = opts || {};
+  key = String(key || "").toLowerCase();
+  if (!/^\d{4}[a-z0-9]{1,16}$/.test(key)) throw err("Geçersiz etkinlik anahtarı (örn. 2026tuis)");
+  const T = require("./_tba"), SB = require("./_statbotics");
+  const settle = (p) => Promise.race([p.then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e && e.message || e) })), new Promise((ok) => setTimeout(() => ok({ ok: false, e: "zaman aşımı" }), 9000))]);
+  const [ev, tm, rk, op, ep] = await Promise.all([
+    settle(T.tba("/event/" + key, 3600000)), settle(T.tba("/event/" + key + "/teams/simple", 3600000)), settle(T.tba("/event/" + key + "/rankings", 300000)),
+    settle(T.tba("/event/" + key + "/oprs", 600000)), settle(SB.eventEpas(key)),
+  ]);
+  if (!ev.ok || !ev.v) throw err(ev.ok ? "Etkinlik bulunamadı: " + key : "Etkinlik bilgisi alınamadı (TBA)", ev.ok ? 404 : 502);
+  const rank = new Map(); for (const r of ((rk.ok && rk.v) || {}).rankings || []) rank.set(T.num(r.team_key), r);
+  const o = (op.ok && op.v) || {}, epa = new Map(((ep.ok && ep.v) || []).map((x) => [Number(x.team), x.epa]));
+  let world = null; try { world = await W().data(); } catch (e) {}
+  const rows = [], scoreLabels = {};
+  for (const t of ((tm.ok && tm.v) || []).slice().sort((a, b) => a.team_number - b.team_number)) {
+    const n = t.team_number, r = rank.get(n), k = "frc" + n;
+    const row = { team: n, takim_adi: t.nickname || t.name || "", sehir: t.city || "", il: t.state_prov || "", ulke: t.country || "",
+      sira: r ? r.rank : null, galibiyet: r && r.record ? r.record.wins : null, maglubiyet: r && r.record ? r.record.losses : null, beraberlik: r && r.record ? r.record.ties : null,
+      mac: r ? r.matches_played : null, siralama_puani: r && r.sort_orders ? T.r2(r.sort_orders[0]) : null,
+      opr: o.oprs ? T.r2(o.oprs[k]) : null, dpr: o.dprs ? T.r2(o.dprs[k]) : null, ccwm: o.ccwms ? T.r2(o.ccwms[k]) : null, epa: epa.has(n) ? epa.get(n) : null };
+    // Wiki Hub: takima bagli veri kumelerinin puanlari
+    const wt = world && world.byNumber.get(n);
+    if (wt) { try { for (const d of await teamData(wt)) for (const sc of d.scores || []) { row[sc.name] = sc.value; scoreLabels[sc.name] = sc.label; } } catch (e) {} }
+    rows.push(row);
+  }
+  const columns = []; for (const r of rows) for (const c of Object.keys(r)) if (!columns.includes(c)) columns.push(c);
+  // ziyaretci formulu (guvenli)
+  let fstats;
+  if (opts.formula) {
+    const fx = F().compile(str(opts.formula, 400)), unk = fx.columns.filter((x) => !columns.includes(x));
+    if (unk.length) throw err("Formülde bilinmeyen sütun: " + unk.join(", ") + " (sütunlar: " + columns.join(", ") + ")");
+    for (const r of rows) r.formul = rnd(fx.run(r), 4);
+    const v = rows.map((r) => r.formul).sort((p, q) => p - q), nn = v.length;
+    if (nn) fstats = { n: nn, min: v[0], max: v[nn - 1], mean: rnd(v.reduce((s0, x) => s0 + x, 0) / nn, 4), median: nn % 2 ? v[(nn - 1) / 2] : rnd((v[nn / 2 - 1] + v[nn / 2]) / 2, 4) };
+  }
+  const e = ev.v;
+  return { event: { key, name: e.name, year: e.year, city: e.city, country: e.country, start_date: e.start_date, end_date: e.end_date, type: e.event_type_string, page: SITE + "/kaynaklar/" + (e.event_type === 99 || e.event_type === 100 ? "offseason" : "yarisma") + "/tba-" + key },
+    total: rows.length, columns, labels: Object.assign({}, EV_LABELS, scoreLabels), formula_stats: fstats, rows,
+    sources: { tba: "ok", rankings: rk.ok ? "ok" : rk.e, opr: op.ok ? "ok" : op.e, statbotics: ep.ok ? "ok" : ep.e },
+    note: "Sıralama, OPR/DPR/CCWM: The Blue Alliance · EPA: Statbotics · Puanlar: Bumper Media Wiki Hub (bölge verileri takımı değil, bölgeyi anlatır).", fetchedAt: new Date().toISOString() };
+}
+// Etkinlik listesi: Turkiye (TBA + wiki) ya da bir yilin tum etkinlikleri
+async function eventList(q) {
+  q = q || {};
+  if (!q.year || q.country === "tr" || q.country === "turkiye") {
+    const L = await require("./_kb").trEvents();
+    return { scope: "Türkiye", events: L.filter((e) => e.key).map((e) => ({ key: e.key, name: e.name, year: e.year, date: e.date, city: e.city, type: e.type, offseason: !!e.off })) };
+  }
+  const y = parseInt(q.year, 10); if (!(y >= 1992 && y <= 2100)) throw err("Geçersiz yıl");
+  const L = await require("./_tba").tba("/events/" + y + "/simple", 6 * 3600e3);
+  return { scope: String(y), events: (L || []).map((e) => ({ key: e.key, name: e.name, year: y, date: e.start_date, city: e.city, country: e.country, type: e.event_type, offseason: e.event_type === 99 || e.event_type === 100 })).sort((a, b) => String(a.date).localeCompare(String(b.date))) };
+}
+
 // ---------- MCP ----------
 function mcpToolDef(c) {
   const props = {}, req = [];
   for (const p of c.params || []) { props[p.name] = Object.assign({ type: p.type }, p.description ? { description: p.description } : {}, p.enum ? { enum: p.enum } : {}); if (p.required) req.push(p.name); }
   if (c.kind === "dataset") { props.q = { type: "string", description: "Free-text search across all columns" }; props.offset = { type: "integer", minimum: 0 };
-    props.sort = { type: "string", description: "Sort by a column or a score name (score values are added to each row)" }; props.order = { type: "string", enum: ["desc", "asc"] }; }
+    props.sort = { type: "string", description: "Sort by a column or a score name (score values are added to each row)" }; props.order = { type: "string", enum: ["desc", "asc"] };
+    props.formula = { type: "string", maxLength: 400, description: "Optional safe formula over the columns (e.g. osb_sayisi*2 + count(names)); its value is added to each row as formul and can be sorted with sort=formul" }; }
   if (c.kind !== "wiki") props.limit = { type: "integer", minimum: 1, maximum: 200, default: 50 };
   return { name: toolName(c.name), title: c.title, description: c.description + " (Dynamic Bumper Media Wiki Hub command; REST: GET /api/v1/commands/" + c.name + ")",
     inputSchema: Object.assign({ type: "object", properties: props, additionalProperties: false }, req.length ? { required: req } : {}),
@@ -699,4 +765,4 @@ function claudeBlock(list) {
   return L.join("\n");
 }
 
-module.exports = { setScore, prepare, scoreConfigs, computeScores, teamData, teamDataByNumber, attachList, setAttach, compile, compileText, compileData, ingest, registerCommand, unregisterCommand, listCommands, execCommand, fetchWiki, mcpTools, mcpToolDef, toolName, claudeBlock, toMarkdown, _reset: () => { REG = null; } };
+module.exports = { eventData, eventList, setScore, prepare, scoreConfigs, computeScores, teamData, teamDataByNumber, attachList, setAttach, compile, compileText, compileData, ingest, registerCommand, unregisterCommand, listCommands, execCommand, fetchWiki, mcpTools, mcpToolDef, toolName, claudeBlock, toMarkdown, _reset: () => { REG = null; } };

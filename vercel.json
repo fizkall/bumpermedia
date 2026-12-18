@@ -251,6 +251,10 @@
   ],
   "rewrites": [
     {
+      "source": "/analiz",
+      "destination": "/analiz.html"
+    },
+    {
       "source": "/haber/:id([a-z0-9-]{1,120})",
       "destination": "/api/world?p=kb-page/olay/:id&via=haber"
     },
