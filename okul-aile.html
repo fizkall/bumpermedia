@@ -78,7 +78,11 @@ function log(m) { const l = $("log"); if (l) { l.textContent += m + "\n"; l.scro
 
 async function loadTeams() {
   const c = ls.get("trTeams", null);
-  if (c && Date.now() - c.t < 864e5) S.teams = c.v;
+  let emb = null; try { if (window.BMNative && window.BMNative.teams) emb = JSON.parse(window.BMNative.teams()); } catch (e) {}
+  if (emb && emb.teams && emb.teams.length && !(c && c.t > emb.t && Date.now() - c.t < 864e5)) {
+    S.teams = emb.teams.map((t) => ({ n: t[0], name: t[1], school: t[2] || "", city: t[3] || "", state: t[4] || "" })); S.embedded = emb.t;
+    http("/api/world/teams?country=Turkey&limit=1000&fields=number,name,school,city,state").then((r) => { const j = JSON.parse(r.text); if ((j.teams || []).length) ls.set("trTeams", { t: Date.now(), v: j.teams.map((t) => ({ n: t.number, name: t.name, school: t.school || "", city: t.city || "", state: t.state || "" })).sort((a, b) => a.n - b.n) }); }).catch(() => {});
+  } else if (c && Date.now() - c.t < 864e5) S.teams = c.v;
   else {
     const r = await http("/api/world/teams?country=Turkey&limit=1000&fields=number,name,school,city,state");
     const j = JSON.parse(r.text); S.teams = (j.teams || []).map((t) => ({ n: t.number, name: t.name, school: t.school || "", city: t.city || "", state: t.state || "" }));
@@ -101,6 +105,9 @@ function viewList() {
     ${NATIVE ? "" : '<div class="warn" style="margin-top:8px">Tarayıcıda okul sitelerine bağlanılamaz (CORS). Taramak için Bumper Okul Verisi uygulamasını kullan; burada yalnızca elle giriş ve gönderme çalışır.</div>'}
   </div>
   <div class="row"><input id="q" placeholder="Takım no, ad, okul ya da şehir" value="${esc(S.q)}" style="flex:1"><select id="flt" style="flex:0 0 130px"><option value="all">Tümü</option><option value="miss">Verisi yok</option></select></div>
+  <div class="card"><b>Otomatik tara</b><div class="mu">Verisi olmayan her okul için siteyi kendisi bulur (MEB alan adı tahmini, olmazsa arama), aile birliği belgelerini okur, gelir-gideri kaydeder. Okullar arasında bekler; uzun sürebilir, ekran açık kalır. Otomatik okunanlar "kontrol edilmedi" notuyla kaydedilir.</div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="auto">${AUTO.run ? "Durdur" : "Otomatik tara"}</button><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="autoSend" style="width:auto"> bitince Wiki'ye gönder</label><button class="btn sm" id="autoReset">Taramayı sıfırla</button></div>
+    <div id="autoBox" ${AUTO.run ? "" : "hidden"}><div class="mu" id="autoSt"></div><div class="log" id="autoLog"></div></div></div>
   <div class="row" style="margin:8px 0"><button class="btn pri" id="send" ${pending ? "" : "disabled"}>Wiki'ye gönder (${pending})</button><button class="btn" id="md">Markdown paylaş</button><button class="btn" id="set">Anahtar</button></div>
   <div id="list"></div>`;
   $("flt").value = ls.get("flt", "all") === "miss" ? "miss" : "all";
@@ -109,12 +116,14 @@ function viewList() {
     const L = S.teams.filter((t) => (f !== "miss" || (!sent.has(t.n) && !localRows(t.n).length)) && (!q || fold([t.n, t.name, t.school, t.city, t.state].join(" ")).includes(q)));
     $("list").innerHTML = L.slice(0, 300).map((t) => {
       const h = hubRows(t.n).length, l = localRows(t.n).length;
-      return `<div class="card team" data-n="${t.n}"><div style="min-width:0"><span class="tn">#${t.n}</span> ${esc(t.name)}<div class="mu">${esc(t.school || "okul bilgisi yok")} · ${esc(t.city || t.state)}</div></div><div>${h ? '<span class="bd ok">Wiki ' + h + "</span>" : ""}${l ? '<span class="bd acc">yeni ' + l + "</span>" : ""}</div></div>`;
+      const a = ls.get("auto_" + t.n, null);
+      return `<div class="card team" data-n="${t.n}"><div style="min-width:0"><span class="tn">#${t.n}</span> ${esc(t.name)}<div class="mu">${esc(t.school || "okul bilgisi yok")} · ${esc(t.city || t.state)}</div></div><div>${h ? '<span class="bd ok">Wiki ' + h + "</span>" : ""}${l ? '<span class="bd acc">yeni ' + l + "</span>" : ""}${a && !l ? '<span class="bd">' + esc(a.st) + "</span>" : ""}</div></div>`;
     }).join("") || '<div class="mu">Sonuç yok.</div>';
     document.querySelectorAll(".team").forEach((d) => d.onclick = () => { location.hash = "#t" + d.dataset.n; });
   };
   $("q").oninput = draw; $("flt").onchange = draw; draw();
   $("send").onclick = send; $("md").onclick = shareMd; $("set").onclick = viewKey;
+  $("auto").onclick = runAuto; $("autoReset").onclick = () => { if (AUTO.run) return; S.teams.forEach((t) => { try { localStorage.removeItem("auto_" + t.n); } catch (e) {} }); draw(); };
 }
 
 /* ---- Anahtar ---- */
@@ -182,40 +191,75 @@ function money(s) {
   const v = Number(s); return isFinite(v) && v >= 0 && v < 1e10 ? Math.round(v * 100) / 100 : null;
 }
 
-/* ---- Arama: DuckDuckGo HTML sonuclari (cihazdan, kullanici dokununca bir istek) ---- */
+/* ---- Arama: DuckDuckGo HTML sonuclari (cihazdan; engellenirse bir sure durur, asmaya calismaz) ---- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let ddgBlockedUntil = 0;
 async function ddg(q) {
+  if (Date.now() < ddgBlockedUntil) throw new Error("arama motoru çok istek nedeniyle bir süre kapalı");
   const r = await http("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(q), { headers: { "Accept-Language": "tr-TR,tr;q=0.9" } });
   const d = new DOMParser().parseFromString(r.text, "text/html"), out = [];
   d.querySelectorAll("a.result__a").forEach((a) => {
     let h = a.getAttribute("href") || ""; const m = /[?&]uddg=([^&]+)/.exec(h); if (m) h = decodeURIComponent(m[1]);
     if (/^https?:\/\//.test(h)) out.push({ url: h, title: a.textContent.trim() });
   });
+  if (!out.length && (r.status === 202 || r.status === 403 || r.status === 429 || /anomaly|captcha|unusual traffic/i.test(r.text))) {
+    ddgBlockedUntil = Date.now() + 15 * 60e3; throw new Error("arama motoru istekleri durdurdu; 15 dk sonra tekrar denenecek");
+  }
   return out;
 }
-async function findSite(n) {
-  const t = teamOf(n), school = $("school").value || t.school; $("sites").innerHTML = '<div class="mu">Aranıyor…</div>';
+
+/* ---- Okul adi -> MEB alan adi tahmini ---- */
+function trSchool(s) {
+  let x = " " + fold(s).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ";
+  const R = [[/ vocational and technical anatolian high ?school /, " mesleki ve teknik anadolu lisesi "], [/ (technical and vocational|vocational( and technical)?) high ?school /, " mesleki ve teknik anadolu lisesi "],
+    [/ science (and technology )?high ?school /, " fen lisesi "], [/ social sciences? high ?school /, " sosyal bilimler lisesi "], [/ anatolian high ?school /, " anadolu lisesi "],
+    [/ imam hatip high ?school /, " imam hatip lisesi "], [/ high ?school /, " lisesi "], [/ \bmtal\b /, " mesleki ve teknik anadolu lisesi "], [/ lise /, " lisesi "]];
+  R.forEach(([a, b]) => { x = x.replace(a, b); });
+  return x.trim();
+}
+const SUFFIX = [["mesleki ve teknik anadolu lisesi", ["mtal", "mesleki"]], ["mesleki ve teknik lisesi", ["mtal", "mtl"]], ["anadolu imam hatip lisesi", ["aihl"]], ["imam hatip lisesi", ["ihl", "aihl"]],
+  ["sosyal bilimler lisesi", ["sbl"]], ["fen ve teknoloji lisesi", ["ftl", "fl"]], ["anadolu ve fen lisesi", ["al", "fl"]], ["fen lisesi", ["fl", "fenlisesi"]], ["anadolu lisesi", ["al", "anadolulisesi"]], ["erkek lisesi", ["el", "erkeklisesi"]], ["kiz lisesi", ["kl"]], ["lisesi", ["l", "lisesi"]]];
+function domainGuesses(school) {
+  const s = trSchool(school), out = [];
+  for (const [full, sufs] of SUFFIX) {
+    if (!s.endsWith(full)) continue;
+    const base = s.slice(0, -full.length).trim().split(" ").filter((w) => w && !/^(t\.?c\.?|ve|the)$/.test(w));
+    if (!base.length) break;
+    const b = base.join(""), last = base.slice(-2).join(""), first = base[0];
+    sufs.forEach((sf) => { out.push(b + sf); if (base.length > 2) out.push(last + sf); });
+    if (base.length > 1) out.push(first + sufs[0]);
+    break;
+  }
+  return [...new Set(out)].filter((h) => h.length >= 4 && h.length <= 50).slice(0, 6).map((h) => "https://" + h + ".meb.k12.tr");
+}
+function schoolWords(school) { return trSchool(school).split(" ").filter((w) => w.length > 2 && !/^(lisesi|anadolu|mesleki|teknik|fen|ve|kiz|erkek|okulu|koleji)$/.test(w)); }
+async function verifySite(site, school) {
   try {
-    const R = await ddg(school + " " + (t.city || "") + " site:meb.k12.tr");
-    const hosts = []; R.forEach((x) => { const h = normSite(x.url); if (h && !hosts.some((y) => y.h === h)) hosts.push({ h, title: x.title }); });
-    if (!hosts.length) { $("sites").innerHTML = '<div class="mu">meb.k12.tr sitesi bulunamadı. Okulun adını düzelt ya da siteyi elle yaz (özel okulların sitesi farklı olabilir).</div>'; return; }
-    $("sites").innerHTML = hosts.slice(0, 6).map((x) => `<div class="link"><b>${esc(x.title)}</b>${esc(x.h)} <button class="btn sm" data-h="${esc(x.h)}">Bu</button></div>`).join("");
-    document.querySelectorAll("[data-h]").forEach((b) => b.onclick = () => { $("site").value = b.dataset.h; ls.set("site_" + n, b.dataset.h); $("sites").innerHTML = ""; });
-  } catch (e) { $("sites").innerHTML = '<div class="bad">' + esc(e.message) + "</div>"; }
+    const r = await http(site + "/"); if (r.status >= 400) return false;
+    const d = new DOMParser().parseFromString(r.text, "text/html"), tx = fold((d.title || "") + " " + (d.body ? d.body.textContent.slice(0, 4000) : ""));
+    const w = schoolWords(school); if (!w.length) return /lise/.test(tx);
+    return w.filter((x) => tx.includes(x)).length / w.length >= 0.5;
+  } catch (e) { return false; }
+}
+async function findSiteCore(t, school, logf) {
+  for (const g of domainGuesses(school)) { logf("  dene: " + g); if (await verifySite(g, school)) return { site: g, how: "alan adı" }; }
+  const q = trSchool(school) + " " + (t.state || t.city || "");
+  logf("  arama: " + q);
+  const R = await ddg(q + " site:meb.k12.tr");
+  for (const x of R.slice(0, 5)) { const h = normSite(x.url); if (!h || !/\.meb\.k12\.tr$/.test(new URL(h).host)) continue; if (await verifySite(h, school)) return { site: h, how: "arama" }; }
+  return null;
 }
 
-/* ---- Tarama ---- */
-async function scan(n) {
-  const site = normSite($("site").value); if (!site) { log("Önce okul sitesini bul ya da yaz."); return; }
-  ls.set("site_" + n, site); $("log").textContent = ""; $("docs").innerHTML = '<div class="mu">Taranıyor…</div>';
-  const found = new Map();
+/* ---- Tarama cekirdegi ---- */
+async function scanCore(site, logf, useSearch) {
+  const found = new Map(), info = {};
   const add = (url, title, from) => { try { const u = new URL(url, site).href.split("#")[0]; if (!found.has(u)) found.set(u, { url: u, title: (title || "").replace(/\s+/g, " ").trim().slice(0, 140), from }); } catch (e) {} };
-  // 1) ana sayfa ve aile birligi menusu
-  const pages = [site + "/"]; const seen = new Set();
+  const pages = [site + "/"], seen = new Set();
   for (let i = 0; i < pages.length && i < 6; i++) {
     const p = pages[i]; if (seen.has(p)) continue; seen.add(p);
     try {
-      log("Sayfa: " + p); const r = await http(p); const d = new DOMParser().parseFromString(r.text, "text/html");
-      if (i === 0) meta(n, r.text, d);
+      logf("Sayfa: " + p); const r = await http(p); const d = new DOMParser().parseFromString(r.text, "text/html");
+      if (i === 0) Object.assign(info, metaCore(r.text, d));
       d.querySelectorAll("a[href]").forEach((a) => {
         const h = a.getAttribute("href"), tx = a.textContent || "";
         if (!h || /^(mailto|tel|javascript):/i.test(h)) return;
@@ -225,21 +269,49 @@ async function scan(n) {
           else if (new URL(abs).host === new URL(site).host && pages.length < 8) { pages.push(abs.split("#")[0]); add(abs, tx, "site"); }
         }
       });
-    } catch (e) { log("  açılamadı: " + e.message); }
+    } catch (e) { logf("  açılamadı: " + e.message); }
   }
-  // 2) arama motoru: site icinde aile birligi gelir gider
-  try { log("Arama: aile birliği gelir gider"); (await ddg("site:" + new URL(site).host + " aile birliği gelir gider")).forEach((x) => add(x.url, x.title, "arama")); } catch (e) { log("  arama yapılamadı: " + e.message); }
-  const L = [...found.values()].filter((x) => KW.test(x.title + " " + x.url) || /\.pdf/i.test(x.url));
+  if (useSearch) { try { logf("Arama: aile birliği gelir gider"); (await ddg("site:" + new URL(site).host + " aile birliği gelir gider")).forEach((x) => add(x.url, x.title, "arama")); } catch (e) { logf("  " + e.message); } }
+  const yr = (x) => { const m = (x.title + " " + x.url).match(/20\d{2}/g); return m ? Math.max(...m.map(Number)) : 0; };
+  const score = (x) => (/gelir|gider/i.test(x.title + x.url) ? 4 : 0) + (/aile\s*birli|oab/i.test(x.title + x.url) ? 2 : 0) + (/\.pdf/i.test(x.url) ? 1 : 0) + yr(x) / 10000;
+  info.docs = [...found.values()].filter((x) => KW.test(x.title + " " + x.url) || /\.pdf/i.test(x.url)).sort((a, b) => score(b) - score(a));
+  return info;
+}
+function metaCore(html, d) {
+  const o = {}, body = d.body ? d.body.textContent : "";
+  const k = /meb_iys_dosyalar\/\d{2}\/\d{2}\/(\d{6})\//.exec(html) || /kurum\s*kodu\s*:?\s*(\d{6})/i.exec(body); if (k) o.kurum = k[1];
+  const s = /(?:öğrenci|ogrenci)\s*sayısı\s*:?\s*(\d{1,3}(?:[.\s]\d{3})*|\d+)/i.exec(body); if (s) o.ogr = s[1].replace(/\D/g, "");
+  return o;
+}
+async function readCore(url) {
+  let t = await docText(url), pdfs = [];
+  if (typeof t === "object") { pdfs = t.pdfs; t = t.text; }
+  const { g, lines } = guess(t);
+  return { g, pdfs, rel: lines.filter((l) => /gelir|gider|toplam|devir|bakiye/i.test(l) && AMT.test(l)).slice(0, 14) };
+}
+
+/* ---- Tek takim: UI ---- */
+async function findSite(n) {
+  const t = teamOf(n), school = $("school").value || t.school; $("sites").innerHTML = '<div class="mu">Aranıyor…</div>';
+  try {
+    const f = await findSiteCore(t, school, log);
+    if (!f) { $("sites").innerHTML = '<div class="mu">meb.k12.tr sitesi bulunamadı. Okulun adını düzelt ya da siteyi elle yaz (özel okulların sitesi farklıdır).</div>'; return; }
+    $("site").value = f.site; ls.set("site_" + n, f.site); $("sites").innerHTML = '<div class="ok mu">Bulundu (' + f.how + "): " + esc(f.site) + "</div>";
+  } catch (e) { $("sites").innerHTML = '<div class="bad">' + esc(e.message) + "</div>"; }
+}
+async function scan(n) {
+  let site = normSite($("site").value);
+  $("log").textContent = "";
+  if (!site) { log("Site aranıyor…"); await findSite(n); site = normSite($("site").value); if (!site) return; }
+  ls.set("site_" + n, site); $("docs").innerHTML = '<div class="mu">Taranıyor…</div>';
+  const info = await scanCore(site, log, true);
+  if (info.kurum && !$("kurum").value) { $("kurum").value = info.kurum; ls.set("kurum_" + n, info.kurum); log("Kurum kodu: " + info.kurum); }
+  if (info.ogr && !$("ogr").value) { $("ogr").value = info.ogr; ls.set("ogr_" + n, info.ogr); log("Öğrenci sayısı: " + info.ogr); }
+  const L = info.docs;
   if (!L.length) { $("docs").innerHTML = '<div class="mu">Belge bulunamadı. "Tarayıcıda ara" ile bakıp kaynak adresini aşağıya elle yazabilirsin.</div>'; return; }
   $("docs").innerHTML = L.slice(0, 25).map((x, i) => `<div class="link"><b>${esc(x.title || "(başlıksız)")}</b>${esc(x.url)}<div class="row" style="margin-top:4px"><button class="btn sm" data-read="${i}">Oku ve doldur</button><a class="btn sm" href="${esc(x.url)}">Aç</a><span class="bd">${x.from}</span></div><div id="hit${i}"></div></div>`).join("");
   document.querySelectorAll("[data-read]").forEach((b) => b.onclick = () => readDoc(L[Number(b.dataset.read)], "hit" + b.dataset.read));
   log(L.length + " olası belge.");
-}
-function meta(n, html, d) {
-  const k = /meb_iys_dosyalar\/\d{2}\/\d{2}\/(\d{6})\//.exec(html) || /kurum\s*kodu\s*:?\s*(\d{6})/i.exec(d.body ? d.body.textContent : "");
-  if (k && !$("kurum").value) { $("kurum").value = k[1]; ls.set("kurum_" + n, k[1]); log("Kurum kodu: " + k[1]); }
-  const o = /(?:öğrenci|ogrenci)\s*sayısı\s*:?\s*(\d{1,3}(?:[.\s]\d{3})*|\d+)/i.exec(d.body ? d.body.textContent : "");
-  if (o && !$("ogr").value) { const v = o[1].replace(/\D/g, ""); $("ogr").value = v; ls.set("ogr_" + n, v); log("Öğrenci sayısı: " + v); }
 }
 let pdfLib = null;
 function loadPdf() {
@@ -280,9 +352,8 @@ function guess(text) {
 async function readDoc(x, box) {
   const el = $(box); el.innerHTML = '<div class="mu">Okunuyor…</div>';
   try {
-    let t = await docText(x.url), extra = "";
-    if (typeof t === "object") { if (t.pdfs.length) extra = '<div class="mu">Sayfada PDF var:</div>' + t.pdfs.slice(0, 5).map((u) => `<div><a href="${esc(u)}">${esc(u.split("/").pop())}</a> <button class="btn sm" data-sub="${esc(u)}">Oku</button></div>`).join(""); t = t.text; }
-    const { g, lines } = guess(t), rel = lines.filter((l) => /gelir|gider|toplam|devir|bakiye/i.test(l) && AMT.test(l)).slice(0, 14);
+    const { g, pdfs, rel } = await readCore(x.url);
+    const extra = pdfs.length ? '<div class="mu">Sayfada PDF var:</div>' + pdfs.slice(0, 5).map((u) => `<div><a href="${esc(u)}">${esc(u.split("/").pop())}</a> <button class="btn sm" data-sub="${esc(u)}">Oku</button></div>`).join("") : "";
     el.innerHTML = `<div class="hit">${esc(rel.join("\n") || "Tutar satırı bulunamadı.")}</div>
       <div class="mu">Tahmin: dönem ${esc(g.donem || "?")} · gelir ${g.gelir ? tl(g.gelir.v) : "?"} · gider ${g.gider ? tl(g.gider.v) : "?"}${g.devir ? " · devir " + tl(g.devir.v) : ""}</div>
       <button class="btn sm" data-fill>Forma aktar</button>${extra}`;
@@ -294,31 +365,88 @@ async function readDoc(x, box) {
   } catch (e) { el.innerHTML = '<div class="bad">' + esc(e.message) + "</div>"; }
 }
 
+/* ---- Otomatik tarama: site bul -> belgeleri tara -> oku -> kaydet ---- */
+async function autoTeam(t, logf) {
+  const school = ls.get("school_" + t.n, t.school);
+  if (!school || /family|community|aile/i.test(school)) { logf("  okul adı yok, atlandı"); return { st: "okul yok" }; }
+  let site = ls.get("site_" + t.n, "");
+  if (!site) { const f = await findSiteCore(t, school, logf); if (!f) return { st: "site yok" }; site = f.site; ls.set("site_" + t.n, site); logf("  site (" + f.how + "): " + site); }
+  const info = await scanCore(site, logf, !AUTO.noSearch);
+  if (info.kurum) ls.set("kurum_" + t.n, info.kurum); if (info.ogr) ls.set("ogr_" + t.n, info.ogr);
+  const queue = info.docs.slice(0, 5);
+  for (let i = 0; i < queue.length && i < 8; i++) {
+    if (AUTO.stop) break;
+    const x = queue[i];
+    try {
+      logf("  oku: " + x.url.split("/").pop().slice(0, 60)); await sleep(700);
+      const r = await readCore(x.url);
+      r.pdfs.slice(0, 3).forEach((u) => { if (!queue.some((q) => q.url === u)) queue.push({ url: u, title: "", from: "sayfa" }); });
+      if ((r.g.gelir || r.g.gider) && r.g.donem) {
+        const row = makeRow(t, { donem: r.g.donem, gelir: r.g.gelir ? r.g.gelir.v : null, gider: r.g.gider ? r.g.gider.v : null, devir: r.g.devir ? r.g.devir.v : null,
+          kurum: info.kurum || ls.get("kurum_" + t.n, ""), ogr: info.ogr || ls.get("ogr_" + t.n, ""), site, kaynak: x.url, not: "otomatik okundu; kontrol edilmedi", school, yontem: "otomatik" });
+        addRow(t.n, row); logf("  ✓ " + row.donem + " gelir " + tl(row.gelir) + " gider " + tl(row.gider)); return { st: "bulundu", row };
+      }
+    } catch (e) { logf("  " + e.message); }
+  }
+  return { st: info.docs.length ? "tutar okunamadı" : "belge yok" };
+}
+const AUTO = { run: false, stop: false, noSearch: false };
+async function runAuto() {
+  if (AUTO.run) { AUTO.stop = true; $("auto").textContent = "Durduruluyor…"; return; }
+  if (!NATIVE) { alert("Otomatik tarama yalnızca uygulamada çalışır."); return; }
+  const sent = new Set(S.hub.map((r) => Number(r.team)));
+  const todo = S.teams.filter((t) => !sent.has(t.n) && !localRows(t.n).length && !ls.get("auto_" + t.n, null));
+  AUTO.run = true; AUTO.stop = false; $("auto").textContent = "Durdur"; $("autoLog").textContent = ""; $("autoBox").hidden = false;
+  const alog = (m) => { const l = $("autoLog"); if (l) { l.textContent += m + "\n"; if (l.textContent.length > 20000) l.textContent = l.textContent.slice(-15000); l.scrollTop = 1e9; } };
+  const C = { bulundu: 0, other: 0 };
+  for (let i = 0; i < todo.length && !AUTO.stop; i++) {
+    const t = todo[i]; $("autoSt").textContent = (i + 1) + " / " + todo.length + " · bulunan " + C.bulundu;
+    alog("#" + t.n + " " + (t.school || t.name));
+    let r; try { r = await autoTeam(t, alog); } catch (e) { r = { st: e.message }; alog("  " + e.message); }
+    if (r.st === "bulundu") C.bulundu++; else C.other++;
+    ls.set("auto_" + t.n, { st: r.st, at: Date.now() });
+    await sleep(1200);
+  }
+  AUTO.run = false; $("auto").textContent = "Otomatik tara";
+  $("autoSt").textContent = "Bitti: " + C.bulundu + " okulda tutar bulundu, " + C.other + " okulda bulunamadı.";
+  toast("Otomatik tarama bitti: " + C.bulundu + " okul");
+  if (C.bulundu && $("autoSend") && $("autoSend").checked && key()) send(); else if (C.bulundu) viewList();
+}
+
 /* ---- Kayit ve gonderme ---- */
 function saveRow(n) {
   const t = teamOf(n), gelir = money($("gelir").value), gider = money($("gider").value), devir = money($("devir").value);
   const not = $("not").value.trim();
   if (!$("donem").value.trim() || (gelir == null && gider == null)) { $("saveSt").textContent = "Dönem ve en az gelir ya da gider gerekli."; return; }
   if (/\b\d{11}\b|(\+?90|0)\s*5\d{2}/.test(not)) { $("saveSt").textContent = "Notta kişisel veri (TC no, telefon) olmamalı."; return; }
-  const row = { team: n, takim_adi: t.name, okul: $("school").value.trim() || t.school, il: t.state || t.city, sehir: t.city, donem: $("donem").value.trim(),
-    gelir, gider, fark: gelir != null && gider != null ? Math.round((gelir - gider) * 100) / 100 : null, devir,
-    kurum_kodu: $("kurum").value.trim() || null, ogrenci_sayisi: Number($("ogr").value) || null, okul_sitesi: normSite($("site").value) || null,
-    kaynak: $("kaynak").value.trim() || null, not: not || null, eklenme: new Date().toISOString().slice(0, 10) };
+  const row = makeRow(t, { donem: $("donem").value.trim(), gelir, gider, devir, kurum: $("kurum").value.trim(), ogr: $("ogr").value, site: $("site").value,
+    kaynak: $("kaynak").value.trim(), not, school: $("school").value.trim() || t.school, yontem: "elle" });
   ls.set("kurum_" + n, row.kurum_kodu || ""); ls.set("ogr_" + n, row.ogrenci_sayisi || "");
-  (S.local[n] = S.local[n] || []).push(row); ls.set("oabRows", S.local);
+  addRow(n, row);
   ["donem", "gelir", "gider", "devir", "kaynak", "not"].forEach((i) => { $(i).value = ""; });
   $("saveSt").textContent = "Eklendi. Göndermek için listeye dön."; drawRecs(n);
+}
+function makeRow(t, f) {
+  const r2 = (v) => v == null ? null : Math.round(v * 100) / 100;
+  return { team: t.n, takim_adi: t.name, okul: f.school || t.school, il: t.state || t.city, sehir: t.city, donem: f.donem,
+    gelir: r2(f.gelir), gider: r2(f.gider), fark: f.gelir != null && f.gider != null ? r2(f.gelir - f.gider) : null, devir: r2(f.devir),
+    kurum_kodu: f.kurum || null, ogrenci_sayisi: Number(f.ogr) || null, okul_sitesi: normSite(f.site) || null,
+    kaynak: f.kaynak || null, yontem: f.yontem || "elle", not: f.not || null, eklenme: new Date().toISOString().slice(0, 10) };
+}
+function addRow(n, row) {
+  const L = (S.local[n] = S.local[n] || []), i = L.findIndex((x) => String(x.donem) === String(row.donem));
+  if (i >= 0) L[i] = row; else L.push(row); ls.set("oabRows", S.local);
 }
 function merged() {
   const all = S.hub.map((r) => Object.assign({}, r));
   Object.keys(S.local).forEach((n) => S.local[n].forEach((r) => {
     const i = all.findIndex((x) => Number(x.team) === Number(r.team) && String(x.donem) === String(r.donem)); if (i >= 0) all[i] = r; else all.push(r);
   }));
-  const COLS = ["team", "takim_adi", "okul", "il", "sehir", "donem", "gelir", "gider", "fark", "devir", "kurum_kodu", "ogrenci_sayisi", "okul_sitesi", "kaynak", "not", "eklenme"];
+  const COLS = ["team", "takim_adi", "okul", "il", "sehir", "donem", "gelir", "gider", "fark", "devir", "kurum_kodu", "ogrenci_sayisi", "okul_sitesi", "kaynak", "yontem", "not", "eklenme"];
   return all.map((r) => { const o = {}; COLS.forEach((c) => { o[c] = r[c] == null ? null : r[c]; }); return o; }).sort((a, b) => a.team - b.team || String(b.donem).localeCompare(String(a.donem)));
 }
 const META = { title: "Okul aile birliği gelir-gider (Türk FRC okulları)", slug: SLUG,
-  summary: "Türkiye'deki FRC takımlarının okullarında okul aile birliğinin yayımladığı gelir-gider toplamları. Okulun aile birliğine aittir, takımın bütçesi değildir. Kaynak sütunundaki belgeden alınmıştır.",
+  summary: "Türkiye'deki FRC takımlarının okullarında okul aile birliğinin yayımladığı gelir-gider toplamları. Okulun aile birliğine aittir, takımın bütçesi değildir. Kaynak sütunundaki belgeden alınmıştır; yöntem sütunu otomatik olanlar uygulama tarafından okunmuş, elle kontrol edilmemiştir.",
   tags: ["okul", "aile birliği", "gelir", "gider", "Türkiye"], source: "Okul siteleri (meb.k12.tr) · Bumper Okul Verisi uygulaması", attach_note: "Okulun aile birliği bütçesi; takımın kendi bütçesi değildir." };
 async function send() {
   if (!key()) { viewKey(); return; }

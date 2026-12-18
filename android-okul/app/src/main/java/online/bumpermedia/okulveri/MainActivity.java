@@ -214,6 +214,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        // APK'ya gomulu Turk FRC takim listesi (assets/teams.json)
+        @JavascriptInterface
+        public String teams() {
+            if (!trusted) return "{}";
+            try (InputStream in = getAssets().open("teams.json")) {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                return bo.toString("UTF-8");
+            } catch (Exception e) { return "{}"; }
+        }
+
         // Markdown/CSV metnini Android paylasim menusuyle gonderir
         @JavascriptInterface
         public void share(final String name, final String text) {
