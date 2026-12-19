@@ -970,10 +970,34 @@ const keyPath = (k) => (String(k).startsWith("olay/") ? "/haber/" + String(k).sl
 const itemPath = (it) => keyPath(it.category + "/" + it.id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const imgSrc = (u) => (/^\/m\//.test(u) || httpUrl(u) ? u : "");
+const P = require("./_panel");
+const KB_PANEL = `main{max-width:1180px!important;padding:18px 16px 40px!important}
+.card{background:var(--p-surf)!important;border:1px solid var(--p-line)!important;border-radius:20px!important;padding:14px!important;transition:border-color .15s,transform .15s}
+.card:hover{border-color:color-mix(in srgb,var(--p-g) 45%,var(--p-line))!important;transform:translateY(-1px)}
+.card img{border-radius:14px!important;background:var(--p-raise)!important}
+.card h3{font-weight:700}.card h3 a{color:var(--p-ink)}
+.chip{border:1px solid var(--p-line)!important;background:var(--p-hov);border-radius:999px!important;padding:2px 10px!important;color:var(--p-ink)}
+.info{background:var(--p-surf)!important;border:1px solid var(--p-line)!important;border-radius:20px!important;padding:12px!important}
+.info .ib{background:var(--p-plate)!important;color:#FFB800;border-radius:12px;margin:0 0 10px!important;padding:8px!important}
+.info th{color:var(--p-mute);font-weight:600;font-size:.85em}
+.info td,.info th{border-top:1px solid var(--p-line);padding:5px 6px}
+.toc{background:var(--p-surf)!important;border:1px solid var(--p-line)!important;border-radius:16px!important;padding:12px 18px!important}
+.rt tr{border-top:1px solid var(--p-line)!important}
+.tt{border-top:0!important;gap:8px}
+.tt .tr{background:var(--p-surf);border:1px solid var(--p-line)!important;border-radius:14px;padding:9px 10px!important}
+.tt .tr:hover{border-color:color-mix(in srgb,var(--p-g) 45%,var(--p-line))!important;background:var(--p-surf)!important}
+.tt .tr b{color:#FFB800!important;background:var(--p-plate);border:1px solid rgba(255,184,0,.3);border-radius:8px;text-align:center;padding:3px 0;align-self:center;font-variant-numeric:tabular-nums}
+details.sec{background:var(--p-surf);border:1px solid var(--p-line)!important;border-radius:18px;padding:4px 16px;margin:10px 0}
+details.sec>summary h2{margin:12px 0}
+form:not(.psearch) input:not([type=checkbox]):not([type=radio]),form textarea,form select{background:var(--p-surf)!important;border:1px solid var(--p-line)!important;border-radius:12px!important;color:var(--p-ink)!important;padding:9px 14px!important}
+main>form input[name=q]{width:min(420px,100%)!important}
+table{border-color:var(--p-line)}
+.gal img{border-radius:14px!important}
+ol.refs a{color:var(--p-g)}`;
 function shell(title, desc, canon, body, head) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} – Bumper Media</title><meta name="description" content="${esc(String(desc).slice(0, 300))}"><link rel="canonical" href="${SITE + canon}"><link rel="icon" href="/favicon.ico"><meta name="robots" content="max-image-preview:large"><link rel="alternate" type="application/rss+xml" title="Bumper Media FRC Haberleri" href="${SITE}/haberler/rss.xml">${head || ""}
-<script>try{var m=localStorage.getItem("bmMode");if(m)document.documentElement.setAttribute("data-mode",m)}catch(e){}</script>
+${P.MODE}
 <style>:root{--bg:#fff;--fg:#202122;--mu:#54595d;--ln:#a2a9b1;--a:#3366cc;--card:#f8f9fa}@media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#101418;--fg:#eaecf0;--mu:#a2a9b1;--ln:#3a3f45;--a:#88a3e8;--card:#1a1f24}}:root[data-mode=dark]{--bg:#101418;--fg:#eaecf0;--mu:#a2a9b1;--ln:#3a3f45;--a:#88a3e8;--card:#1a1f24}
 body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}main{max-width:1100px;margin:0 auto;padding:16px}a{color:var(--a);text-decoration:none}h1{font:400 2rem Georgia,serif;border-bottom:1px solid var(--ln);margin:.4em 0}h2{font:400 1.35rem Georgia,serif;border-bottom:1px solid var(--ln);margin-top:26px}.mu{color:var(--mu);font-size:.88em}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px;overflow:hidden}.card img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:6px}.card h3{margin:.3em 0;font-size:1.02rem}
@@ -983,8 +1007,8 @@ details.sec{border-bottom:1px solid var(--ln);clear:none}details.sec>summary{lis
 .toc{display:inline-block;border:1px solid var(--ln);background:var(--card);padding:8px 14px;margin:10px 0;font-size:.92em}.toc ol{margin:4px 0;padding-left:20px}.rt{width:100%;border-collapse:collapse;font-size:.88em}.rt th{text-align:left;width:150px;vertical-align:top;padding:5px 8px 5px 0;color:var(--mu)}.rt td{padding:5px 0;word-break:break-word}.rt tr{border-top:1px solid var(--ln)}
 .info .lg{text-align:center;padding:6px 0}.info .lg img{max-width:160px;max-height:110px;width:auto;object-fit:contain;background:#fff;border-radius:6px;padding:4px}.tt .tr img{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:6px;grid-row:span 2}.tt .tr.wl{grid-template-columns:40px 56px 1fr}
 .tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));border-top:1px solid var(--ln)}.tt .tr{display:grid;grid-template-columns:62px 1fr;column-gap:8px;padding:7px 4px;border-bottom:1px solid var(--ln);color:var(--fg)}.tt .tr:hover{background:var(--card)}.tt .tr b{color:var(--a);grid-row:span 2}.tt .tr small{color:var(--mu)}
-@media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style></head>
-<body><main><p><a href="/"><b>Bumper Media</b></a> · <a href="/kaynaklar">FRC Kaynakları</a> · <a href="/haberler">Haberler</a> · <a href="/kaynaklar/belgeler">Belgeler</a> · <a href="/takimlar">Takımlar</a></p>${body}
+@media(max-width:640px){.info{float:none;width:auto;margin:0 0 12px}}</style>${P.style({ "--bg": "bg", "--fg": "ink", "--mu": "mute", "--ln": "line", "--a": "g", "--card": "surf" }, KB_PANEL)}</head>
+<body>${P.topbar(/^\/haberler/.test(canon) ? "haberler" : /^\/kaynaklar\/belgeler/.test(canon) ? "belgeler" : "wiki", /^\/haberler/.test(canon) ? { action: "/kaynaklar", ph: "Wiki'de ara" } : null)}<main>${body}
 <p class="mu" style="margin-top:30px">Bu sayfalar <a href="/indir/bumper-arastirma.apk">Bumper Araştırma</a> uygulamasıyla açık kaynaklardan toplanır; her kaydın kaynakçası sayfanın altında verilir.</p></main></body></html>`;
 }
 // Kaynakca: numarali, site adi ve erisim tarihiyle (Vikipedi bicimine yakin)

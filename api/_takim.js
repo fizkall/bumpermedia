@@ -2,6 +2,30 @@
 // Sunucuda uretilir. Takimin tum verisi + yapay zekanin duzeltip ayikladigi metinler (ilk acilista uretilir,
 // Blob'a kaydedilir) + Wayback Machine'den sitenin eski halleri ve anlik veri cekme.
 "use strict";
+const P = require("./_panel");
+const TK_PANEL = `:root:not(#_){--ser:Inter,system-ui,sans-serif}
+.wrap{max-width:1240px!important;gap:24px!important}
+nav.toc{background:var(--p-surf);border:1px solid var(--p-line);border-radius:18px;padding:14px 12px}
+nav.toc h4{text-transform:uppercase;letter-spacing:.08em;font-size:.72rem;color:var(--p-mute)}
+nav.toc ol{list-style:none;padding:0!important}nav.toc li a{display:block;padding:5px 10px;border-radius:9px;color:var(--p-mute)}nav.toc li a:hover{background:var(--p-hov);color:var(--p-ink)}
+.tkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.tkh .plate{font-size:1rem;padding:5px 11px}
+.tkb{font-size:.8rem;color:var(--p-mute)!important;border:1px solid var(--p-line);border-radius:999px;padding:4px 11px;text-decoration:none}.tkb:hover{color:var(--p-g)!important;border-color:var(--p-g)}
+.ib{background:var(--p-surf)!important;border:1px solid var(--p-line)!important;border-radius:22px!important;padding:10px!important;overflow:hidden}
+.ibh{background:var(--p-plate)!important;color:#FFB800!important;border-radius:14px;margin:0 0 10px!important}
+.ibi{border-radius:14px}.ibl img{border-radius:16px!important}
+.ib th{color:var(--p-mute);font-weight:600;font-size:.82rem}.ib th,.ib td{border-top:1px solid var(--p-line)!important}
+.qb{border-radius:999px!important;border:1px solid var(--p-line)!important;background:var(--p-surf)!important;color:var(--p-ink)!important;padding:5px 13px!important}
+.qb:hover{border-color:var(--p-g)!important;color:var(--p-g)!important}.qb.on,.qb.pri{background:var(--p-g)!important;color:#111!important;border-color:var(--p-g)!important}
+section{background:var(--p-surf);border:1px solid var(--p-line);border-radius:20px;padding:4px 20px 14px;margin:14px 0;overflow:hidden}
+:root:not([data-mode=light]) .map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92)}
+section h2{margin:16px 0 8px!important}
+.map{border-radius:18px!important;border-color:var(--p-line)!important}
+.ct{border-collapse:separate;border-spacing:0;border:1px solid var(--p-line);border-radius:12px;overflow:hidden}.ct th{background:var(--p-hov);color:var(--p-mute);font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;border-bottom:0!important}.ct tr:nth-child(odd) td{background:transparent!important}.ct td{border-top:1px solid var(--p-line)!important}
+.hubsc{border-radius:16px;border-color:var(--p-line)!important}.hubbar{border-radius:999px;overflow:hidden}.hubbar i{background:linear-gradient(90deg,var(--p-amber),var(--p-g))!important;border-radius:999px}
+.ph img{border-radius:12px!important}.bg,.sc{border-radius:999px!important}
+.ai{border-left-color:var(--p-g)!important}
+@media (max-width:820px){section{padding:2px 14px 12px}}`;
+
 const W = require("./_world");
 const WK = require("./_wiki");
 
@@ -130,7 +154,7 @@ function page(t, w, kb) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${n} ${nm} – Bumper OSINT</title><meta name="description" content="${desc}"><link rel="canonical" href="https://bumpermedia.online/takim/${n}">
 <meta property="og:title" content="${n} ${nm}"><meta property="og:description" content="${desc}"><meta property="og:image" content="https://bumpermedia.online/api/world/team/${n}/logo"><link rel="icon" href="/favicon.ico">
-<script>try{var m=localStorage.getItem("bmMode");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch(e){}</script>
+${P.MODE}
 <style>.scs{margin-top:4px}.sc{display:inline-block;white-space:normal;border:1px solid var(--line);border-radius:12px;padding:0 7px;margin:2px 3px 0 0;font-size:.8em}.sc.g{color:var(--mute);background:var(--soft)}.sc.w{border-color:#c90;color:#a60}.sch-ok{font-size:.8em;margin:2px 0 0 2px;border:1px solid var(--acc);color:var(--acc);background:none;border-radius:12px;padding:0 8px;cursor:pointer}</style>
 <style>:root{--bg:#fff;--surf:#f8f9fa;--ink:#202122;--mute:#54595d;--line:#a2a9b1;--soft:#eaecf0;--acc:#3366cc;--ibh:#cedff2;--ser:"Linux Libertine","Georgia","Times",serif}
 @media (prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#101418;--surf:#1a1f25;--ink:#eaecf0;--mute:#a2a9b1;--line:#4a5260;--soft:#2a3038;--acc:#88a3e8;--ibh:#243a5c}}
@@ -151,10 +175,10 @@ ul.cols{columns:2 220px}.wby{margin:6px 0}.wby>div{display:flex;flex-wrap:wrap;g
 .map{width:100%;height:320px;border:1px solid var(--line);border-radius:4px;background:var(--soft);z-index:0}.map.mini{height:170px;cursor:pointer}.ibm{border-top:1px solid var(--soft);padding-top:6px;margin-top:4px}.qb.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.leaflet-container{font:inherit}
 .hubsc{border:1px solid var(--soft);background:var(--surf);padding:6px 10px;margin:6px 0}.hubsc p{margin:2px 0}.hubbar{height:6px;background:var(--soft);margin:4px 0}.hubbar i{display:block;height:100%;background:var(--acc)}.ct{width:100%;border-collapse:collapse;font-size:.92rem}.ct th{text-align:left;border-bottom:2px solid var(--line);padding:6px}.ct td{padding:6px;border-top:1px solid var(--soft);vertical-align:top}.ct tr:nth-child(odd) td{background:var(--surf)}.ct td:first-child{width:56px}
 .ai{border-left:3px solid var(--acc);padding:2px 10px;font-size:.84rem;color:var(--mute);margin:8px 0}
-@media (max-width:820px){.wrap{grid-template-columns:1fr;gap:0}nav.toc{position:static;border:1px solid var(--soft);padding:10px 14px;margin-bottom:16px;background:var(--surf)}.ib{float:none;width:100%;margin:0 0 16px}}</style></head>
-<body><header><a href="/"><b>Bumper Media</b></a><a href="/#/osint/${n}">‹ Bumper OSINT'te aç</a><a href="/takimlar">Tüm takımlar</a><span class="mu">FRC takım ansiklopedisi</span></header>
+@media (max-width:820px){.wrap{grid-template-columns:1fr;gap:0}nav.toc{position:static;border:1px solid var(--soft);padding:10px 14px;margin-bottom:16px;background:var(--surf)}.ib{float:none;width:100%;margin:0 0 16px}}</style>${P.style({ "--bg": "bg", "--surf": "surf", "--ink": "ink", "--mute": "mute", "--line": "line", "--soft": "hov", "--acc": "g", "--ibh": "plate" }, TK_PANEL)}</head>
+<body>${P.topbar("takimlar", { action: "/takimlar", ph: "Takım ara" })}
 <div class="wrap"><nav class="toc" aria-label="İçindekiler"><h4>İçindekiler</h4><ol>${toc}</ol></nav>
-<main><h1>${nm}</h1><div class="sub">FRC takım ${n}${Lc ? " · " + esc(Lc) : ""}</div>
+<main><div class="tkh"><span class="plate">${n}</span><a class="tkb" href="/#/osint/${n}">Bumper OSINT'te aç</a><a class="tkb" href="/takimlar">Tüm takımlar</a></div><h1>${nm}</h1><div class="sub">FRC takım ${n}${Lc ? " · " + esc(Lc) : ""}</div>
 <div class="qa">${[safe(t.website) ? lk(t.website, "Web sitesi") : "", ...so.map((k) => lk(S[k], SOC[k])), lk("https://www.thebluealliance.com/team/" + n, "TBA"), lk("https://www.statbotics.io/team/" + n, "Statbotics")].filter(Boolean).map((x) => x.replace("<a ", '<a class="qb" ')).join("")}</div>
 <aside class="ib"><div class="ibh">${nm}</div>${photos[0] ? '<img class="ibi" data-ph="' + esc(photos[0]) + '" src="' + esc(photos[0]) + '" alt="' + nm + ' takım fotoğrafı" onerror="this.remove()">' : ""}<div class="ibl"><img src="${t.logo && /^(\/team-media\/|\/m\/|https:)/.test(t.logo) ? esc(t.logo) : "/api/world/team/" + n + "/logo"}" alt="${nm} logosu" onerror="this.parentNode.remove()"></div><table>${R.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>").join("")}</table>${hasPlace ? '<div class="ibm"><div id="minimap" class="map mini"></div><div class="mu" id="mmcap" style="text-align:center;padding:4px 0">Konum yükleniyor…</div></div>' : ""}</aside>
 ${lead}${ai ? '<p class="ai">Bu sayfadaki metinler farklı kaynaklardan toplanıp yapay zekâ ile düzeltildi ve ayıklandı.</p>' : ""}
