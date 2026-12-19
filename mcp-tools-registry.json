@@ -141,6 +141,11 @@
               "asc"
             ]
           },
+          "formula": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Optional safe formula over the columns (e.g. osb_sayisi*2 + count(names)); its value is added to each row as formul and can be sorted with sort=formul"
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
