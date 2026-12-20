@@ -351,6 +351,45 @@ CANON.push(...require("./_seeds_wpilib").WPILIB);
   v.url = "https://www.fyev.org/";
   v.summary = v.summary.replace("FRC ve FTC takımlarını", "Vakıf, misyonunu öğrencilere ilham vererek eğitimlerine destek olmak, vizyonunu Türk gençliğini STEAM alanlarında 21. yüzyıla hazırlamak olarak tanımlar. FRC ve FTC takımlarını");
 }
+// 2027 Turkiye regional'leri: frcturkiye.org etkinlik sayfalarindan (TBA kaydinin ustune eklenir, basligi ezmez)
+{
+  const SEZ = "FRC 2027 BIOCORE™ (FIRST® CANOPY™ 2026-2027 sezonu)";
+  const AT = { yer: "Ataköy Atletizm Salonu", adres: "Bakırköy / İstanbul", harita: "https://maps.app.goo.gl/5q8s1oAXkSgSFzut6" };
+  const R = [
+    ["2027tuak", "ankara", "Ankara Regional", "2027-03-19", "2027-03-21", "19-21 Mart 2027", { yer: "ODTÜ GVO Lisesi Spor Salonu", adres: "İhsan Doğramacı Bulvarı No:5, Çankaya / Ankara", harita: "https://www.google.com/maps/search/?api=1&query=ODT%C3%9C%20GVO%20Spor%20Salonu%20%C4%B0hsan%20Do%C4%9Framac%C4%B1%20Bulvar%C4%B1%20No%3A5%20%C3%87ankaya%20Ankara" }, "Ankara", "https://frcturkiye.org/wp-content/uploads/2024/10/ankara-acik@4x.png", 80231, 3],
+    ["2027tuis", "istanbul", "İstanbul Regional", "2027-03-26", "2027-03-28", "26-28 Mart 2027", AT, "İstanbul", "https://frcturkiye.org/wp-content/uploads/2023/02/istanbul.png", 80152, 4],
+    ["2027tuis2", "bosphorus", "Bosphorus Regional", "2027-03-26", "2027-03-28", "26-28 Mart 2027", AT, "İstanbul", "https://frcturkiye.org/wp-content/uploads/2023/11/bosphorus-regional-logo-renkli.png", 80175, 4],
+    ["2027tuis3", "marmara", "Marmara Regional", "2027-04-02", "2027-04-04", "2-4 Nisan 2027", AT, "İstanbul", "https://frcturkiye.org/wp-content/uploads/2024/02/marmara-acik.png", 80215, 5],
+    ["2027tuhc", "halic", "Haliç Regional", "2027-04-02", "2027-04-04", "2-4 Nisan 2027", AT, "İstanbul", "https://frcturkiye.org/wp-content/uploads/2023/11/halic.png", 80205, 5],
+    ["2027tuiz", "izmir", "İzmir Regional", "2027-04-09", "2027-04-11", "9-11 Nisan 2027", { yer: "İzmir Yüksek Teknoloji Enstitüsü (İYTE) Spor Salonu", adres: "Gülbahçe, Urla / İzmir", harita: "https://www.google.com/maps/search/?api=1&query=%C4%B0YTE%20Kapal%C4%B1%20Spor%20Salonu%20G%C3%BClbah%C3%A7e%20Urla%20%C4%B0zmir" }, "İzmir", "https://frcturkiye.org/wp-content/uploads/2022/02/izmir-regional-logo-renkli.png", 82022, 6],
+  ];
+  for (const [key, slug, name, d1, d2, tarih, Y, city, logo, vol, wk] of R) {
+    const page = "https://frcturkiye.org/2027-" + slug + "-regional/";
+    const code = key.slice(4).toUpperCase();
+    CANON.push({
+      cat: "yarisma", id: "tba-" + key, ids: [], url: new RegExp("^https?://(www\\.)?frcturkiye\\.org/2027-" + slug + "-regional/?$", "i"), soft: true,
+      seed: {
+        title: "2027 " + name,
+        summary: "2027 " + name + ", Fikret Yüksel Vakfı'nın Türkiye'de düzenlediği resmî FIRST Robotics Competition yarışmasıdır. " + tarih + " tarihlerinde " + Y.yer + "'nda (" + Y.adres + ") yapılır. Oyun: " + SEZ + ".",
+        date: d1, endDate: d2, year: 2027, seasons: [2027], city, country: "Türkiye", location: Y.yer + ", " + Y.adres,
+        facts: [{ k: "Tarih", v: tarih }, { k: "Yer", v: Y.yer }, { k: "Adres", v: Y.adres }, { k: "Hafta", v: wk + ". hafta" }, { k: "Sezon / oyun", v: SEZ }, { k: "Etkinlik kodu", v: code + " (TBA: " + key + ")" }, { k: "Düzenleyen", v: "Fikret Yüksel Vakfı" }],
+        sections: [{ title: "2027 etkinlik bilgisi", text: name + " " + tarih + " tarihlerinde " + Y.yer + "'nda yapılacak. Etkinlikte gönüllü olmak için FIRST gönüllü sistemine başvurulur; resmî duyuru frcturkiye.org'dadır." }],
+        links: [
+          { url: page, title: "2027 " + name + " – FRC Türkiye (resmî duyuru)" },
+          { url: "https://frc-events.firstinspires.org/2027/" + code, title: "FIRST resmî etkinlik sayfası (" + code + ")" },
+          { url: "https://www.thebluealliance.com/event/" + key, title: "The Blue Alliance: " + key },
+          { url: "https://my.firstinspires.org/Volunteers/Wizard/Search/2?EventId=" + vol, title: "Etkinlikte gönüllü ol" },
+          { url: Y.harita, title: "Haritada aç: " + Y.yer },
+          { url: "https://bumpermedia.online/kaynaklar/turkiye", title: "Türkiye'deki tüm yarışmalar" },
+        ],
+        sources: [{ url: page, title: "2027 " + name + " – FIRST Robotics Competition Türkiye", date: "2026-11-01" }],
+        photos: [logo],
+        tags: ["2027", "regional", "BIOCORE", "Türkiye", city, "Fikret Yüksel Vakfı"],
+      },
+    });
+  }
+}
+
 function canonFor(it) {
   if (!it) return null;
   for (const c of CANON) { if (c.cat === it.category && c.id === it.id) return null; if (c.ids.includes(it.id) || (c.url && it.url && c.url.test(it.url))) return c; }
