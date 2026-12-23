@@ -3,9 +3,10 @@
 FRC (FIRST Robotics Competition) sitesi: **bumpermedia.online**. Kullanıcıyla Türkçe ve kısa yazış.
 
 ## Yayın ve sınırlar
-- Statik site GitHub Pages'te (`.github/workflows/pages.yml`, DNS Hostinger'da GitHub'a bakıyor). `main`'e her push Pages'e yayınlanır.
-- Vercel projesi `bumper_4-1` 2026-12 itibarıyla kapalı (fair use limiti, DEPLOYMENT_DISABLED); `api/` fonksiyonları şu an çalışmıyor.
-- Vercel Hobby: `api/` altında **12 sunucusuz fonksiyonun hepsi dolu**. Yeni dosya açma; yeni uçları mevcut
+- Statik site GitHub Pages'te: `.github/workflows/pages.yml` + `scripts/pages-build.mjs` (HTML'e /api isteklerini `https://api.bumpermedia.online`'a yönlendiren betik ekler). DNS Hostinger'da.
+- Sunucu tarafı Render'da: servis `bumpermedia-api` (Frankfurt, free), `node server.js`; vercel.json kurallarını ve `api/*.js` fonksiyonlarını çalıştırır. Adres `api.bumpermedia.online` (CNAME → bumpermedia-api.onrender.com).
+- `main`'e her push hem Pages'e hem Render'a yayınlanır. Vercel projesi `bumper_4-1` kapalı (fair use, DEPLOYMENT_DISABLED).
+- Eski Vercel düzeni: `api/` altında 12 fonksiyon; yeni dosya açmak yerine yeni uçları mevcut
   yönlendiricilere ekle (`api/v1.js`, `api/world.js`, `api/world-archive.js`, `api/mcp.js`).
   `_` ile başlayan dosyalar modüldür, fonksiyon sayılmaz. Fonksiyon süresi en fazla 60 sn.
 - Depolama: Cloudflare R2, `api/_store.js` (`getJson`, `putJson`). Çalışma anında dosya sistemine yazılamaz.
