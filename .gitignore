@@ -1,3 +1,4 @@
+*-debug.log
+_site/
 node_modules/
 tests/node_modules/
-*-debug.log

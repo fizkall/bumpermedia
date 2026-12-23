@@ -1,9 +1,15 @@
 {
   "name": "bumpermedia",
   "private": true,
-  "description": "Bumper Media - tek sayfa uygulama + Vercel fonksiyonlari (api/)",
+  "description": "Bumper Media - tek sayfa uygulama + api/ fonksiyonlari (server.js ile Render, statik kisim GitHub Pages)",
   "dependencies": {
     "@vercel/blob": "2.8.2",
     "aws4fetch": "1.0.20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -93,7 +93,7 @@ module.exports = async function handler(req, res) {
       // Okul verisi: cron her gun birkac ABD eyaleti isler (haftalik yenileme); yonetici states/force ile hemen calistirir
       // Tek seferde hepsi: bir calisma 60 sn sinirinda birkac eyalet isler, kalan varsa kendini yeniden tetikler (zincir, en fazla 40 halka)
       const chainNext = async (r, k) => { if (!(r && r.remaining > 0 && r.progress) || k >= 60 || !process.env.CRON_SECRET) return false;
-        try { await fetch("https://bumpermedia.online/api/world-archive/kb/school?chain=" + (k + 1), { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(2500) }); } catch (e) {}
+        try { await fetch((process.env.SELF_URL || "https://bumpermedia.online") + "/api/world-archive/kb/school?chain=" + (k + 1), { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(2500) }); } catch (e) {}
         return true; };
       if (b === "school" && req.method === "GET" && cron) { const k = parseInt(q.chain, 10) || 0; if (!k) await require("./_school").autoLgs().catch(() => null); const r = await require("./_school").runUS({ budgetMs: 50000, by: "cron" + (k ? "#" + k : "") }); r.chained = await chainNext(r, k); return send(res, 200, r); }
       if (b === "school" && req.method === "POST") { if (cron) return send(res, 403, { error: "Cron yalnızca GET" }); const r = await require("./_school").runUS({ budgetMs: 50000, states: body && body.states, force: !!(body && body.force) }); if (!(body && body.states)) r.chained = await chainNext(r, 0); return send(res, 200, r); }
