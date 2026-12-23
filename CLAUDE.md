@@ -3,7 +3,8 @@
 FRC (FIRST Robotics Competition) sitesi: **bumpermedia.online**. Kullanıcıyla Türkçe ve kısa yazış.
 
 ## Yayın ve sınırlar
-- `main`'e her push Vercel'de otomatik yayınlanır (proje `bumper_4-1`). Push'tan sonra canlıda doğrula.
+- Statik site GitHub Pages'te (`.github/workflows/pages.yml`, DNS Hostinger'da GitHub'a bakıyor). `main`'e her push Pages'e yayınlanır.
+- Vercel projesi `bumper_4-1` 2026-12 itibarıyla kapalı (fair use limiti, DEPLOYMENT_DISABLED); `api/` fonksiyonları şu an çalışmıyor.
 - Vercel Hobby: `api/` altında **12 sunucusuz fonksiyonun hepsi dolu**. Yeni dosya açma; yeni uçları mevcut
   yönlendiricilere ekle (`api/v1.js`, `api/world.js`, `api/world-archive.js`, `api/mcp.js`).
   `_` ile başlayan dosyalar modüldür, fonksiyon sayılmaz. Fonksiyon süresi en fazla 60 sn.
