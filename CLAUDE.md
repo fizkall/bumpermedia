@@ -3,9 +3,8 @@
 FRC (FIRST Robotics Competition) sitesi: **bumpermedia.online**. Kullanıcıyla Türkçe ve kısa yazış.
 
 ## Yayın ve sınırlar
-- Statik site GitHub Pages'te: `.github/workflows/pages.yml` + `scripts/pages-build.mjs` (HTML'e /api isteklerini `https://api.bumpermedia.online`'a yönlendiren betik ekler). DNS Hostinger'da.
-- Sunucu tarafı Render'da: servis `bumpermedia-api` (Frankfurt, free), `node server.js`; vercel.json kurallarını ve `api/*.js` fonksiyonlarını çalıştırır. Adres `api.bumpermedia.online` (CNAME → bumpermedia-api.onrender.com).
-- `main`'e her push hem Pages'e hem Render'a yayınlanır. Vercel projesi `bumper_4-1` kapalı (fair use, DEPLOYMENT_DISABLED).
+- Site yeni Vercel hesabında: takım `team_K53w10OhBtKFzlLRRJIpNqcC`, proje `bumpermedia` (`prj_uO0r0Tezwy00V7QQdnxnHPZhPxdO`). `main`'e her push otomatik yayınlanır.
+- Eski hesap (`bumper_4-1`) fair use limiti yüzünden kapalı. Yedekler: Render `bumpermedia-api` (`node server.js`) ve GitHub Pages (`pages.yml`, yalnızca elle).
 - Eski Vercel düzeni: `api/` altında 12 fonksiyon; yeni dosya açmak yerine yeni uçları mevcut
   yönlendiricilere ekle (`api/v1.js`, `api/world.js`, `api/world-archive.js`, `api/mcp.js`).
   `_` ile başlayan dosyalar modüldür, fonksiyon sayılmaz. Fonksiyon süresi en fazla 60 sn.

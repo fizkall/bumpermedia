@@ -1,9 +1,8 @@
 # Statik siteyi GitHub Pages'e yayinlar (bumpermedia.online).
 # api/ altindaki sunucusuz fonksiyonlar Pages'te calismaz; yalnizca statik dosyalar gider.
 name: Pages
+# Site Vercel'e dondu; Pages yedegi yalnizca elle calistirilir.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
