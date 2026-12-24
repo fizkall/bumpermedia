@@ -201,7 +201,7 @@ module.exports = async function handler(req, res) {
     if (!/^team-media\/\d{1,5}\/[A-Za-z0-9_-]{1,40}\.(webp|png|jpg)$/.test(k) && !/^kb-media\/[a-z]{3,12}\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,30}\.(webp|png|jpg)$/.test(k)) return res.status(404).end();
     try {
       const o = await require("./_store").getRaw(k);
-      if (!o) { res.setHeader("Cache-Control", "public, max-age=300"); return res.status(404).end(); }
+      if (!o) { res.setHeader("Cache-Control", "public, max-age=300, s-maxage=3600"); return res.status(404).end(); }
       res.setHeader("Content-Type", /^image\/(webp|png|jpeg)$/.test(o.type) ? o.type : "application/octet-stream");
       res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800");
       res.setHeader("X-Content-Type-Options", "nosniff");

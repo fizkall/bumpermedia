@@ -1329,8 +1329,8 @@ async function page(req, res, parts) {
   let html, code = 200, SHORT = false;
   await applyCanon().catch(() => null); await seedNewsOnce().catch((e) => console.warn("[news-seed]", e.message));
   // Haberler: eski /kaynaklar/olay/<id> adresi kalici olarak /haber/<id>'e; liste /haberler'e
-  if (cat === "olay" && q.via !== "haber") { res.setHeader("Location", id ? "/haber/" + encodeURIComponent(id) : "/haberler"); res.setHeader("Cache-Control", "public, max-age=86400"); return res.status(301).end(); }
-  if (id && canonRedirect(id)) { res.setHeader("Location", canonRedirect(id)); res.setHeader("Cache-Control", "public, max-age=3600"); return res.status(301).end(); }
+  if (cat === "olay" && q.via !== "haber") { res.setHeader("Location", id ? "/haber/" + encodeURIComponent(id) : "/haberler"); res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800"); return res.status(301).end(); }
+  if (id && canonRedirect(id)) { res.setHeader("Location", canonRedirect(id)); res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400"); return res.status(301).end(); }
   if (cat === "duzenle" && !id) {
     const k = String(q.k || "").split("/"); let it = null;
     if (k[0] && k[1]) { it = CATS[k[0]] ? await get(k[0], k[1]) : null; if (!it || !approved(it)) it = undefined; }
@@ -1367,10 +1367,10 @@ ${r.hasMore ? `<p><a href="/kaynaklar/${cat}?offset=${r.offset + r.limit}${q.q ?
     }
     if (it && !approved(it)) { code = 404; html = shell("Onay bekliyor", "Bu kayıt henüz onaylanmadı", "/kaynaklar", `<h1>Bu kayıt onay bekliyor</h1><p>Kayıt yönetici onayından sonra yayımlanacak.</p><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); res.setHeader("X-Robots-Tag", "noindex"); res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "public, max-age=60"); return res.status(code).send(html); }
     // Kategorisi (yapay zeka ile) degismis kayit: yeni adresine yonlendir
-    if (!it && id) { for (const c of Object.keys(CATS)) { if (c !== cat && (await get(c, String(id)))) { res.setHeader("Location", "/kaynaklar/" + c + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } } }
+    if (!it && id) { for (const c of Object.keys(CATS)) { if (c !== cat && (await get(c, String(id)))) { res.setHeader("Location", "/kaynaklar/" + c + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300, s-maxage=3600"); return res.status(301).end(); } } }
     if (!it && /^tba-\d{4}[a-z0-9]+$/.test(String(id || ""))) {
       const e = await eventItemFromTba(String(id).slice(4)).catch(() => null);
-      if (e) { await importItems([e], { by: "tba" }).catch(() => null); if (e.category !== cat) { res.setHeader("Location", "/kaynaklar/" + e.category + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300"); return res.status(301).end(); } it = (await get(cat, String(id))) || e; SHORT = true; }
+      if (e) { await importItems([e], { by: "tba" }).catch(() => null); if (e.category !== cat) { res.setHeader("Location", "/kaynaklar/" + e.category + "/" + encodeURIComponent(id)); res.setHeader("Cache-Control", "public, max-age=300, s-maxage=3600"); return res.status(301).end(); } it = (await get(cat, String(id))) || e; SHORT = true; }
     }
     if (!it) { code = 404; html = shell("Bulunamadı", "Kayıt bulunamadı", "/kaynaklar", `<h1>Kayıt bulunamadı</h1><p><a href="/kaynaklar">FRC Kaynakları</a></p>`); }
     else {
@@ -1422,7 +1422,7 @@ ${kaynakca(it)}
     }
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", code === 200 ? (!SHORT ? "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400" : "public, max-age=30, s-maxage=60") : "public, max-age=60");
+  res.setHeader("Cache-Control", code === 200 ? (!SHORT ? "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400" : "public, max-age=30, s-maxage=60") : "public, max-age=60, s-maxage=600");
   return res.status(code).send(html);
 }
 // ---- Wiki baglantilari: metinde gecen kaynak adlari ilgili /kaynaklar sayfasina link olur ----

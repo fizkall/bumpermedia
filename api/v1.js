@@ -84,7 +84,7 @@ function authKey(req) {
 }
 
 function sendImage(res, src, missing) {
-  if (O.isUrl(src) && /^https:/i.test(src)) { res.setHeader("Cache-Control", "public, max-age=3600"); return res.redirect(302, src); }
+  if (O.isUrl(src) && /^https:/i.test(src)) { res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"); return res.redirect(302, src); }
   const m = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(String(src || ""));
   if (!m) return err(res, 404, missing);
   res.setHeader("Content-Type", m[1]);
