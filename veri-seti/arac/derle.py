@@ -152,16 +152,41 @@ def karar(a,b):
     ZAR={'high','school','schools','senior','the','of','and','at','for'}
     if x-ZAR and x-ZAR==y-ZAR:return 'onay','ayni ad'
     if X and X==Y and ('district' in y)!=('district' in x):return 'elle_bak','okul yerine egitim bolgesi yazilmis'
-    if X and X==Y and (x^y)<=ZAR|{'regional','county','public','community','comprehensive'}:return 'onay','ayirt edici kelimeler ayni'
+    if X and X==Y and (x^y)<=ZAR|{'regional','county','comprehensive'} and 'schools' not in x^y:return 'onay','ayirt edici kelimeler ayni'
     if not X&Y:return 'supheli','ortak ayirt edici kelime yok'
     return 'elle_bak','kismi benzerlik'
+FIPS=dict(zip("01 02 04 05 06 08 09 10 11 12 13 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 44 45 46 47 48 49 50 51 53 54 55 56 72".split(),"Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware District_of_Columbia Florida Georgia Hawaii Idaho Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri Montana Nebraska Nevada New_Hampshire New_Jersey New_Mexico New_York North_Carolina North_Dakota Ohio Oklahoma Oregon Pennsylvania Rhode_Island South_Carolina South_Dakota Tennessee Texas Utah Vermont Virginia Washington West_Virginia Wisconsin Wyoming Puerto_Rico".split()))
+KOD=dict(zip("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR".split(),FIPS.values()))
+def eyalet(x):
+    x=str(x or '').strip().replace(' ','_');return KOD.get(x.upper(),x if x in FIPS.values() else '')
+TUR={'catholic','christian','lutheran','middle','elementary','jesuit','friends','montessori','juvenile','detention'}
+def temiz(x):
+    x=re.sub(r'(?i)\b(?:(?:jr\.?|junior)[ /-]*(?:sr\.?|senior)|middle[ /-]*(?:sr\.?|senior|high))\b( high\b)?(?! middle)','high',x or '');x=re.sub(r'(?i)\b(9-12|grades? .*)$','',x);x=re.sub(r'(?i)\bshs\b','senior high school',x);x=re.sub(r'(?i)\bclg\b','college',x);x=re.sub(r'(?i)\bcntrl\b','central',x);x=re.sub(r'(?i)\balt\b','alternative',x);return re.sub(r'(?i)\bmi\b(?= christian)','',x)
+def karar2(t,v):
+    """(durum, gerekce, bakilan ad): once eyalet, sonra takimin yazdigi ad, sonra site/TBA kaydindaki okul adlari"""
+    a=temiz(v['name']);tn=n(t);q=tt.get(tn);sd=seed.get(tn,{});ad=[v.get('sourceName'),sd.get('school')]
+    if q and len(q)>2 and '&' in q[2]:ad.append(q[2].split('&',1)[1])
+    e1=FIPS.get(str(v.get('id',''))[:2]) if v['source']=='nces' and len(str(v.get('id','')))==12 else ''
+    e2={x for x in(eyalet(sd.get('state')),eyalet(q[4] if q and len(q)>4 else '')) if x}
+    if e1 and e2 and e1 not in e2:return 'supheli','okul baska eyalette ('+e1.replace('_',' ')+' / takim '+'-'.join(sorted(e2)).replace('_',' ')+')',''
+    if v['match']['status']=='auto':return 'onay','otomatik',''
+    ilk=None
+    for x in ad:
+        if not x:continue
+        P=[y for y in re.split(r'\s*&\s*',x) if y.strip()]
+        for y in dict.fromkeys([x]+P):
+            k,g=karar(a,temiz(y))
+            if k=='onay':return k,g if y==x else 'takimin okullarindan biri ayni',y.strip()
+            if (tok(a)^tok(temiz(y)))&TUR and k=='elle_bak' and g=='kismi benzerlik':k,g='supheli','okul turu farkli'
+            if ilk is None or (ilk[0]=='supheli' and k=='elle_bak'):ilk=(k,g,y.strip())
+    return ilk or ('elle_bak','ad eksik','')
 kr=[];ro=[]
 for k,v in sorted(okul.items(),key=lambda x:dogal(x[0])):
-    st=v['match']['status'];kk,ne=('onay','otomatik') if st=='auto' else karar(v['name'],v.get('sourceName')) if st=='review' else (st,'')
-    ro.append((k,v['name'],v.get('sourceName',''),v['country'],v['source'],v.get('id',''),v.get('type',''),v.get('enrollment',''),st,v['match'].get('confidence',''),kk,ne,*[next((i['value'] for i in v['indicators'] if i['key']==q),'') for q in('grad_rate','frl_pct','lgs','lgs_score')]))
-    if st=='review':kr.append(kk)
-gk=Counter(i['key'] for v in okul.values() for i in v['indicators']);KEY=sorted(gk)
-ro=[r[:12]+tuple(next((i['value'] for i in okul[r[0]]['indicators'] if i['key']==q),'') for q in KEY) for r in ro]
+    st=v['match']['status'];kk,ne,bk=karar2(k,v) if st in('auto','review') else (st,'','')
+    ro.append((k,v['name'],v.get('sourceName') or bk,v['country'],v['source'],v.get('id',''),v.get('type',''),v.get('enrollment',''),st,v['match'].get('confidence',''),kk,ne))
+    kr.append((st,kk,ne.split(' (')[0]))
+KEY=sorted({i['key'] for v in okul.values() for i in v['indicators']})
+ro=[r+tuple(next((i['value'] for i in okul[r[0]]['indicators'] if i['key']==q),'') for q in KEY) for r in ro]
 yaz('site/okullar.csv','takim okul takimin_yazdigi_ad ulke kaynak kaynak_id tur ogrenci_sayisi eski_durum guven yeni_durum gerekce'.split()+KEY,ro)
 # yapay zeka bekleyen takimlar
 KOT=re.compile(r"(?i)couldn.?t find|page not found|\b404\b|error in the url|enable javascript|cookies? (policy|to)|under construction|domain (is )?for sale|access denied|coming soon|we use (cookies|technologies)|skip to content|lorem ipsum")

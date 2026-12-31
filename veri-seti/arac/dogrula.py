@@ -23,4 +23,10 @@ o=set(D)&set(A);f=[k for k in o if (D[k]['kirmizi_skor'],D[k]['mavi_skor'],set(T
 bak(o and not f,f'2018-19 TR maclari iki kaynakta ayni (ortak {len(o)}, dokum {len(D)}, sayfa {len(A)}, farkli {f[:5]})')
 print('  dunya: puansiz mac',sum(not x['kirmizi_skor'].lstrip('-').isdigit() or int(x['kirmizi_skor'])<0 for x in W),'| yillar',dict(sorted(Counter(x['etkinlik'][:4] for x in W).items())))
 r=[(p,n) for p in('turkiye/oduller.csv','turkiye/siralamalar.csv','dunya/oduller_1992_2019.csv.gz') for n in[len(oku(p))]];print(' ',r)
+TY=oku('islenmis/takim_yil.csv.gz');d=[x for x in TY if x['kapsam']=='dunya'];t=[x for x in TY if x['kapsam']=='turkiye']
+bak(len({(x['takim'],x['yil'],x['kapsam']) for x in TY})==len(TY),f'takim-yil tekrarsiz ({len(TY)})')
+bak(all(int(x['galibiyet'])+int(x['maglubiyet'])+int(x['beraberlik'])==int(x['mac']) for x in TY),'galibiyet+maglubiyet+beraberlik = mac')
+bak(sum(int(x['mac']) for x in t)==6*sum(x['etkinlik']>='2020' for x in M),'TR takim-mac toplami = 6 x mac (2020+)')
+k=oku('islenmis/takim_kariyer.csv');bak(sum(int(x['mac']) for x in k)==sum(int(x['mac']) for x in TY),'kariyer toplami takim-yil ile ayni')
+i=oku('islenmis/turkiye_ikili_gecmis.csv.gz');bak(sum(int(x['ayni_ittifak']) for x in i)==6*len(M) and sum(int(x['rakip']) for x in i)==9*len(M),'ikili sayimlar mac sayisiyla tutuyor')
 sys.exit(bool(hata))
